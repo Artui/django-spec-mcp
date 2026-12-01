@@ -76,9 +76,9 @@ Rules are non-negotiable unless flagged as a heuristic.
 
 The MCP server **does not** wrap, walk, or otherwise reach into a project's views,
 URLconf or routers, DRF's or Django's. Consumers register kernel specs directly: a
-`django_service_specs` `ServiceSpec` or `SelectorSpec` (or a `SpecSource` compiling to
-one) as a tool through `register_tool` / `register_tools`, and a `RETRIEVE` `SelectorSpec` as a resource
-through `register_resource`. The unit of registration is the kernel spec, not a view
+`django_service_specs` `ServiceSpec` or `SelectorSpec`, or a `SpecSource` compiling
+to one, as a tool through `register_tool` / `register_tools`, and a `RETRIEVE`
+`SelectorSpec` as a resource through `register_resource`. The unit of registration is the kernel spec, not a view
 — a project with no views at all must still be able to expose its services over MCP.
 A resource that is not a spec is a view: an MCP Apps UI resource
 `register_ui_resource` builds, or a `ResourceBinding` built by hand over a plain
