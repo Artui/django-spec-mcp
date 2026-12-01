@@ -922,8 +922,9 @@ server.register_tools(
 
 An entry and a direct `register_tool` of the same spec are the same tool. An
 `overrides` key the registry does not hold is a `ValueError`, as a typo rather
-than a no-op, and an entry that is not a kernel `ServiceSpec` or `SelectorSpec`
-is refused as `register_tool` refuses it. A refusal of any entry registers none
+than a no-op, and an entry holding a `SpecSource` registers as the spec it compiles to, as
+`register_tool` registers one; the registry itself refuses anything that is
+neither a spec nor a source. A refusal of any entry registers none
 of them: every entry is built and checked first. It returns the bindings in
 registration order.
 
@@ -2221,7 +2222,8 @@ A model reading that can simply pass `confirmed: true` on its next call, which
 is the same outcome by a shorter route. This is what a legacy-era client sees, a
 URL-only client, any client asked for a field no form can render, and a task whose creating request declared neither (a task
 created by one that declared forms asks through the task, see
-[A task that asks](#a-task-that-asks)).
+[A task that asks](#a-task-that-asks), unless the question has a field no form
+can render: that task completes with this result too).
 
 Which of the two a real client gets is decided by its MCP SDK, not by anything
 you configure — [Connect a Pydantic-AI agent](recipes/pydantic-ai-client.md)

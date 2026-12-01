@@ -16,6 +16,7 @@ from django.urls import URLPattern, path
 from django_service_specs import (
     CALL_SEEDS,
     DEFAULT_POOL_SEEDS,
+    PAGING_ARGUMENTS,
     RESERVED_POOL_SEEDS,
     UNSET,
     Affordance,
@@ -105,7 +106,6 @@ from django_spec_mcp.transport.types.sse_broker import SSEBroker
 from django_spec_mcp.transport.types.sse_replay_buffer import SSEReplayBuffer
 from django_spec_mcp.types.jsonrpc_version import JSONRPC_VERSION
 from django_spec_mcp.types.notification_kind import NotificationKind
-from django_spec_mcp.types.reserved_post_fetch_keys import RESERVED_POST_FETCH_KEYS
 from django_spec_mcp.types.resource_encoding import ResourceEncoding
 from django_spec_mcp.types.resource_updated_method import RESOURCE_UPDATED_METHOD
 from django_spec_mcp.types.task_policy import TaskPolicy
@@ -1534,7 +1534,7 @@ def _refuse_pagination_named_reads(binding: KernelToolBinding) -> None:
     """Refuse a paginated kernel LIST tool whose spec declares ``page`` or ``limit``."""
     if not binding.paginate:
         return
-    taken = sorted(binding.spec.parameters().names() & RESERVED_POST_FETCH_KEYS)
+    taken = sorted(binding.spec.parameters().names() & PAGING_ARGUMENTS)
     if taken:
         raise ImproperlyConfigured(
             f"MCP tool {binding.name!r}: the spec declares the read(s) {taken!r}, but `page` "

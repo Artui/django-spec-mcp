@@ -199,6 +199,23 @@ def test_a_client_that_cannot_be_asked_gets_the_result_it_gets_today(elicitation
     assert error["requestedInput"] == {"confirmed": {"type": "boolean"}}
 
 
+def unrenderable_kernel(*, count: int, confirmed: bool = False, reason: str = "") -> None:  # noqa: ARG001
+    """A service asking for an argument it declares, in a shape no form can render."""
+    raise AdditionalInputRequired("Why?", schema={"reason": {"type": "object"}})
+
+
+def test_a_question_no_form_can_render_completes_the_task_as_the_inline_result() -> None:
+    """Forms declared, but nothing to put in one: never parked, as without forms."""
+    world = _World(service=unrenderable_kernel)
+    task_id = world.start(500)
+
+    done = world.get(task_id)
+    assert done["status"] == "completed", done
+    error = tool_error(done["result"])
+    assert error["type"] == "input_required"
+    assert error["requestedInput"] == {"reason": {"type": "object"}}
+
+
 @pytest.mark.parametrize("bound", [None, ServerArguments(values={"reason": "audit"})])
 def test_the_round_budget_ends_the_exchange_as_inline(bound: ServerArguments | None) -> None:
     """Two rounds are allowed: a third question becomes the ``isError`` result."""
