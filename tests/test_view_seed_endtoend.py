@@ -25,8 +25,8 @@ def _club_of(*, view: Any) -> _Club:
     return {"club_id": view.kwargs["club_id"]}
 
 
-def _club(*, club_id: str) -> dict[str, str]:
-    return {"club": club_id}
+def _club(*, club_id: str, call_context: Any) -> dict[str, Any]:
+    return {"club": club_id, "context_view": call_context["view"]}
 
 
 def _server() -> MCPServer:
@@ -56,10 +56,10 @@ def test_a_view_seed_reaches_a_view_reading_provider(era: str, is_async: bool) -
         out: Any = post_in_era(era, is_async, "tools/call", {"name": "club", "arguments": {}})
 
     assert not out.get("isError"), out
-    assert out["structuredContent"] == {"club": "7"}
+    assert out["structuredContent"] == {"club": "7", "context_view": None}
 
 
 @pytest.mark.django_db
 def test_call_tool_hands_the_view_seed_to_the_provider_too() -> None:
     out = _server().call_tool("club", {}, user=None).to_dict()
-    assert out["structuredContent"] == {"club": "7"}
+    assert out["structuredContent"] == {"club": "7", "context_view": None}

@@ -23,8 +23,9 @@ carries; releases up to 0.54.0 are in
   changes: a docstring is written for the next developer, not for a model, so a project
   turns it on where its docstrings are written for that reader.
 - **Docs: a `view` seed stands in for a REST call's view.** The pool-seeds section says a
-  DRF-backed project passes django-spec-rest's `offline_view(...)` as the `view` seed, and
-  the call context's `view` is that seed's value rather than always `None`.
+  DRF-backed project passes django-spec-rest's `offline_view(...)` as the `view` seed. The
+  seed reaches every callable that declares `view`, a DRF permission check's included;
+  the call context's `view` stays `None`.
 
 ### Changed
 
@@ -37,7 +38,13 @@ carries; releases up to 0.54.0 are in
   refused there as not one of the available choices. This is the kernel's agent
   projection in `django-service-specs` 0.39.0, applied to every choice, marked or not.
 - **The `django-service-specs` floor is `>=0.39.0`**, the release whose agent projection
-  keeps a choice's value.
+  keeps a choice's value. The raise from `>=0.37.0` brings 0.38.0's changes as well, which
+  reach MCP callers: a tool's `inputSchema` advertises `minLength` and `maxLength` from a
+  `PydanticValidator` or `DataclassValidator` string, and a `DataclassValidator` field
+  bounded by `MinLen`, `MaxLen` or `Len` on anything but a plain `str` is refused with
+  `ImproperlyConfigured`. 0.39.0's `UntypedProviderWarning` is raised
+  when a spec is built with an untyped `kwargs` provider beside a required read. See the
+  kernel's changelog for each.
 
 ## [0.17.0] — 2026-11-24
 

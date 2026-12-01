@@ -75,9 +75,11 @@ def _selector(kind: SelectorKind = SelectorKind.LIST) -> SelectorSpec:
     ],
     ids=["callable", "object", "registry-entry"],
 )
-def test_register_tool_refuses_anything_but_a_kernel_spec(spec: Any) -> None:
+@pytest.mark.parametrize("docstrings", [False, True], ids=["docstrings-off", "docstrings-on"])
+def test_register_tool_refuses_anything_but_a_kernel_spec(spec: Any, docstrings: bool) -> None:
+    server = _server(docstring_descriptions=docstrings)
     with pytest.raises(TypeError, match="takes a django_service_specs ServiceSpec or SelectorSpec"):
-        _server().register_tool(spec, name="t")
+        server.register_tool(spec, name="t")
 
 
 @pytest.mark.parametrize("knob", [{"paginate": True}, {"max_page_size": 5}])

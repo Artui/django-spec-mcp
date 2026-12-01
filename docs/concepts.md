@@ -109,8 +109,9 @@ transport what it means on any other:
 
 - **The call is the kernel's `dispatch` / `adispatch`.** The principal is the
   token's user, an `AnonymousUser` for a token naming no one and for
-  `call_tool(..., user=None)`. The call context holds `request`, `view` (`None`
-  unless a `view` [seed](#pool-seeds) is registered), `format`, `action`, the tool's name, and
+  `call_tool(..., user=None)`. The call context holds `request`, `view` (always
+  `None` here: a `view` [seed](#pool-seeds) reaches a callable declaring `view`,
+  not this entry), `format`, `action`, the tool's name, and
   [`transport`](#transport), `"mcp"`. Over HTTP,
   `call_context["request"]` is the transport's Django `HttpRequest`, with the
   resolved token as `request.mcp_token` and the token's principal as
