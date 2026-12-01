@@ -1522,9 +1522,11 @@ name in anything you say, never by this value." Both sentences are the server's
 to change, per server, through
 <a href="../../concepts/#agent-conventions"><code>MCPServer(conventions=...)</code></a>.</p>
 <p>The markings say which fields the model reads and how; they do not rewrite a
-value. A status the model should read the way a person says it is presented
-that way: give the dataclass the display value, from the model's
-<code>get_status_display()</code> or a property of your own.</p>
+value. A choice keeps its stored value too: a <code>status</code> typed by a Django
+<code>TextChoices</code> is served as <code>"published"</code>, and its <code>outputSchema</code> entry names
+each value by its display, <code>{"const": "published", "title": "Published"}</code>. The
+model calls it "Published" and sends <code>"published"</code> to a tool whose input takes
+the same choices, which a display would fail as not one of them.</p>
 <h2 id="why-the-payload-and-not-just-the-description">Why the payload and not just the description<a class="headerlink" href="#why-the-payload-and-not-just-the-description" title="Permanent link">&para;</a></h2>
 <p>Both. The description is read once per listing and the schema sits next to the
 field it describes, so that is where the wording belongs. But a field the model

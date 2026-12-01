@@ -2961,7 +2961,8 @@ transport what it means on any other:</p>
 <li><strong>The call is the kernel's <code>dispatch</code> / <code>adispatch</code>.</strong> The principal is the
   token's user, an <code>AnonymousUser</code> for a token naming no one and for
   <code>call_tool(..., user=None)</code>. The call context holds <code>request</code>, <code>view</code> (always
-  <code>None</code> here), <code>format</code>, <code>action</code>, the tool's name, and
+  <code>None</code> here: a <code>view</code> <a href="#pool-seeds">seed</a> reaches a callable declaring <code>view</code>,
+  not this entry), <code>format</code>, <code>action</code>, the tool's name, and
   <a href="#transport"><code>transport</code></a>, <code>"mcp"</code>. Over HTTP,
   <code>call_context["request"]</code> is the transport's Django <code>HttpRequest</code>, with the
   resolved token as <code>request.mcp_token</code> and the token's principal as
@@ -3227,6 +3228,10 @@ raises for a caller fails that caller's whole listing, not only its calls.
 <li><strong>One set per mount, with no per-call or per-tool override.</strong> What varies per
   call belongs in the resolver; a mount needing different seeds is a second
   <code>MCPServer</code>.</li>
+<li><strong>A <code>view</code> seed stands in for the view a REST call would have.</strong> A
+  DRF-backed project whose permission classes or <code>kwargs</code> providers read
+  <code>view.kwargs</code> passes django-spec-rest's <code>django_spec_rest.offline_view(...)</code>
+  as the seed: <code>DEFAULT_POOL_SEEDS.extend(view=offline_view(kwargs=...))</code>.</li>
 </ul>
 <p>Prompt rendering and argument completion call bare callables rather than specs,
 and do not receive the seeds.</p>
@@ -4086,10 +4091,15 @@ its <code>code</code>.</p>
 <p>A tool's description and its argument descriptions are the entire contract a
 model has to work from. Both have a channel; neither is filled in for you.</p>
 <h3 id="the-tool-description">The tool description<a class="headerlink" href="#the-tool-description" title="Permanent link">&para;</a></h3>
-<p><code>description=</code> on any <code>register_*</code> call. There is <strong>no docstring fallback</strong> for
-spec registration — a docstring is written for the next developer, not for a
+<p><code>description=</code> on any <code>register_*</code> call. The docstring fallback is <strong>opt-in</strong>
+and off by default: a docstring is written for the next developer, not for a
 model choosing between tools, so promoting one silently would ship prose nobody
-reviewed for that audience.</p>
+reviewed for that audience. A project whose services and selectors are
+documented for that reader sets <code>SPEC_MCP["DOCSTRING_DESCRIPTIONS"] = True</code> (or
+<code>build_mcp_config(docstring_descriptions=True)</code>): a tool registered with no
+description, or a blank one, then takes its spec's docstring, read by the
+kernel's <code>spec_description</code>. An explicit <code>description=</code> still wins, and a spec
+with no docstring is still undescribed.</p>
 <p>Registering without one emits <code>UndescribedToolWarning</code>, and
 <code>SPEC_MCP["REQUIRE_TOOL_DESCRIPTIONS"] = True</code> turns that into an
 <code>ImproperlyConfigured</code>. This mirrors <code>REQUIRE_TOOL_PERMISSIONS</code>: two properties

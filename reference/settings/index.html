@@ -1790,7 +1790,12 @@ See <a href="../../performance/#what-the-package-bounds">What the package bounds
 <tr>
 <td><code>REQUIRE_TOOL_DESCRIPTIONS</code></td>
 <td><code>False</code></td>
-<td>Registering a tool with no <code>description</code> raises <code>ImproperlyConfigured</code> instead of emitting <code>UndescribedToolWarning</code>. The description is the only thing a model reads to decide whether and how to call a tool, so an empty one ships a tool that cannot be used correctly — and <code>tools/list</code> renders it indistinguishably from a documented one. There is deliberately <strong>no docstring fallback</strong>: a docstring is written for the next developer, not for a model choosing between tools. See <a href="../../concepts/#documenting-tools">Documenting tools</a>.</td>
+<td>Registering a tool with no <code>description</code> raises <code>ImproperlyConfigured</code> instead of emitting <code>UndescribedToolWarning</code>. The description is the only thing a model reads to decide whether and how to call a tool, so an empty one ships a tool that cannot be used correctly — and <code>tools/list</code> renders it indistinguishably from a documented one. A docstring does not count unless <code>DOCSTRING_DESCRIPTIONS</code> is on. See <a href="../../concepts/#documenting-tools">Documenting tools</a>.</td>
+</tr>
+<tr>
+<td><code>DOCSTRING_DESCRIPTIONS</code></td>
+<td><code>False</code></td>
+<td>A tool registered with no <code>description</code> (or a blank one) takes its spec's docstring, read by the kernel's <code>spec_description</code>, before the description check: such a tool neither warns nor is refused. An explicit <code>description</code> wins, and a spec with no docstring is still undescribed. Off by default because a docstring is written for the next developer, not for a model choosing between tools; turn it on where docstrings are written for that reader. <code>build_mcp_config(docstring_descriptions=)</code> sets it per server. See <a href="../../concepts/#documenting-tools">Documenting tools</a>.</td>
 </tr>
 <tr>
 <td><code>FILTER_LISTINGS_BY_PERMISSIONS</code></td>
