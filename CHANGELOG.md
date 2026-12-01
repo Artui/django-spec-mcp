@@ -11,6 +11,12 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Changed
+
+- **Requires `django-service-specs>=0.40.0`.** A paginated list tool splits its page
+  arguments off by the kernel's `PAGING_ARGUMENTS`, the names every transport now reads,
+  where it spelled `page` and `limit` itself.
+
 ## [0.18.0] — 2026-12-01
 
 ### Added
