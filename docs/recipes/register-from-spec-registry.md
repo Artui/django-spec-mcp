@@ -55,9 +55,9 @@ server.register_tools(registry)
 
 Each entry becomes a tool through `register_tool`, under its registry name: a
 `ServiceSpec` is a service tool, a `SelectorSpec` a selector tool. Registration
-order is the registry's order, so `tools/list` stays stable. An entry that is
-not a kernel `ServiceSpec` or `SelectorSpec` is refused with a `TypeError`
-naming the tool, as `register_tool` refuses it.
+order is the registry's order, so `tools/list` stays stable. An entry holding a
+`SpecSource` registers as the spec it compiles to, as `register_tool` registers
+one; the registry itself refuses anything that is neither a spec nor a source.
 
 This is a **source for** the server's own `ToolRegistry`, not a replacement for
 it. Every tool still lands as a normal binding, and names still share the one

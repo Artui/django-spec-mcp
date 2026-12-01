@@ -25,6 +25,7 @@ from django_service_specs import (
     SelectorKind,
     ServerArguments,
     SpecRegistry,
+    SpecSource,
     UnknownArguments,
     UnsetType,
     check_seeds,
@@ -257,7 +258,7 @@ class MCPServer:
 
     def register_tool(
         self,
-        spec: KernelServiceSpec | KernelSelectorSpec,
+        spec: KernelServiceSpec | KernelSelectorSpec | SpecSource,
         *,
         name: str,
         description: str | None = None,
@@ -287,7 +288,9 @@ class MCPServer:
     ) -> KernelToolBinding:
         """Register a kernel spec as a tool: a ``ServiceSpec`` or a ``SelectorSpec``.
 
-        ``spec`` is a ``django_service_specs`` spec, and its class says which kind
+        ``spec`` is a ``django_service_specs`` spec, or a ``SpecSource`` (an object with
+        ``as_kernel_spec()``), compiled by the kernel's ``kernel_spec`` before any check so
+        the tool holds the compiled spec; the compiled spec's class says which kind
         of tool this is. A service tool's arguments are the spec's parameters at
         the top level of ``arguments``, as the kernel's
         ``spec_caller_input_schema`` advertises them; a selector tool reads, and a ``LIST``
@@ -295,7 +298,8 @@ class MCPServer:
         / ``adispatch``, which asks the spec's own ``permissions`` of the
         principal the auth backend resolved for the request.
 
-        Anything that is not a kernel spec is refused with a ``TypeError``. A
+        Anything that is neither a kernel spec nor a ``SpecSource`` is refused with
+        ``kernel_spec``'s ``TypeError``. A
         knob of the other kind of tool is
         refused: ``paginate`` / ``max_page_size`` on a service tool,
         ``invalidates`` on a selector tool.
@@ -391,7 +395,7 @@ class MCPServer:
 
     def _kernel_tool_binding(
         self,
-        spec: KernelServiceSpec | KernelSelectorSpec,
+        source: KernelServiceSpec | KernelSelectorSpec | SpecSource,
         *,
         name: str,
         description: str | None = None,
@@ -420,11 +424,8 @@ class MCPServer:
         server_arguments: ServerArguments | None = None,
     ) -> KernelToolBinding:
         """``register_tool`` up to the registration: the binding, built and checked."""
-        if (
-            self._config.docstring_descriptions
-            and isinstance(spec, KernelServiceSpec | KernelSelectorSpec)
-            and not (description and description.strip())
-        ):
+        spec = kernel_spec(source)
+        if self._config.docstring_descriptions and not (description and description.strip()):
             description = spec_description(spec)
         ui_meta = build_ui_tool_meta(
             name=name,
@@ -507,9 +508,10 @@ class MCPServer:
         direct ``register_tool`` of the same spec are the same tool. An
         ``overrides`` key the registry does not hold raises ``ValueError``, as
         a typo rather than a no-op, and an entry that is not a kernel
-        ``ServiceSpec`` or ``SelectorSpec`` (a ``SpecSource`` among them) is
-        refused as ``register_tool`` refuses it. A refusal of any entry
-        registers none of them: every entry is built and checked first.
+        ``ServiceSpec``, ``SelectorSpec`` or ``SpecSource`` is refused as
+        ``register_tool`` refuses it; a ``SpecSource`` registers as its compiled
+        spec. A refusal of any entry registers none of them: every entry is built
+        and checked first.
 
         Returns the bindings in registration order.
         """
@@ -522,7 +524,7 @@ class MCPServer:
             )
         bindings = tuple(
             self._kernel_tool_binding(
-                cast(KernelServiceSpec | KernelSelectorSpec, entry.spec),
+                entry.spec,
                 name=entry.name,
                 **dict(override_map.get(entry.name, {})),
             )

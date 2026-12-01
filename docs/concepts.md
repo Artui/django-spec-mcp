@@ -63,8 +63,10 @@ server.register_resource(
 )
 ```
 
-Anything that is not a kernel spec is refused with a `TypeError` at
-registration.
+`register_tool` also takes a `SpecSource`, an object whose `as_kernel_spec()`
+answers a kernel spec: the kernel's `kernel_spec` compiles it before any check,
+so the tool holds the compiled spec and answers as that spec registered
+directly would. Anything else is refused with a `TypeError` at registration.
 
 ### What a spec carries through to MCP
 

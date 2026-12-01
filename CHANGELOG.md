@@ -11,6 +11,16 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Added
+
+- **A `SpecSource` registers as a tool.** `register_tool`, and `register_tools` for a
+  `SpecRegistry` entry holding one, compile an object with `as_kernel_spec()` through the
+  kernel's `kernel_spec` before any check, so the tool holds the compiled spec and answers
+  `tools/call` as that spec registered directly would. The kernel caches the compiled spec
+  per object, so one source under two names holds one spec, as one spec under two names
+  does. Before, a source was refused with a `TypeError`; anything that is neither a spec
+  nor a source still is, with the kernel's message.
+
 ### Changed
 
 - **Requires `django-service-specs>=0.40.0`.** A paginated list tool splits its page

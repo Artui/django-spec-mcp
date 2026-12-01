@@ -26,7 +26,7 @@ from django_spec_mcp.types.tool_content_kind import ToolContentKind
 
 
 def kernel_spec_to_tool(
-    spec: Any,
+    spec: ServiceSpec | SelectorSpec,
     *,
     name: str,
     description: str | None,
@@ -54,11 +54,6 @@ def kernel_spec_to_tool(
     server_arguments: ServerArguments | None,
 ) -> KernelToolBinding:
     """Build the binding ``MCPServer.register_tool`` registers for a kernel spec."""
-    if not isinstance(spec, ServiceSpec | SelectorSpec):
-        raise TypeError(
-            f"Tool {name!r}: register_tool takes a django_service_specs ServiceSpec or "
-            f"SelectorSpec, not {type(spec).__module__}.{type(spec).__qualname__}."
-        )
     _refuse_other_kinds_knobs(name, spec, invalidates, paginate, max_page_size)
     _refuse_total_off_a_page(name, paginate, include_total)
     if unknown_arguments is UnknownArguments.PASSTHROUGH:
