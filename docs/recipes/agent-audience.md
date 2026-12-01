@@ -64,9 +64,11 @@ to change, per server, through
 [`MCPServer(conventions=...)`](../concepts.md#agent-conventions).
 
 The markings say which fields the model reads and how; they do not rewrite a
-value. A status the model should read the way a person says it is presented
-that way: give the dataclass the display value, from the model's
-`get_status_display()` or a property of your own.
+value. A choice keeps its stored value too: a `status` typed by a Django
+`TextChoices` is served as `"published"`, and its `outputSchema` entry names
+each value by its display, `{"const": "published", "title": "Published"}`. The
+model calls it "Published" and sends `"published"` to a tool whose input takes
+the same choices, which a display would fail as not one of them.
 
 ## Why the payload and not just the description
 

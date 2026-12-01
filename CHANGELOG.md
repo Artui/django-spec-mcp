@@ -11,6 +11,19 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Changed
+
+- **Tool output carries a choice's stored value; the display is in the output schema.** A
+  choice field in a tool's `structuredContent` and text block now holds the value its
+  spec stores (`"published"`), where it held the display (`"Published"`), and the tool's
+  `outputSchema` names each value by its display as a `oneOf` of
+  `{"const": value, "title": display}`. So a model that reads a choice from one tool can
+  send it to another whose input takes the same choices; before, the display it read was
+  refused there as not one of the available choices. This is the kernel's agent
+  projection in `django-service-specs` 0.39.0, applied to every choice, marked or not.
+- **The `django-service-specs` floor is `>=0.39.0`**, the release whose agent projection
+  keeps a choice's value.
+
 ## [0.17.0] — 2026-11-24
 
 ### Added
