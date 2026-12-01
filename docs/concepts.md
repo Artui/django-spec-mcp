@@ -2219,7 +2219,7 @@ result carrying the service's message **and the schema**:
 
 A model reading that can simply pass `confirmed: true` on its next call, which
 is the same outcome by a shorter route. This is what a legacy-era client sees, a
-URL-only client, and a task whose creating request declared neither (a task
+URL-only client, any client asked for a field no form can render, and a task whose creating request declared neither (a task
 created by one that declared forms asks through the task, see
 [A task that asks](#a-task-that-asks)).
 
@@ -2233,7 +2233,7 @@ names the versions where the question is asked and where it degrades.
 |---|---|
 | Service tools only | A **selector** is a read — one that needs the user to decide something is a tool wearing the wrong registration. |
 | Form mode only | The spec's other mode hands the user a URL to complete out of band. Nothing here knows how to mint one; a service that needs it has a redirect to build, not a schema to declare. |
-| Top-level fields only | `requestedSchema` is a restricted subset: strings, numbers, booleans and enums, no nesting. A schema outside it raises `ImproperlyConfigured` at the moment it would have been sent, rather than shipping something the client must reject. |
+| Top-level fields only | `requestedSchema` is a restricted subset: strings, numbers, booleans and enums, no nesting. A question with a field outside it (an object, say) is not sent as a form the client must reject: it degrades as for [a client that cannot be asked](#clients-that-cannot-be-asked), to the `input_required` result carrying the whole schema, so the caller answers it as an argument on the next call, as REST, agents and the CLI already let it. A name the tool does not admit stays the `-32603` above, judged before any field's type. |
 | `tools/call` only | The spec also permits `input_required` on `prompts/get` and `resources/read`. Neither is implemented: a prompt render or a resource read that needs to stop and ask is not a shape this package has a caller for. |
 | Sampling and roots | Not built. Both are **Deprecated** as of `2026-07-28`; elicitation is the only input worth asking for. |
 

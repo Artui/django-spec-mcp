@@ -6,6 +6,7 @@ import pytest
 from django.core.exceptions import ImproperlyConfigured
 
 from django_spec_mcp.elicitation.build_requested_schema import build_requested_schema
+from django_spec_mcp.elicitation.unrenderable_input_schema import UnrenderableInputSchema
 
 
 def test_the_properties_are_wrapped_in_the_objects_the_spec_expects() -> None:
@@ -66,12 +67,12 @@ def test_every_shape_the_spec_allows_passes_through(definition: dict[str, Any]) 
     ],
 )
 def test_a_shape_no_form_can_hold_is_refused(definition: dict[str, Any]) -> None:
-    with pytest.raises(ImproperlyConfigured, match="cannot render"):
+    with pytest.raises(UnrenderableInputSchema, match="cannot render"):
         build_requested_schema({"profile": definition})
 
 
 def test_a_value_that_is_not_a_schema_at_all_is_refused() -> None:
-    with pytest.raises(ImproperlyConfigured, match="instead of a schema object"):
+    with pytest.raises(UnrenderableInputSchema, match="instead of a schema object"):
         build_requested_schema({"confirmed": "boolean"})
 
 
@@ -86,8 +87,17 @@ def test_the_message_names_the_offending_property() -> None:
 
 def test_a_property_the_tool_does_not_admit_is_refused() -> None:
     """The answer comes back as an ordinary argument."""
-    with pytest.raises(ImproperlyConfigured, match="'confirm'.*count, reason"):
+    with pytest.raises(ImproperlyConfigured, match="'confirm'.*count, reason") as raised:
         build_requested_schema({"confirm": {"type": "boolean"}}, admitted=("count", "reason"))
+    assert not isinstance(raised.value, UnrenderableInputSchema)
+
+
+def test_every_name_is_judged_admitted_before_any_type_is_judged() -> None:
+    with pytest.raises(ImproperlyConfigured, match="'nickname'") as raised:
+        build_requested_schema(
+            {"profile": {"type": "object"}, "nickname": {"type": "string"}}, admitted=("profile",)
+        )
+    assert not isinstance(raised.value, UnrenderableInputSchema)
 
 
 def test_the_refusal_is_worded_for_a_name_the_spec_lacks_and_one_the_server_fills() -> None:

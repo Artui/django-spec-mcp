@@ -23,6 +23,15 @@ carries; releases up to 0.54.0 are in
 
 ### Changed
 
+- **A question no elicitation form can render degrades instead of failing.** A service
+  raising `AdditionalInputRequired` with a field outside the form subset (an object, a
+  plain array, a value that is not a schema) answered a `-32603`; it now answers the
+  `input_required` tool result carrying the schema, as a client without elicitation
+  already got, so the caller sends the answer as an argument on its next call, as REST,
+  agents and the CLI let it. `build_requested_schema` raises the new
+  `UnrenderableInputSchema` (an `ImproperlyConfigured`) for that case. A question for a
+  name the tool does not take from a client is still a `-32603`, now judged for every
+  name before any field's type, because its answer is lost on every transport.
 - **Requires `django-service-specs>=0.40.0`.** A paginated list tool splits its page
   arguments off by the kernel's `PAGING_ARGUMENTS`, the names every transport now reads,
   where it spelled `page` and `limit` itself.
