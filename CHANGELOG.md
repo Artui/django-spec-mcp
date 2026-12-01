@@ -11,6 +11,21 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Added
+
+- **`DOCSTRING_DESCRIPTIONS` describes an undescribed tool by its spec's docstring.** A new
+  setting (default `False`), carried by `MCPConfig.docstring_descriptions` and
+  `build_mcp_config(docstring_descriptions=)`. On, a tool registered through
+  `register_tool` or `register_tools` with no `description`, or a blank one, takes the
+  kernel's `spec_description(spec)` before the description check, so it neither warns
+  `UndescribedToolWarning` nor is refused under `REQUIRE_TOOL_DESCRIPTIONS`. An explicit
+  description wins, and a spec with no docstring is still undescribed. Off, nothing
+  changes: a docstring is written for the next developer, not for a model, so a project
+  turns it on where its docstrings are written for that reader.
+- **Docs: a `view` seed stands in for a REST call's view.** The pool-seeds section says a
+  DRF-backed project passes django-spec-rest's `offline_view(...)` as the `view` seed, and
+  the call context's `view` is that seed's value rather than always `None`.
+
 ### Changed
 
 - **Tool output carries a choice's stored value; the display is in the output schema.** A
