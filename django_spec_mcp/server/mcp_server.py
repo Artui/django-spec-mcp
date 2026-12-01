@@ -30,6 +30,7 @@ from django_service_specs import (
     check_seeds,
     kernel_spec,
     server_owned_keys,
+    spec_description,
 )
 from django_service_specs import SelectorSpec as KernelSelectorSpec
 from django_service_specs import ServiceSpec as KernelServiceSpec
@@ -419,6 +420,12 @@ class MCPServer:
         server_arguments: ServerArguments | None = None,
     ) -> KernelToolBinding:
         """``register_tool`` up to the registration: the binding, built and checked."""
+        if (
+            self._config.docstring_descriptions
+            and isinstance(spec, KernelServiceSpec | KernelSelectorSpec)
+            and not (description and description.strip())
+        ):
+            description = spec_description(spec)
         ui_meta = build_ui_tool_meta(
             name=name,
             ui=ui,

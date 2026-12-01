@@ -110,7 +110,8 @@ transport what it means on any other:
 - **The call is the kernel's `dispatch` / `adispatch`.** The principal is the
   token's user, an `AnonymousUser` for a token naming no one and for
   `call_tool(..., user=None)`. The call context holds `request`, `view` (always
-  `None` here), `format`, `action`, the tool's name, and
+  `None` here: a `view` [seed](#pool-seeds) reaches a callable declaring `view`,
+  not this entry), `format`, `action`, the tool's name, and
   [`transport`](#transport), `"mcp"`. Over HTTP,
   `call_context["request"]` is the transport's Django `HttpRequest`, with the
   resolved token as `request.mcp_token` and the token's principal as
@@ -359,6 +360,10 @@ raises for a caller fails that caller's whole listing, not only its calls.
 - **One set per mount, with no per-call or per-tool override.** What varies per
   call belongs in the resolver; a mount needing different seeds is a second
   `MCPServer`.
+- **A `view` seed stands in for the view a REST call would have.** A
+  DRF-backed project whose permission classes or `kwargs` providers read
+  `view.kwargs` passes django-spec-rest's `django_spec_rest.offline_view(...)`
+  as the seed: `DEFAULT_POOL_SEEDS.extend(view=offline_view(kwargs=...))`.
 
 Prompt rendering and argument completion call bare callables rather than specs,
 and do not receive the seeds.
@@ -1272,10 +1277,15 @@ model has to work from. Both have a channel; neither is filled in for you.
 
 ### The tool description
 
-`description=` on any `register_*` call. There is **no docstring fallback** for
-spec registration — a docstring is written for the next developer, not for a
+`description=` on any `register_*` call. The docstring fallback is **opt-in**
+and off by default: a docstring is written for the next developer, not for a
 model choosing between tools, so promoting one silently would ship prose nobody
-reviewed for that audience.
+reviewed for that audience. A project whose services and selectors are
+documented for that reader sets `SPEC_MCP["DOCSTRING_DESCRIPTIONS"] = True` (or
+`build_mcp_config(docstring_descriptions=True)`): a tool registered with no
+description, or a blank one, then takes its spec's docstring, read by the
+kernel's `spec_description`. An explicit `description=` still wins, and a spec
+with no docstring is still undescribed.
 
 Registering without one emits `UndescribedToolWarning`, and
 `SPEC_MCP["REQUIRE_TOOL_DESCRIPTIONS"] = True` turns that into an

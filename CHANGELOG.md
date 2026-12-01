@@ -11,6 +11,42 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+## [0.18.0] — 2026-12-01
+
+### Added
+
+- **`DOCSTRING_DESCRIPTIONS` describes an undescribed tool by its spec's docstring.** A new
+  setting (default `False`), carried by `MCPConfig.docstring_descriptions` and
+  `build_mcp_config(docstring_descriptions=)`. On, a tool registered through
+  `register_tool` or `register_tools` with no `description`, or a blank one, takes the
+  kernel's `spec_description(spec)` before the description check, so it neither warns
+  `UndescribedToolWarning` nor is refused under `REQUIRE_TOOL_DESCRIPTIONS`. An explicit
+  description wins, and a spec with no docstring is still undescribed. Off, nothing
+  changes: a docstring is written for the next developer, not for a model, so a project
+  turns it on where its docstrings are written for that reader.
+- **Docs: a `view` seed stands in for a REST call's view.** The pool-seeds section says a
+  DRF-backed project passes django-spec-rest's `offline_view(...)` as the `view` seed. The
+  seed reaches every callable that declares `view`, a DRF permission check's included;
+  the call context's `view` stays `None`.
+
+### Changed
+
+- **Tool output carries a choice's stored value; the display is in the output schema.** A
+  choice field in a tool's `structuredContent` and text block now holds the value its
+  spec stores (`"published"`), where it held the display (`"Published"`), and the tool's
+  `outputSchema` names each value by its display as a `oneOf` of
+  `{"const": value, "title": display}`. So a model that reads a choice from one tool can
+  send it to another whose input takes the same choices; before, the display it read was
+  refused there as not one of the available choices. This is the kernel's agent
+  projection in `django-service-specs` 0.39.0, applied to every choice, marked or not.
+- **The `django-service-specs` floor is `>=0.39.0`**, the release whose agent projection
+  keeps a choice's value. The raise from `>=0.37.0` brings 0.38.0's changes as well, which
+  reach MCP callers: a tool's `inputSchema` advertises `minLength` and `maxLength` from a
+  `PydanticValidator` or `DataclassValidator` string, and a `DataclassValidator` field
+  bounded by `MinLen`, `MaxLen` or `Len` on anything but a plain `str` is refused with
+  `ImproperlyConfigured`. 0.39.0's `UntypedProviderWarning` warns when a spec is built
+  with an untyped `kwargs` provider beside a required read. See the kernel's changelog.
+
 ## [0.17.0] — 2026-11-24
 
 ### Added
@@ -1146,7 +1182,8 @@ carries; releases up to 0.54.0 are in
   running. The worker's run now enters below that decision. A client that did
   not declare the extension is still refused `-32021` by a `REQUIRED` tool.
 
-[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/Artui/django-spec-mcp/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/Artui/django-spec-mcp/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/Artui/django-spec-mcp/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/Artui/django-spec-mcp/compare/v0.15.0...v0.15.1

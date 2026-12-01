@@ -49,6 +49,7 @@ def build_mcp_config(
     filter_listings_by_permissions: bool | None = None,
     require_tool_permissions: bool | None = None,
     require_tool_descriptions: bool | None = None,
+    docstring_descriptions: bool | None = None,
     require_list_pagination: bool | None = None,
     catalog_cache_ttl_ms: int | None = None,
     resource_cache_ttl_ms: int | None = None,
@@ -97,6 +98,7 @@ def build_mcp_config(
         require_tool_descriptions=bool(
             _given(require_tool_descriptions, "REQUIRE_TOOL_DESCRIPTIONS")
         ),
+        docstring_descriptions=bool(_given(docstring_descriptions, "DOCSTRING_DESCRIPTIONS")),
         require_list_pagination=bool(_given(require_list_pagination, "REQUIRE_LIST_PAGINATION")),
         max_progress_notifications=int(
             _given(max_progress_notifications, "MAX_PROGRESS_NOTIFICATIONS")

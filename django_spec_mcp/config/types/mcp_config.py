@@ -145,6 +145,11 @@ class MCPConfig:
     From the count the page already takes, so it costs no query. Off by default;
     per-binding overrides win."""
 
+    docstring_descriptions: bool = False
+    """Whether a tool registered with no description takes its spec's docstring,
+    through the kernel's ``spec_description``. An explicit description wins. Off by
+    default: a docstring is written for the next developer, not for a model."""
+
     @property
     def modern_protocol_versions(self) -> tuple[str, ...]:
         """The configured versions that carry per-request metadata."""
