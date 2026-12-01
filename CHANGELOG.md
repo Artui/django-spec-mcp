@@ -42,9 +42,8 @@ carries; releases up to 0.54.0 are in
   reach MCP callers: a tool's `inputSchema` advertises `minLength` and `maxLength` from a
   `PydanticValidator` or `DataclassValidator` string, and a `DataclassValidator` field
   bounded by `MinLen`, `MaxLen` or `Len` on anything but a plain `str` is refused with
-  `ImproperlyConfigured`. 0.39.0's `UntypedProviderWarning` is raised
-  when a spec is built with an untyped `kwargs` provider beside a required read. See the
-  kernel's changelog for each.
+  `ImproperlyConfigured`. 0.39.0's `UntypedProviderWarning` warns when a spec is built
+  with an untyped `kwargs` provider beside a required read. See the kernel's changelog.
 
 ## [0.17.0] — 2026-11-24
 
