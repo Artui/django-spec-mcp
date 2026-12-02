@@ -11,6 +11,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured
 from django_service_specs import (
     DEFAULT_PAGE_SIZE,
+    PAGING_ARGUMENTS,
     CallSeeds,
     DispatchError,
     DispatchResult,
@@ -76,10 +77,6 @@ from django_spec_mcp.types.mcp_transport import MCP_TRANSPORT
 from django_spec_mcp.types.resource_encoding import ResourceEncoding
 
 logger = get_logger(__name__)
-
-# The two arguments a paginated ``LIST`` tool takes for its page, which the
-# kernel's argument check would refuse as undeclared if they reached dispatch.
-_PAGE_ARGUMENTS: frozenset[str] = frozenset({"page", "limit"})
 
 # What a kernel resource's wrong-typed body is blamed on: ``present`` hands the
 # presenter's answer through unchanged, or the selector's value when the spec
@@ -391,7 +388,7 @@ def page_request(
     """Split a paginated ``LIST`` tool's ``page`` / ``limit`` off its arguments."""
     if not binding.paginate:
         return arguments, None
-    remaining = {name: value for name, value in arguments.items() if name not in _PAGE_ARGUMENTS}
+    remaining = {name: value for name, value in arguments.items() if name not in PAGING_ARGUMENTS}
     return remaining, KernelPageRequest(
         page=_coerce_int(arguments.get("page"), default=1),
         limit=_coerce_int(arguments.get("limit"), default=DEFAULT_PAGE_SIZE),

@@ -55,8 +55,21 @@ def vague_kernel(*, count: int, confirmed: bool = False, reason: str = "") -> di
     raise AdditionalInputRequired("This needs something I cannot describe.")
 
 
-def unrenderable_kernel(*, count: int, confirmed: bool = False, reason: str = "") -> dict[str, Any]:  # noqa: ARG001
-    """A service that asks for input whose schema no form can render."""
+@dataclass
+class Profile:
+    name: str
+
+
+@dataclass
+class AboutYou:
+    """What ``rows.unrenderable`` takes: the count, and the object it asks for."""
+
+    count: int
+    profile: Profile | None = None
+
+
+def unrenderable_kernel(*, count: int, profile: Profile | None = None) -> dict[str, Any]:  # noqa: ARG001
+    """A service that asks for an argument it declares, in a shape no form can render."""
     raise AdditionalInputRequired(
         "Tell me about yourself.",
         schema={"profile": {"type": "object", "properties": {"name": {"type": "string"}}}},
@@ -70,15 +83,15 @@ def build_kernel_server() -> MCPServer:
         auth_backend=AllowAnyBackend(),
         session_store=InMemorySessionStore(),
     )
-    for name, service, description in (
-        (TOOL, delete_rows_kernel, "Delete rows."),
-        ("rows.vague", vague_kernel, "Needs something unnamed."),
-        ("rows.unrenderable", unrenderable_kernel, "Asks for a shape no form can hold."),
+    for name, service, takes, description in (
+        (TOOL, delete_rows_kernel, DeleteRows, "Delete rows."),
+        ("rows.vague", vague_kernel, DeleteRows, "Needs something unnamed."),
+        ("rows.unrenderable", unrenderable_kernel, AboutYou, "Asks for a shape no form can hold."),
     ):
         built.register_tool(
             ServiceSpec(
                 service=service,
-                validator=DataclassValidator(DeleteRows),
+                validator=DataclassValidator(takes),
                 permissions=[Unrestricted()],
                 atomic=False,
             ),
@@ -113,6 +126,7 @@ def context(
 
 __all__ = [
     "TOOL",
+    "AboutYou",
     "DeleteRows",
     "build_kernel_server",
     "context",

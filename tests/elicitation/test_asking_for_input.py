@@ -24,7 +24,7 @@ from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_a
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.types.elicitation_key import ELICITATION_KEY
 from django_spec_mcp.types.request_state_salt import REQUEST_STATE_SALT
-from tests.elicitation.conftest import TOOL, DeleteRows, build_kernel_server, context
+from tests.elicitation.conftest import TOOL, AboutYou, DeleteRows, build_kernel_server, context
 from tests.utils import tool_error
 
 
@@ -259,21 +259,50 @@ def test_a_service_that_cannot_say_what_it_needs_degrades(server: MCPServer) -> 
     assert "requestedInput" not in error
 
 
-def test_an_unrenderable_schema_is_an_internal_error(server: MCPServer) -> None:
-    """Loud on purpose, and checked *before* the capability gate."""
+def test_an_unrenderable_schema_degrades_to_the_input_required_result(server: MCPServer) -> None:
+    """As REST, agents and the CLI answer it: the shape is reported, not a fault."""
     ctx = context(server)
     out = handle_tools_call({"name": "rows.unrenderable", "arguments": {"count": 1}}, ctx)
-    assert isinstance(out, JsonRpcError)
-    assert out.code == -32603
-    assert "'profile'" in out.message
+    error = tool_error(out)
+    assert error["type"] == "input_required"
+    assert error["message"] == "Tell me about yourself."
+    assert error["requestedInput"] == {
+        "profile": {"type": "object", "properties": {"name": {"type": "string"}}}
+    }
 
 
-def test_an_unrenderable_schema_fails_even_for_a_client_that_cannot_be_asked(
+def test_an_unrenderable_schema_degrades_for_a_client_that_cannot_be_asked(
     server: MCPServer,
 ) -> None:
     ctx = context(server, capabilities={})
     out = handle_tools_call({"name": "rows.unrenderable", "arguments": {"count": 1}}, ctx)
+    assert tool_error(out)["type"] == "input_required"
+
+
+def test_a_name_the_tool_does_not_admit_beside_an_unrenderable_one_is_still_an_error() -> None:
+    """The admitted check judges every name before any type is judged."""
+
+    def asks(*, count: int, profile: object = None) -> None:  # noqa: ARG001
+        raise AdditionalInputRequired(
+            "Two things.",
+            schema={"profile": {"type": "object"}, "nickname": {"type": "string"}},
+        )
+
+    built = MCPServer(name="t", auth_backend=AllowAnyBackend())
+    built.register_tool(
+        ServiceSpec(
+            service=asks,
+            validator=DataclassValidator(AboutYou),
+            permissions=[Unrestricted()],
+            atomic=False,
+        ),
+        name="t.asks",
+        description="Asks for two things.",
+    )
+    out = handle_tools_call({"name": "t.asks", "arguments": {"count": 1}}, context(built))
     assert isinstance(out, JsonRpcError)
+    assert out.code == -32603
+    assert "'nickname'" in out.message
 
 
 # ---------- the round budget ----------
@@ -396,7 +425,7 @@ def test_a_key_a_provider_fills_is_not_admitted() -> None:
 
 
 def test_a_refused_question_fails_even_for_a_client_that_cannot_be_asked() -> None:
-    """As an unrenderable schema does: the check precedes the capability one."""
+    """The admitted check precedes the capability one: its answer is lost everywhere."""
     server = _asking_server(_asks_for_account)
     out = handle_tools_call({"name": TOOL, "arguments": {}}, context(server, capabilities={}))
     assert isinstance(out, JsonRpcError)

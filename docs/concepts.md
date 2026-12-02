@@ -63,8 +63,10 @@ server.register_resource(
 )
 ```
 
-Anything that is not a kernel spec is refused with a `TypeError` at
-registration.
+`register_tool` also takes a `SpecSource`, an object whose `as_kernel_spec()`
+answers a kernel spec: the kernel's `kernel_spec` compiles it before any check,
+so the tool holds the compiled spec and answers as that spec registered
+directly would. Anything else is refused with a `TypeError` at registration.
 
 ### What a spec carries through to MCP
 
@@ -920,8 +922,9 @@ server.register_tools(
 
 An entry and a direct `register_tool` of the same spec are the same tool. An
 `overrides` key the registry does not hold is a `ValueError`, as a typo rather
-than a no-op, and an entry that is not a kernel `ServiceSpec` or `SelectorSpec`
-is refused as `register_tool` refuses it. A refusal of any entry registers none
+than a no-op, and an entry holding a `SpecSource` registers as the spec it compiles to, as
+`register_tool` registers one; the registry itself refuses anything that is
+neither a spec nor a source. A refusal of any entry registers none
 of them: every entry is built and checked first. It returns the bindings in
 registration order.
 
@@ -2217,9 +2220,10 @@ result carrying the service's message **and the schema**:
 
 A model reading that can simply pass `confirmed: true` on its next call, which
 is the same outcome by a shorter route. This is what a legacy-era client sees, a
-URL-only client, and a task whose creating request declared neither (a task
+URL-only client, any client asked for a field no form can render, and a task whose creating request declared neither (a task
 created by one that declared forms asks through the task, see
-[A task that asks](#a-task-that-asks)).
+[A task that asks](#a-task-that-asks), unless the question has a field no form
+can render: that task completes with this result too).
 
 Which of the two a real client gets is decided by its MCP SDK, not by anything
 you configure — [Connect a Pydantic-AI agent](recipes/pydantic-ai-client.md)
@@ -2231,7 +2235,7 @@ names the versions where the question is asked and where it degrades.
 |---|---|
 | Service tools only | A **selector** is a read — one that needs the user to decide something is a tool wearing the wrong registration. |
 | Form mode only | The spec's other mode hands the user a URL to complete out of band. Nothing here knows how to mint one; a service that needs it has a redirect to build, not a schema to declare. |
-| Top-level fields only | `requestedSchema` is a restricted subset: strings, numbers, booleans and enums, no nesting. A schema outside it raises `ImproperlyConfigured` at the moment it would have been sent, rather than shipping something the client must reject. |
+| Top-level fields only | `requestedSchema` is a restricted subset: strings, numbers, booleans and enums, no nesting. A question with a field outside it (an object, say) is not sent as a form the client must reject: it degrades as for [a client that cannot be asked](#clients-that-cannot-be-asked), to the `input_required` result carrying the whole schema, so the caller answers it as an argument on the next call, as REST, agents and the CLI already let it. A name the tool does not admit stays the `-32603` above, judged before any field's type. |
 | `tools/call` only | The spec also permits `input_required` on `prompts/get` and `resources/read`. Neither is implemented: a prompt render or a resource read that needs to stop and ask is not a shape this package has a caller for. |
 | Sampling and roots | Not built. Both are **Deprecated** as of `2026-07-28`; elicitation is the only input worth asking for. |
 

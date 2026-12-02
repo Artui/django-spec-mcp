@@ -17,6 +17,7 @@ from django_spec_mcp.elicitation.types.elicit_request import ElicitRequest
 from django_spec_mcp.elicitation.types.input_required_result import InputRequiredResult
 from django_spec_mcp.elicitation.types.request_state import RequestState
 from django_spec_mcp.elicitation.types.resolved_input import ResolvedInput
+from django_spec_mcp.elicitation.unrenderable_input_schema import UnrenderableInputSchema
 from django_spec_mcp.elicitation.verify_request_state import verify_request_state
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.output.error_tool_result import build_error_tool_result
@@ -78,6 +79,8 @@ def ask_for_input(
 
     try:
         requested_schema: dict[str, Any] = build_requested_schema(exc.schema, admitted=admitted)
+    except UnrenderableInputSchema:
+        return _degraded(exc)
     except ImproperlyConfigured as bad_schema:
         return JsonRpcError(JsonRpcErrorCode.INTERNAL_ERROR, str(bad_schema))
 

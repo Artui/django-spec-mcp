@@ -78,7 +78,7 @@ def _selector(kind: SelectorKind = SelectorKind.LIST) -> SelectorSpec:
 @pytest.mark.parametrize("docstrings", [False, True], ids=["docstrings-off", "docstrings-on"])
 def test_register_tool_refuses_anything_but_a_kernel_spec(spec: Any, docstrings: bool) -> None:
     server = _server(docstring_descriptions=docstrings)
-    with pytest.raises(TypeError, match="takes a django_service_specs ServiceSpec or SelectorSpec"):
+    with pytest.raises(TypeError, match=r"or an object with as_kernel_spec\(\)"):
         server.register_tool(spec, name="t")
 
 
@@ -493,17 +493,9 @@ def test_a_kernel_resource_refuses_a_completion_for_no_variable() -> None:
         )
 
 
-class _Source:
-    """A ``SpecSource``: compiles to a kernel spec, but is not one."""
-
-    def as_kernel_spec(self) -> ServiceSpec:
-        return _service()
-
-
 @pytest.mark.parametrize(
     ("late", "overrides", "refusal", "match"),
     [
-        pytest.param(_Source(), {}, TypeError, "takes a django_service_specs", id="spec-source"),
         pytest.param(
             _service(),
             {"late": {"paginate": True}},

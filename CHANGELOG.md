@@ -11,6 +11,39 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+## [0.19.0] — 2026-12-01
+
+### Added
+
+- **A `SpecSource` registers as a tool.** `register_tool`, and `register_tools` for a
+  `SpecRegistry` entry holding one, compile an object with `as_kernel_spec()` through the
+  kernel's `kernel_spec` before any check, so the tool holds the compiled spec and answers
+  `tools/call` as that spec registered directly would. The kernel caches the compiled spec
+  per object, so one source under two names holds one spec, as one spec under two names
+  does. Before, a source was refused with a `TypeError`; anything that is neither a spec
+  nor a source still is, with the kernel's message.
+
+### Changed
+
+- **A question no elicitation form can render degrades instead of failing.** A service
+  raising `AdditionalInputRequired` with a field outside the form subset (an object, a
+  plain array, a value that is not a schema) answered a `-32603`; it now answers the
+  `input_required` tool result carrying the schema, as a client without elicitation
+  already got, so the caller sends the answer as an argument on its next call, as REST,
+  agents and the CLI let it. A task created by a request that declared forms completes
+  with that result too, where it failed with the `-32603`. A question for a name the tool
+  does not take from a client is still a `-32603`, now judged for every name before any
+  field's type, because its answer is lost on every transport.
+- **Requires `django-service-specs>=0.40.0`.** A paginated list tool splits its page
+  arguments off by the kernel's `PAGING_ARGUMENTS`, the names every transport now reads,
+  where it spelled `page` and `limit` itself, and refuses a paginated list tool's read
+  named like one by the same set.
+
+### Removed
+
+- **`django_spec_mcp.types.RESERVED_POST_FETCH_KEYS`.** It held the same two names as the
+  kernel's `PAGING_ARGUMENTS`, which the package now reads; import that instead.
+
 ## [0.18.0] — 2026-12-01
 
 ### Added
@@ -1182,7 +1215,8 @@ carries; releases up to 0.54.0 are in
   running. The worker's run now enters below that decision. A client that did
   not declare the extension is still refused `-32021` by a `REQUIRED` tool.
 
-[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/Artui/django-spec-mcp/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/Artui/django-spec-mcp/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/Artui/django-spec-mcp/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/Artui/django-spec-mcp/compare/v0.15.1...v0.16.0
