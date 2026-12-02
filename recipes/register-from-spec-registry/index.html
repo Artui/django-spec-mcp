@@ -1594,9 +1594,9 @@ canonical name, its tags.</p>
 </span></code></pre></div>
 <p>Each entry becomes a tool through <code>register_tool</code>, under its registry name: a
 <code>ServiceSpec</code> is a service tool, a <code>SelectorSpec</code> a selector tool. Registration
-order is the registry's order, so <code>tools/list</code> stays stable. An entry that is
-not a kernel <code>ServiceSpec</code> or <code>SelectorSpec</code> is refused with a <code>TypeError</code>
-naming the tool, as <code>register_tool</code> refuses it.</p>
+order is the registry's order, so <code>tools/list</code> stays stable. An entry holding a
+<code>SpecSource</code> registers as the spec it compiles to, as <code>register_tool</code> registers
+one; the registry itself refuses anything that is neither a spec nor a source.</p>
 <p>This is a <strong>source for</strong> the server's own <code>ToolRegistry</code>, not a replacement for
 it. Every tool still lands as a normal binding, and names still share the one
 MCP tool namespace — a name the server already holds is refused.</p>

@@ -2387,7 +2387,7 @@ signature and called directly.</p>
 
 <a href="#django_spec_mcp.server.mcp_server.MCPServer.register_tool" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">register_tool</span><span class="p">(</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">spec</span><span class="p">:</span> <span class="n">ServiceSpec</span> <span class="o">|</span> <span class="n">SelectorSpec</span><span class="p">,</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">spec</span><span class="p">:</span> <span class="n">ServiceSpec</span> <span class="o">|</span> <span class="n">SelectorSpec</span> <span class="o">|</span> <span class="n">SpecSource</span><span class="p">,</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="o">*</span><span class="p">,</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">description</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -2420,14 +2420,17 @@ signature and called directly.</p>
     <div class="doc doc-contents ">
 
         <p>Register a kernel spec as a tool: a <code>ServiceSpec</code> or a <code>SelectorSpec</code>.</p>
-<p><code>spec</code> is a <code>django_service_specs</code> spec, and its class says which kind
+<p><code>spec</code> is a <code>django_service_specs</code> spec, or a <code>SpecSource</code> (an object with
+<code>as_kernel_spec()</code>), compiled by the kernel's <code>kernel_spec</code> before any check so
+the tool holds the compiled spec; the compiled spec's class says which kind
 of tool this is. A service tool's arguments are the spec's parameters at
 the top level of <code>arguments</code>, as the kernel's
 <code>spec_caller_input_schema</code> advertises them; a selector tool reads, and a <code>LIST</code>
 one paginates under <code>paginate=True</code>. The call runs through the kernel's <code>dispatch</code>
 / <code>adispatch</code>, which asks the spec's own <code>permissions</code> of the
 principal the auth backend resolved for the request.</p>
-<p>Anything that is not a kernel spec is refused with a <code>TypeError</code>. A
+<p>Anything that is neither a kernel spec nor a <code>SpecSource</code> is refused with
+<code>kernel_spec</code>'s <code>TypeError</code>. A
 knob of the other kind of tool is
 refused: <code>paginate</code> / <code>max_page_size</code> on a service tool,
 <code>invalidates</code> on a selector tool.</p>
@@ -2508,9 +2511,10 @@ with the knobs <code>overrides</code> holds under that name, so an entry and a
 direct <code>register_tool</code> of the same spec are the same tool. An
 <code>overrides</code> key the registry does not hold raises <code>ValueError</code>, as
 a typo rather than a no-op, and an entry that is not a kernel
-<code>ServiceSpec</code> or <code>SelectorSpec</code> (a <code>SpecSource</code> among them) is
-refused as <code>register_tool</code> refuses it. A refusal of any entry
-registers none of them: every entry is built and checked first.</p>
+<code>ServiceSpec</code>, <code>SelectorSpec</code> or <code>SpecSource</code> is refused as
+<code>register_tool</code> refuses it; a <code>SpecSource</code> registers as its compiled
+spec. A refusal of any entry registers none of them: every entry is built
+and checked first.</p>
 <p>Returns the bindings in registration order.</p>
 
 

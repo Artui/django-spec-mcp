@@ -2916,8 +2916,10 @@ tool. <code>register_resource</code> takes a <code>RETRIEVE</code> <code>Selecto
 </span><span id="__span-0-42"><a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a>    <span class="n">uri_template</span><span class="o">=</span><span class="s2">&quot;invoices://</span><span class="si">{pk}</span><span class="s2">&quot;</span><span class="p">,</span>
 </span><span id="__span-0-43"><a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a><span class="p">)</span>
 </span></code></pre></div>
-<p>Anything that is not a kernel spec is refused with a <code>TypeError</code> at
-registration.</p>
+<p><code>register_tool</code> also takes a <code>SpecSource</code>, an object whose <code>as_kernel_spec()</code>
+answers a kernel spec: the kernel's <code>kernel_spec</code> compiles it before any check,
+so the tool holds the compiled spec and answers as that spec registered
+directly would. Anything else is refused with a <code>TypeError</code> at registration.</p>
 <h3 id="what-a-spec-carries-through-to-mcp">What a spec carries through to MCP<a class="headerlink" href="#what-a-spec-carries-through-to-mcp" title="Permanent link">&para;</a></h3>
 <p>Every field a spec declares is the kernel's to run, so it means on this
 transport what it means on any other:</p>
@@ -3774,8 +3776,9 @@ registry name, with the knobs <code>overrides</code> holds under that name:</p>
 </span></code></pre></div>
 <p>An entry and a direct <code>register_tool</code> of the same spec are the same tool. An
 <code>overrides</code> key the registry does not hold is a <code>ValueError</code>, as a typo rather
-than a no-op, and an entry that is not a kernel <code>ServiceSpec</code> or <code>SelectorSpec</code>
-is refused as <code>register_tool</code> refuses it. A refusal of any entry registers none
+than a no-op, and an entry holding a <code>SpecSource</code> registers as the spec it compiles to, as
+<code>register_tool</code> registers one; the registry itself refuses anything that is
+neither a spec nor a source. A refusal of any entry registers none
 of them: every entry is built and checked first. It returns the bindings in
 registration order.</p>
 <h2 id="per-tool-registration-kwargs">Per-tool registration kwargs<a class="headerlink" href="#per-tool-registration-kwargs" title="Permanent link">&para;</a></h2>
@@ -5101,9 +5104,10 @@ result carrying the service's message <strong>and the schema</strong>:</p>
 </span></code></pre></div>
 <p>A model reading that can simply pass <code>confirmed: true</code> on its next call, which
 is the same outcome by a shorter route. This is what a legacy-era client sees, a
-URL-only client, and a task whose creating request declared neither (a task
+URL-only client, any client asked for a field no form can render, and a task whose creating request declared neither (a task
 created by one that declared forms asks through the task, see
-<a href="#a-task-that-asks">A task that asks</a>).</p>
+<a href="#a-task-that-asks">A task that asks</a>, unless the question has a field no form
+can render: that task completes with this result too).</p>
 <p>Which of the two a real client gets is decided by its MCP SDK, not by anything
 you configure — <a href="../recipes/pydantic-ai-client/">Connect a Pydantic-AI agent</a>
 names the versions where the question is asked and where it degrades.</p>
@@ -5126,7 +5130,7 @@ names the versions where the question is asked and where it degrades.</p>
 </tr>
 <tr>
 <td>Top-level fields only</td>
-<td><code>requestedSchema</code> is a restricted subset: strings, numbers, booleans and enums, no nesting. A schema outside it raises <code>ImproperlyConfigured</code> at the moment it would have been sent, rather than shipping something the client must reject.</td>
+<td><code>requestedSchema</code> is a restricted subset: strings, numbers, booleans and enums, no nesting. A question with a field outside it (an object, say) is not sent as a form the client must reject: it degrades as for <a href="#clients-that-cannot-be-asked">a client that cannot be asked</a>, to the <code>input_required</code> result carrying the whole schema, so the caller answers it as an argument on the next call, as REST, agents and the CLI already let it. A name the tool does not admit stays the <code>-32603</code> above, judged before any field's type.</td>
 </tr>
 <tr>
 <td><code>tools/call</code> only</td>
