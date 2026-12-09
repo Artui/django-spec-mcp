@@ -385,6 +385,11 @@ gh pr create
 `allow_dirty = false`), so you don't fold unrelated changes into the
 release commit.
 
+A PR from `release/X.Y.Z` (a suffix, `release/X.Y.Z-anything`, is allowed) runs
+`make release-check-branch` in CI (the `release branch version` job): it fails until
+`version.py` reads X.Y.Z, CHANGELOG.md has a `## [X.Y.Z]` section and `vX.Y.Z` is not yet
+tagged, since a merge without the bump releases nothing.
+
 For an end-to-end workstation release (e.g. publishing from a developer
 machine when CI is broken), `make release-publish` runs prepare → `uv publish`
 → finalize in one shot. Set `DRY_RUN=1` to rehearse without uploading or
