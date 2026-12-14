@@ -158,7 +158,10 @@ happens to live.
   (`handlers/cut_result.py`) is asked about each before anything encodes, measures or
   stores it: in `_present_for_agent` for a tool, in `read_kernel_resource*` for a read.
   **A new path that presents a spec's result goes through it**, or it sends what the
-  server's `result_cut` withholds.
+  server's `result_cut` withholds. One reader gets the uncut payload: `render_uncut`
+  (`handlers/invalidation_dispatch.py`), for a tool registered with
+  `invalidates_may_reveal_cut_fields=True`. It keeps the rendered `invalidates=` addresses in a
+  list one call owns, and nothing else of the payload leaves it.
 - `check_seeds` and `check_server_arguments` — the registration checks: whether a
   spec can be called at all under the server's `pool_seeds`, and whether a tool's
   `server_arguments` can hold for its spec.

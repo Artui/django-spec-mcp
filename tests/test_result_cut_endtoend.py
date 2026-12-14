@@ -5,12 +5,14 @@ import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from types import MappingProxyType
+from types import MappingProxyType, SimpleNamespace
 from typing import Any
 
 import pytest
-from asgiref.sync import async_to_sync
+from asgiref.sync import async_to_sync, sync_to_async
 from django.core.exceptions import ImproperlyConfigured
+from django.db import transaction
+from django.test import AsyncClient, override_settings
 from django_service_specs import (
     Affordance,
     DataclassPresenter,
@@ -18,11 +20,13 @@ from django_service_specs import (
     FileResult,
     Parameter,
     Parameters,
+    RegisteredSpec,
     SelectorKind,
     SelectorSpec,
     ServiceError,
     ServiceSpec,
     SpecLink,
+    SpecRegistry,
     Unrestricted,
     link_bindings,
 )
@@ -30,16 +34,21 @@ from django_service_specs import (
 from django_spec_mcp import MCPServer, TaskPolicy, ToolContentKind
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
-from django_spec_mcp.output import build_error_tool_result
+from django_spec_mcp.output import build_error_tool_result, build_tool_result
 from django_spec_mcp.registry.types.kernel_resource_binding import KernelResourceBinding
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 from django_spec_mcp.registry.types.resource_binding import ResourceBinding
+from django_spec_mcp.subscriptions.in_memory_subscription_broker import (
+    InMemorySubscriptionBroker,
+)
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
 from django_spec_mcp.testing import assert_tool_result_conforms
 from tests.tasks.conftest import RecordingExecutor
 from tests.test_call_context_base_endtoend import _rpc
-from tests.testapp.kernel_shapes import InvoiceOutput
+from tests.testapp.kernel_shapes import AgentInvoiceOutput, InvoiceOutput
 from tests.testapp.models import Invoice
+from tests.testapp.urlconf_for import urlconf_for
+from tests.utils import MODERN
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -760,6 +769,358 @@ def test_a_fault_is_logged_with_its_cause_and_never_answered_with_it(
     with caplog.at_level(logging.ERROR):
         _refused(_server(_raises), False, "tools/call", name="paged", arguments={})
     assert "result_cut" in caplog.text
+
+
+# ----- the addresses a write announces -----
+
+_ADDRESSES = ("customers://{number}", "orders://{id}")
+_REVEALS = {"invalidates_may_reveal_cut_fields": True}
+_EITHER_WAY = pytest.mark.parametrize("reveals", [{}, _REVEALS], ids=["default", "opted_in"])
+
+
+class _Broker:
+    """Keeps each address announced, or fails naming the topic it was handed."""
+
+    def __init__(self, *, fails: bool = False) -> None:
+        self.uris: list[str] = []
+        self.fails = fails
+
+    async def subscribe(self, topics: frozenset[str]) -> Any: ...
+
+    def unsubscribe(self, queue: Any) -> None: ...
+
+    async def publish(self, topic: str, payload: dict[str, Any]) -> int:
+        if self.fails:
+            raise ValueError(f"cannot publish {topic}")
+        if payload["method"] == "notifications/resources/updated":
+            self.uris.append(payload["params"]["uri"])
+        return 0
+
+
+def _writer(cut: Any, service: Any = None, *, server: Any = None, **knobs: Any) -> MCPServer:
+    """``_server`` with one service tool, ``write``, answering ``service`` or a secret row."""
+    built = _server(cut, **{"subscription_broker": _Broker(), **(server or {})})
+    spec = service
+    if not isinstance(service, ServiceSpec):
+        row = {"id": 7, "number": SECRET} if service is None else service
+        spec = ServiceSpec(
+            service=row if callable(row) else lambda: row,
+            permissions=OPEN,
+            reads=Parameters([Parameter("note", "string"), Parameter("number", "string")]),
+        )
+    built.register_tool(spec, name="write", **{"invalidates": _ADDRESSES, **knobs})
+    return built
+
+
+def _written(route: str, server: MCPServer, **arguments: Any) -> str:
+    """Everything the caller of ``write`` is sent over ``route``, a stored task included."""
+    params = {"name": "write", "arguments": arguments}
+    if route == "acall_tool":
+        return str(async_to_sync(server.acall_tool)("write", arguments, user=None))
+    if route != "task":
+        meta = {"progressToken": "p"} if route == "streamed" else {}
+        return str(_rpc(server, route != "sync", "tools/call", params, **meta))
+    created = _rpc(server, False, "tools/call", params)
+    task_id = created["result"]["taskId"]
+    try:
+        server.run_task(task_id)
+    except Exception as exc:  # noqa: BLE001
+        created["raised"] = str(exc)
+    polled = _rpc(server, False, "tasks/get", {"taskId": task_id})
+    return f"{created} {server.task_store.get(task_id)} {polled}"
+
+
+def _knobs(route: str) -> dict[str, Any]:
+    return {"task_policy": TaskPolicy.REQUIRED} if route == "task" else {}
+
+
+_ROUTES = pytest.mark.parametrize("route", ["sync", "async", "streamed", "task", "acall_tool"])
+
+
+@_ROUTES
+def test_by_default_an_address_is_rendered_from_the_cut_row(route: str) -> None:
+    server = _writer(_pops_number, **_knobs(route))
+    assert SECRET not in _written(route, server)
+    assert server.subscription_broker.uris == ["orders://7"]
+
+
+@_ROUTES
+def test_an_opted_in_tool_announces_the_cut_field_and_tells_its_caller_nothing(
+    route: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    server = _writer(_pops_number, **_REVEALS, **_knobs(route))
+    with caplog.at_level(logging.DEBUG):
+        said = _written(route, server)
+    assert "'id': 7" in said
+    assert SECRET not in said
+    assert SECRET not in caplog.text
+    assert server.subscription_broker.uris == [f"customers://{SECRET}", "orders://7"]
+
+
+def test_call_tool_announces_nothing_opted_in_or_not() -> None:
+    server = _writer(_pops_number, **_REVEALS)
+    assert SECRET not in str(_tool(server, "write"))
+    assert server.subscription_broker.uris == []
+
+
+def _registered(knobs: dict[str, Any]) -> MCPServer:
+    server = _server(_pops_number, subscription_broker=_Broker())
+    write = ServiceSpec(service=lambda: {"id": 7, "number": SECRET}, permissions=OPEN)
+    overrides = {"write": {"invalidates": _ADDRESSES, **knobs}}
+    server.register_tools(
+        SpecRegistry([RegisteredSpec(name="write", spec=write)]), overrides=overrides
+    )
+    return server
+
+
+def _built_by_hand(knobs: dict[str, Any]) -> MCPServer:
+    server = _server(_pops_number, subscription_broker=_Broker())
+    write = ServiceSpec(service=lambda: {"id": 7, "number": SECRET}, permissions=OPEN)
+    server.tools.register(
+        KernelToolBinding(
+            name="write", description=None, spec=write, invalidates=_ADDRESSES, **knobs
+        )
+    )
+    return server
+
+
+@pytest.mark.parametrize("build", [_registered, _built_by_hand])
+def test_every_way_to_register_a_tool_is_off_by_default(build: Any) -> None:
+    for knobs, announced in (
+        ({}, ["orders://7"]),
+        (_REVEALS, [f"customers://{SECRET}", "orders://7"]),
+    ):
+        server = build(knobs)
+        assert SECRET not in _written("sync", server)
+        assert server.subscription_broker.uris == announced
+
+
+@pytest.mark.parametrize(
+    ("reveals", "heard"), [({}, None), (_REVEALS, f"customers://{SECRET}")], ids=["off", "on"]
+)
+async def test_a_restricted_writer_watching_a_guessed_address(
+    reveals: dict[str, Any], heard: str | None
+) -> None:
+    """The caller the field is cut for hears its value on its own stream only if opted in."""
+    broker = InMemorySubscriptionBroker()
+    server = await sync_to_async(_writer)(
+        _pops_number, server={"subscription_broker": broker}, **reveals
+    )
+    server.register_resource(
+        SelectorSpec(
+            kind=SelectorKind.RETRIEVE,
+            selector=lambda number: None,
+            permissions=OPEN,
+            allow_none=True,
+            reads=Parameters([Parameter("number", "string", required=True)]),
+        ),
+        name="customer",
+        uri_template="customers://{number}",
+    )
+
+    async def post(method: str, params: dict[str, Any], **headers: str) -> Any:
+        meta = {
+            "io.modelcontextprotocol/protocolVersion": MODERN,
+            "io.modelcontextprotocol/clientCapabilities": {},
+        }
+        body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": {**params, "_meta": meta}}
+        return await AsyncClient().post(
+            "/mcp/",
+            data=json.dumps(body),
+            content_type="application/json",
+            headers={"Mcp-Protocol-Version": MODERN, "Mcp-Method": method, **headers},
+        )
+
+    guesses = ["customers://other", f"customers://{SECRET}"]
+    with override_settings(ROOT_URLCONF=urlconf_for(server, is_async=True)):
+        stream = await post(
+            "subscriptions/listen", {"notifications": {"resourceSubscriptions": guesses}}
+        )
+        frames = stream.streaming_content.__aiter__()
+        granted = json.loads((await anext(frames)).removeprefix(b"data: "))
+        assert granted["params"]["notifications"]["resourceSubscriptions"] == guesses
+        wrote = await post(
+            "tools/call", {"name": "write", "arguments": {}}, **{"Mcp-Name": "write"}
+        )
+        assert SECRET not in wrote.content.decode()
+        (queue,) = [queue for queue, _topics in broker._topics_by_queue.values()]
+        sent = json.loads((await anext(frames)).removeprefix(b"data: ")) if queue.qsize() else None
+        await stream.streaming_content.aclose()
+    assert (sent and sent["params"]["uri"]) == heard
+
+
+# ----- when an opted-in address is not announced -----
+
+
+def _fails() -> Any:
+    raise ServiceError("Closed.")
+
+
+@_ROUTES
+@pytest.mark.parametrize(
+    ("cut", "service", "knobs"),
+    [
+        (_raises_configured, None, {}),
+        (_pops_number, lambda: {"number": SECRET, "note": "x" * 400}, {"max_result_bytes": 300}),
+        (_pops_number, _fails, {}),
+    ],
+    ids=["cut_raises", "over_the_ceiling", "service_fails"],
+)
+def test_a_call_that_does_not_complete_announces_nothing(
+    route: str, cut: Any, service: Any, knobs: dict[str, Any]
+) -> None:
+    """``customers://`` needs no field, so an announcement made early would show."""
+    addresses = (*_ADDRESSES, "customers://")
+    server = _writer(cut, service, **{**_REVEALS, **_knobs(route), **knobs}, invalidates=addresses)
+    try:
+        assert SECRET not in _written(route, server)
+    except ImproperlyConfigured as raised:
+        assert route == "acall_tool"
+        assert SECRET not in str(raised)
+    assert server.subscription_broker.uris == []
+
+
+# ----- what an opted-in address is rendered from -----
+
+_UNSTRUCTURED = {"include_structured_content": False, "include_output_schema": False}
+_EVERY = ("customers://{number}", "notes://{note}", "lists://{items}", "customers://")
+
+
+@_EITHER_WAY
+@pytest.mark.parametrize("cut", [None, lambda binding, payload, call_context: payload])
+@pytest.mark.parametrize(
+    ("result", "knobs", "announced"),
+    [
+        ({"number": "1"}, {}, ["customers://1", "notes://sent"]),
+        ({"number": "1", "note": None}, {}, ["customers://1"]),
+        ({"number": "1"}, _UNSTRUCTURED, ["notes://sent"]),
+        ([{"number": "1"}], {}, ["notes://sent", "lists://[{'number': '1'}]"]),
+        (({"number": "1"},), _UNSTRUCTURED, ["notes://sent"]),
+        (None, {}, ["notes://sent"]),
+        ("1", {}, ["notes://sent"]),
+    ],
+    ids=["object", "null", "unstructured", "list", "unstructured_list", "none", "scalar"],
+)
+def test_with_nothing_cut_opting_in_changes_no_address(
+    cut: Any, reveals: dict[str, Any], result: Any, knobs: dict[str, Any], announced: list[str]
+) -> None:
+    server = _writer(cut, lambda: result, **{**knobs, **reveals, "invalidates": _EVERY})
+    _written("acall_tool", server, note="sent")
+    assert server.subscription_broker.uris == [*announced, "customers://"]
+
+
+@pytest.mark.parametrize("cut", [None, lambda binding, payload, call_context: payload])
+def test_a_mapping_that_is_no_dict_is_announced_alike_opted_in_or_not(cut: Any) -> None:
+    said = []
+    for reveals in ({}, _REVEALS):
+        server = _writer(cut, MappingProxyType({"id": 7, "number": "1"}), **reveals)
+        _written("acall_tool", server)
+        said.append(server.subscription_broker.uris)
+    assert said[0] == said[1]
+    assert said[0] == ([] if cut is None else ["customers://1", "orders://7"])
+
+
+def test_an_opted_in_address_reads_the_cut_field_of_a_mapping_that_is_no_dict() -> None:
+    server = _writer(_pops_number, MappingProxyType({"id": 7, "number": SECRET}), **_REVEALS)
+    _written("acall_tool", server)
+    assert server.subscription_broker.uris == [f"customers://{SECRET}", "orders://7"]
+
+
+@pytest.mark.parametrize(
+    ("reveals", "announced"), [({}, "customers://mine"), (_REVEALS, f"customers://{SECRET}")]
+)
+def test_the_argument_a_cut_uncovers_fills_only_a_default_address(
+    reveals: dict[str, Any], announced: str
+) -> None:
+    server = _writer(_pops_number, **reveals)
+    _written("sync", server, number="mine")
+    assert server.subscription_broker.uris[0] == announced
+
+
+@pytest.mark.parametrize(("reveals", "announced"), [({}, ["customers://hidden"]), (_REVEALS, [])])
+def test_a_value_the_cut_wrote_is_not_announced_by_an_opted_in_tool(
+    reveals: dict[str, Any], announced: list[str]
+) -> None:
+    server = _writer(
+        _rewrites(lambda row: row.update(number="hidden")), {"number": None}, **reveals
+    )
+    _written("sync", server)
+    assert server.subscription_broker.uris == announced
+
+
+def test_a_field_marked_hidden_from_every_agent_is_never_announced() -> None:
+    row = SimpleNamespace(id=7, number=SECRET, amount_cents=1, sent=True, status="PAID")
+    spec = ServiceSpec(
+        service=lambda: row, presenter=DataclassPresenter(AgentInvoiceOutput), permissions=OPEN
+    )
+    addresses = (*_ADDRESSES, "sent://{sent}")
+    server = _writer(_pops_number, spec, **_REVEALS, invalidates=addresses)
+    _written("sync", server)
+    assert server.subscription_broker.uris == [f"customers://{SECRET}", "orders://7"]
+
+
+@_EITHER_WAY
+def test_a_mapped_answer_that_is_no_error_announces_its_own_fields(reveals: dict[str, Any]) -> None:
+    answers = {ValueError: lambda exc: build_tool_result({"id": 8})}
+
+    def service() -> Any:
+        raise ValueError(SECRET)
+
+    server = _writer(_pops_number, service, server={"exception_map": answers}, **reveals)
+    assert SECRET not in _written("sync", server)
+    assert server.subscription_broker.uris == ["orders://8"]
+
+
+# ----- a failure while an opted-in address is announced -----
+
+
+class _Unprintable:
+    """A value whose ``str`` fails with the value in its text."""
+
+    def __str__(self) -> str:
+        raise ValueError(SECRET)
+
+
+@_ROUTES
+def test_an_address_that_cannot_be_rendered_is_a_fault_naming_no_value(
+    route: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    mapped = {"exception_map": {Exception: _maps_everything}}
+    service = lambda: {"number": _Unprintable()}  # noqa: E731
+    server = _writer(_pops_number, service, server=mapped, **_REVEALS, **_knobs(route))
+    if route == "acall_tool":
+        with pytest.raises(ImproperlyConfigured, match="'write'.*invalidates") as raised:
+            _written(route, server)
+        said = str(raised.value)
+    else:
+        said = _written(route, server)
+    assert SECRET not in said + caplog.text
+    assert server.subscription_broker.uris == []
+
+
+def test_with_no_broker_no_address_is_rendered() -> None:
+    server = _writer(
+        _pops_number,
+        lambda: {"id": 7, "number": _Unprintable()},
+        server={"subscription_broker": None},
+        **_REVEALS,
+    )
+    assert "'id': 7" in _written("sync", server)
+
+
+@_ROUTES
+def test_a_broker_failing_on_an_opted_in_address_does_not_repeat_it(
+    route: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    failing = {"subscription_broker": _Broker(fails=True)}
+    server = _writer(_pops_number, server=failing, **_REVEALS, **_knobs(route))
+    if route == "acall_tool":
+        with pytest.raises(RuntimeError, match="ValueError") as raised, transaction.atomic():
+            _written(route, server)
+        said = str(raised.value)
+    else:
+        said = _written(route, server)
+    assert SECRET not in said + caplog.text
 
 
 # ----- the output schema -----

@@ -93,6 +93,14 @@ def test_a_selector_tool_refuses_invalidates() -> None:
         _server().register_tool(_selector(), name="t", invalidates=("invoices://",))
 
 
+@pytest.mark.parametrize("spec", [_service(), _selector()], ids=["service", "selector"])
+def test_revealing_cut_fields_is_refused_where_no_address_is_announced(spec: Any) -> None:
+    server = _server()
+    with pytest.raises(ImproperlyConfigured, match="'t'.*belongs to a service tool registered"):
+        server.register_tool(spec, name="t", invalidates_may_reveal_cut_fields=True)
+    assert server.register_tool(spec, name="t", invalidates_may_reveal_cut_fields=False)
+
+
 @pytest.mark.parametrize("knob", [{"paginate": True}, {"max_page_size": 5}])
 def test_a_retrieve_tool_refuses_each_page_knob(knob: dict[str, Any]) -> None:
     with pytest.raises(ImproperlyConfigured, match="a RETRIEVE answers one row"):

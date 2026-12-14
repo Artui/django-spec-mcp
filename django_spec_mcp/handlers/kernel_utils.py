@@ -565,10 +565,13 @@ def present_tool_result(
     *,
     caller_hooks: CallerHooks,
     call_context: Mapping[str, Any],
+    show_uncut: Callable[[Any], None] | None = None,
 ) -> Any:
     """``result`` presented for an agent, as one page when the tool paginates."""
     if page is None:
-        presented = _present_for_agent(binding, result, tools, caller_hooks, call_context)
+        presented = _present_for_agent(
+            binding, result, tools, caller_hooks, call_context, show_uncut
+        )
         if presented is None and _presents_a_list(binding):
             return []
         return presented
@@ -591,8 +594,9 @@ def _present_for_agent(
     tools: ToolRegistry,
     caller_hooks: CallerHooks,
     call_context: Mapping[str, Any],
+    show_uncut: Callable[[Any], None] | None = None,
 ) -> Any:
-    """``present_for_audience`` with each row's tool links, then the server's ``result_cut``."""
+    """``present_for_audience`` with tool links, cut; ``show_uncut`` is handed it whole after."""
 
     def shown(target: KernelToolBinding) -> bool:
         under = build_call_context(MCP_TRANSPORT, base=call_context, action=target.name)
@@ -600,7 +604,10 @@ def _present_for_agent(
 
     presented = with_tool_links(binding.spec, present(binding.spec, result), tools, shown)
     projected = project_payload(presented, binding.audience_projection)
-    return cut_result(caller_hooks.result_cut, binding, projected, call_context)
+    left = cut_result(caller_hooks.result_cut, binding, projected, call_context)
+    if show_uncut is not None:
+        show_uncut(projected)
+    return left
 
 
 def _presents_a_list(binding: KernelToolBinding) -> bool:

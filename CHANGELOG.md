@@ -53,6 +53,15 @@ carries; releases up to 0.54.0 are in
   `TASK_TTL_MS`, and error text is not cut. With a cut, only a tool registered with
   `include_output_schema=True` advertises an `outputSchema`, since the schema requires
   every field. A server given no cut sends the results and schemas it sent before.
+- **`register_tool(..., invalidates_may_reveal_cut_fields=True)` announces an address the cut
+  took a field from.** `invalidates=` is rendered from the result as sent, so under a
+  `result_cut` an address naming a withheld field is not announced and whoever watches it
+  stays stale. That is still the default. A tool that opts in renders its addresses from the
+  result before the cut, on both views, with a `progressToken`, in a task's worker and
+  through `acall_tool`. Its answer, its errors and its stored task result are cut as before,
+  but **a restricted caller can read the withheld value off the notification**, by watching
+  addresses it guesses and calling the tool. A fixed address such as `customers://` needs no
+  opt-in and reveals nothing. Refused on a tool with no `invalidates=`.
 - **`SPEC_MCP["PER_CALLER_TOOL_SCHEMAS"]` lists each caller the arguments its own calls
   take.** `tools/list` describes every `inputSchema` to no caller, so a filter or a field
   declared to some callers only was either never offered or offered to all and refused to

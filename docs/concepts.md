@@ -179,7 +179,8 @@ transport what it means on any other:
   guard.
 - **Registration refuses what a tool cannot mean**: `paginate=` /
   `max_page_size=` on a service tool or a `RETRIEVE`, `invalidates=` on a
-  selector tool, and `UnknownArguments.PASSTHROUGH`. `task_policy=` is taken by
+  selector tool, `invalidates_may_reveal_cut_fields=` without `invalidates=`, and
+  `UnknownArguments.PASSTHROUGH`. `task_policy=` is taken by
   either kind of tool, as [Opting a tool in](#opting-a-tool-in) describes.
 
 ### What a callable reads here, and what a project overrides { #transport }
@@ -617,8 +618,9 @@ entry takes the field away, so a caller the project could not place reads less, 
   its `available`. A cut that copies `affordances` to a key of its own is sent as it wrote
   it.
 - **`invalidates=` reads the cut result**, so a URI template naming a field the cut took
-  out is announced only when the caller's arguments fill it. Publish that one from the
-  service with `notify_resource_updated`.
+  out is announced only when the caller's arguments fill it, and whoever watches that
+  address hears nothing of the write. [Announcing a field the cut takes out](#cut-invalidates)
+  has the ways to reach them.
 - **A failing cut sends no row.** One that raises, or returns another shape or a
   coroutine, is an `ImproperlyConfigured` chained to its cause: a `-32603` on the wire, a
   `FAILED` task, an exception in process. The client is told neither the cause nor a
@@ -637,6 +639,47 @@ requires every field. Opt in the tools whose fields the cut always leaves in pla
 A cut takes a value out of the answer and nothing else. A caller who can filter or order
 by the field can still work it out, so withhold the filter too, with
 `filters_for_call`.
+
+#### Announcing a field the cut takes out { #cut-invalidates }
+
+Take a tool with `invalidates=("customers://{customer}",)`, called by somebody the cut
+hides `customer` from. By default that write announces nothing, and a view open on
+`customers://42` stays stale. Two ways to tell it need no opt-in:
+
+- **Name a fixed address too**, such as `customers://`. It has no field to fill, so every
+  completed call announces it, and whoever watches the collection re-reads.
+- **Call `notify_resource_updated` from the service**, which has the value whatever the
+  caller may read, [after the transaction commits](#publishing-a-change).
+
+The third is to register the tool with `invalidates_may_reveal_cut_fields=True`. Its addresses
+are then rendered from the result before the cut, on every route that announces:
+
+```python
+server.register_tool(
+    assign_order_spec,
+    name="orders.assign",
+    invalidates=("customers://{customer}",),
+    invalidates_may_reveal_cut_fields=True,
+)
+```
+
+**This can tell a restricted caller the value you withheld.** Nothing in the tool's answer,
+an error or a stored task result carries it. But a subscription is granted on the resource's
+permissions and not on whether the row exists, so that caller may watch `customers://1` to
+`customers://2000`, call the tool once, and read `42` off the one notification that arrives.
+Opt in only where everyone who may both call the tool and watch the address may know the
+value. An unrestricted caller's write announces the same address to whoever watches it
+already, with or without the opt-in: what it adds is that a restricted caller can cause the
+announcement, and so tie the value to its own write.
+
+Announcing `customers://42` yourself with `notify_resource_updated` reveals the value in the
+same way. Only the fixed address does not.
+
+The opt-in is refused on a tool with no `invalidates=`, a selector tool included. On a server
+with no `result_cut=` the tool announces the same addresses with it as without. A field
+[hidden from every agent](recipes/agent-audience.md) is never announced by it. When an opted-in
+tool's address cannot be rendered, or the broker fails to publish it, the error names neither
+the value nor the address.
 
 ### Which parameters a client is asked for { #selector-requiredness }
 
@@ -1203,7 +1246,8 @@ Beyond `description=`, `scopes=` and [`server_arguments=`](#server-arguments),
 `register_tool` takes the facts of the MCP binding rather than of the
 operation: `title`, `icons`, `annotations`, `meta`, `ui`,
 `content_kind`, `content_mime_type`, `include_structured_content`,
-`include_output_schema`, `task_policy`, `invalidates` (service tools),
+`include_output_schema`, `task_policy`, `invalidates` and
+`invalidates_may_reveal_cut_fields` (service tools),
 `paginate`, `max_page_size` and `include_total` (selector tools), `max_result_bytes`,
 `dispatch_timeout`, `always_listed`, `rate_limits` and `unknown_arguments`.
 `display_name` and `display_description` are labels for in-process consumers,
@@ -2102,6 +2146,8 @@ A template is skipped without an error or a log line when one of its variables i
 missing, or is `None` once the result's `structuredContent` fields are merged over
 the arguments, so a result's `None` overrides an argument of the same name. Check
 the template's names against the fields the tool returns in `structuredContent`.
+Under a `result_cut=` those are the fields the cut left, unless the tool opts in to
+[the ones it took out](#cut-invalidates).
 
 **Its boundary is real, and is why the explicit trigger exists too.** It fires
 for calls that go through this server and for nothing else — a management

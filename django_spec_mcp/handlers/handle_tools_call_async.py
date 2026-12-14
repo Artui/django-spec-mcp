@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from functools import partial
 from typing import Any
 
 from asgiref.sync import sync_to_async
@@ -11,7 +12,10 @@ from django_spec_mcp.elicitation.types.resolved_input import ResolvedInput
 from django_spec_mcp.handlers.input_dispatch import (
     refusal_result,
 )
-from django_spec_mcp.handlers.invalidation_dispatch import announce_invalidations_async
+from django_spec_mcp.handlers.invalidation_dispatch import (
+    announce_invalidations_async,
+    render_uncut,
+)
 from django_spec_mcp.handlers.kernel_utils import (
     KernelAdmission,
     admit_kernel_tool_call,
@@ -71,9 +75,10 @@ async def handle_tools_call_async(
     if as_task is not None:
         return as_task
 
+    uncut: list[tuple[str, ...]] = []
     try:
         dispatched, ran_with = await run_with_deadline(
-            _dispatch_tool_call_async(binding, params, arguments_raw, context, admission),
+            _dispatch_tool_call_async(binding, params, arguments_raw, context, admission, uncut),
             time_left(
                 resolve_bound(binding.dispatch_timeout, context.config.dispatch_timeout), context
             ),
@@ -85,7 +90,7 @@ async def handle_tools_call_async(
         max_result_bytes=resolve_bound(binding.max_result_bytes, context.config.max_result_bytes),
         label=f"Tool {binding.name!r}",
     )
-    await announce_invalidations_async(binding, bounded, ran_with, context)
+    await announce_invalidations_async(binding, bounded, ran_with, context, uncut)
     return bounded
 
 
@@ -105,6 +110,7 @@ async def _dispatch_tool_call_async(
     arguments_raw: dict[str, Any],
     context: MCPCallContext,
     preflight: KernelAdmission | None,
+    uncut: list[tuple[str, ...]],
 ) -> tuple[dict[str, Any] | JsonRpcError, dict[str, Any]]:
     """Dispatch a resolved binding; return the result and its arguments."""
     with span("mcp.tools.call", attributes=span_attrs(binding.name, context)) as otel_span:
@@ -145,7 +151,14 @@ async def _dispatch_tool_call_async(
 
         return (
             await run_kernel_tool_async(
-                binding, params, arguments_raw, admission, prior, context, otel_span
+                binding,
+                params,
+                arguments_raw,
+                admission,
+                prior,
+                context,
+                otel_span,
+                partial(render_uncut, binding, arguments_raw, context, uncut),
             ),
             arguments_raw,
         )

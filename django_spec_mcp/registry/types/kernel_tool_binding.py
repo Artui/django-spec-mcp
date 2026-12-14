@@ -90,6 +90,11 @@ class KernelToolBinding:
     Only calls that go through this server fire it. A management command, a
     Celery job or an admin edit changes the same rows and publishes nothing;
     ``MCPServer.notify_resource_updated`` covers those."""
+    invalidates_may_reveal_cut_fields: bool = False
+    """Whether the ``invalidates`` addresses are rendered from the result before the
+    server's ``result_cut``, so that **one may reveal a field the cut withheld** to
+    whoever watches it. Off, they are rendered from the result as sent. The caller's
+    own answer is cut either way."""
     paginate: bool = False
     """``LIST`` selector tools only: serve the result a page at a time, under
     the model-supplied ``page`` and ``limit``."""

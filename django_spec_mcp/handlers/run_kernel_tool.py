@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from django_service_specs import DispatchError, ServiceError, dispatch
@@ -32,6 +33,7 @@ def run_kernel_tool(
     prior: ResolvedInput,
     context: MCPCallContext,
     otel_span: Any,
+    show_uncut: Callable[[Any], None],
 ) -> dict[str, Any] | JsonRpcError:
     """Dispatch an admitted kernel tool call through ``dispatch`` and render its result."""
     dispatched, page = page_request(binding, arguments, context.config)
@@ -83,6 +85,7 @@ def run_kernel_tool(
         caller_hooks=context.caller_hooks,
         call_context=admission.call_context,
         span=otel_span,
+        show_uncut=show_uncut,
     )
     if isinstance(payload, ToolResult):
         return payload.to_dict()

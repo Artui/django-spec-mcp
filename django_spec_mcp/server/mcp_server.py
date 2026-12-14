@@ -355,6 +355,7 @@ class MCPServer:
         include_output_schema: bool | None = None,
         task_policy: TaskPolicy = TaskPolicy.FORBIDDEN,
         invalidates: tuple[str, ...] | list[str] = (),
+        invalidates_may_reveal_cut_fields: bool = False,
         paginate: bool = False,
         max_page_size: int | None | UnsetType = UNSET,
         include_total: bool | UnsetType = UNSET,
@@ -388,6 +389,14 @@ class MCPServer:
         ``hasNext`` on each page of a ``paginate=True`` tool, and into its
         ``outputSchema``; ``UNSET`` defers to ``INCLUDE_TOTAL``. Given on any other
         tool, it is refused.
+
+        ``invalidates_may_reveal_cut_fields=True`` renders this tool's ``invalidates``
+        addresses from the result before the server's ``result_cut``. By default an address
+        naming a field the cut took out is announced only when the caller's arguments fill
+        it. Opted in, it is announced with the field's own value, and a caller who may
+        not read the field learns that value by watching the address it guessed and calling
+        the tool. The answer is cut either way, and a server with no ``result_cut``
+        announces the same addresses. Refused on a tool with no ``invalidates``.
 
         A ``LIST`` selector tool registered without ``paginate=True`` warns
         ``UnboundedListWarning``, and ``REQUIRE_LIST_PAGINATION`` refuses it. A
@@ -459,6 +468,7 @@ class MCPServer:
             include_output_schema=include_output_schema,
             task_policy=task_policy,
             invalidates=invalidates,
+            invalidates_may_reveal_cut_fields=invalidates_may_reveal_cut_fields,
             paginate=paginate,
             max_page_size=max_page_size,
             include_total=include_total,
@@ -492,6 +502,7 @@ class MCPServer:
         include_output_schema: bool | None = None,
         task_policy: TaskPolicy = TaskPolicy.FORBIDDEN,
         invalidates: tuple[str, ...] | list[str] = (),
+        invalidates_may_reveal_cut_fields: bool = False,
         paginate: bool = False,
         max_page_size: int | None | UnsetType = UNSET,
         include_total: bool | UnsetType = UNSET,
@@ -531,6 +542,7 @@ class MCPServer:
             include_output_schema=include_output_schema,
             task_policy=task_policy,
             invalidates=tuple(invalidates),
+            invalidates_may_reveal_cut_fields=invalidates_may_reveal_cut_fields,
             paginate=paginate,
             max_page_size=max_page_size,
             include_total=include_total,

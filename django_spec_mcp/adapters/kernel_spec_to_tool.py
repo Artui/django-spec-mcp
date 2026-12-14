@@ -42,6 +42,7 @@ def kernel_spec_to_tool(
     include_output_schema: bool | None,
     task_policy: TaskPolicy,
     invalidates: tuple[str, ...],
+    invalidates_may_reveal_cut_fields: bool,
     paginate: bool,
     max_page_size: int | None | UnsetType,
     include_total: bool | UnsetType,
@@ -56,6 +57,7 @@ def kernel_spec_to_tool(
     """Build the binding ``MCPServer.register_tool`` registers for a kernel spec."""
     _refuse_other_kinds_knobs(name, spec, invalidates, paginate, max_page_size)
     _refuse_total_off_a_page(name, paginate, include_total)
+    _refuse_reveal_of_no_address(name, invalidates, invalidates_may_reveal_cut_fields)
     if unknown_arguments is UnknownArguments.PASSTHROUGH:
         raise ImproperlyConfigured(
             f"Tool {name!r}: UnknownArguments.PASSTHROUGH is not honoured by the kernel, "
@@ -89,6 +91,7 @@ def kernel_spec_to_tool(
         include_output_schema=include_output_schema,
         task_policy=task_policy,
         invalidates=invalidates,
+        invalidates_may_reveal_cut_fields=invalidates_may_reveal_cut_fields,
         paginate=paginate,
         max_page_size=max_page_size,
         include_total=include_total,
@@ -136,6 +139,15 @@ def _refuse_total_off_a_page(name: str, paginate: bool, include_total: bool | Un
         raise ImproperlyConfigured(
             f"Tool {name!r}: include_total belongs to a LIST selector tool registered "
             "with paginate=True; only a page carries a total."
+        )
+
+
+def _refuse_reveal_of_no_address(name: str, invalidates: tuple[str, ...], reveals: bool) -> None:
+    """Refuse ``invalidates_may_reveal_cut_fields`` with no address to render."""
+    if reveals and not invalidates:
+        raise ImproperlyConfigured(
+            f"Tool {name!r}: invalidates_may_reveal_cut_fields belongs to a service tool "
+            "registered with invalidates=; no other tool announces an address."
         )
 
 
