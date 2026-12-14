@@ -30,6 +30,7 @@ def handle_tools_list(
         context.config.filter_listings_by_permissions,
         asked,
         context.caller_hooks.tool_gate is not None,
+        context.config.per_caller_tool_schemas,
     )
     return catalog_page(
         "tools",

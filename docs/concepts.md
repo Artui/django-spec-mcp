@@ -411,18 +411,21 @@ A caller without the scope who sends `customer` is answered `Unknown argument`, 
 any argument the spec does not declare.
 
 - **Read an entry with `.get`, and let a missing one mean the narrow set.** Registration
-  and the schemas in `tools/list` describe a tool to no caller, so the hook is not asked
+  describes a tool to no caller, and so do the schemas in `tools/list` unless
+  [`PER_CALLER_TOOL_SCHEMAS`](#per-caller-tool-schemas) is on, so the hook is not asked
   for them. `call_context["sees_customers"]` raises `KeyError` at `register_tool`, and
-  reading a missing entry as permission would publish what you meant to withhold. A
-  filter an entry admits is accepted on the call and is missing from the listed
-  `inputSchema`.
+  reading a missing entry as permission would publish what you meant to withhold. With
+  the setting off, a filter an entry admits is accepted on the call and is missing from
+  the listed `inputSchema`.
 - **Every context built for a caller has the entries.** A `tools/call` on either view, a
   streamed one included, `call_tool` and `acall_tool`, a task's creation, its worker and
   the answer that resumes it, a resource read, a completion of a resource's variable, a
   resource watch, and the permissions and conditions a listing asks.
 - **It is asked once per request, on first use.** A `tools/list` with
-  `FILTER_LISTINGS_BY_PERMISSIONS` off, no [`tool_gate=`](#tool-gate) and no tool
-  declaring a condition does not ask it, and stays `public`.
+  `FILTER_LISTINGS_BY_PERMISSIONS` and
+  [`PER_CALLER_TOOL_SCHEMAS`](#per-caller-tool-schemas) off, no
+  [`tool_gate=`](#tool-gate) and no tool declaring a condition does not ask it, and stays
+  `public`.
 - **`token.raw` is `None` in a task's worker and in process.** A worker asks the hook
   again, with the user and scopes the task was created under and a request it made
   itself. `call_tool` hands a token holding the user alone, and `acall_tool`,
@@ -437,6 +440,55 @@ any argument the spec does not declare.
   `-32603` on the wire, a `FAILED` task, an exception from `call_tool` and
   `acall_tool`. No [`exception_map=`](#exception-map) entry answers it, and the client is
   never told the cause.
+
+### Listing each caller its own arguments: `PER_CALLER_TOOL_SCHEMAS` { #per-caller-tool-schemas }
+
+By default `tools/list` sends everyone the same `inputSchema`, described to no caller, so
+a filter or a field declared to some callers only is accepted on their calls and never
+offered. Or it is offered to all and refused to most, when a missing entry is read as the
+wide set. Turn the setting on to describe each tool to the caller who lists it:
+
+```python
+from django_spec_mcp import MCPServer
+from django_spec_mcp.config import build_mcp_config
+
+server = MCPServer(
+    name="billing",
+    call_context_base=caller_entries,
+    config=build_mcp_config(per_caller_tool_schemas=True),
+)
+```
+
+`SPEC_MCP["PER_CALLER_TOOL_SCHEMAS"] = True` turns it on for every server of the project.
+With the [`InvoiceFilterSet` above](#call-context-base), a caller holding the scope is
+listed `customer`, and one without it is not.
+
+- **What is listed is what the call takes.** A tool's `inputSchema` is described under the
+  `call_context` that caller's `tools/call` of it runs under: the same
+  [`call_context_base=`](#call-context-base) entries, the request, and the tool's own name
+  as `action`. An argument missing from it is refused as `Unknown argument`, unless the
+  tool was registered to ignore those. It holds on both views, for `list_tools` and for
+  `alist_tools`; `call_tool` holds no `scopes=`, so compare a listing given some with
+  `acall_tool` given the same. A task's worker asks the hook again, so an entry read from
+  `token.raw`, which is `None` there, may admit less than was listed.
+- **Every `tools/list` page is `private`**, with a hook or without one, so no shared cache
+  hands one caller's schemas to another. A client keeps its own list for
+  `CATALOG_CACHE_TTL_MS`, and until then may send an argument that has been withdrawn, and
+  is told it is unknown. `notify_list_changed` shortens that.
+- **A description that raises fails the whole page for that caller**: a `-32603`, or a
+  `-32006` for a `PermissionDenied`, and the exception itself from `list_tools`. Leaving
+  the one tool out instead would make an outage look like a tool that does not exist. With
+  `FILTER_LISTINGS_BY_PERMISSIONS` off a tool is listed to callers its permissions refuse,
+  so its `FilterSet` or Validator is asked about them too: answer the narrow set there,
+  and do not raise. A tool the [`tool_gate=`](#tool-gate) or that filter hides is never
+  described.
+- **Each listing asks every listed tool's `FilterSet` and Validator**, which may query.
+  Query once in `call_context_base=` and read the entry there; under an event loop, list
+  with `alist_tools`.
+- **Registration still describes the tool to no caller**, so an entry is read with `.get`
+  whatever the setting says.
+
+The `outputSchema` does not vary by caller; see [`result_cut=`](#result-cut).
 
 ### Which tools one caller may know of: `tool_gate=` { #tool-gate }
 
@@ -624,13 +676,14 @@ spec = SelectorSpec(
 ```
 
 **A listing reads the spec under the `mcp` stamp, and nothing else about the
-caller.** A Validator declaring `parameters(self, *, call_context=None)` is asked
+caller**, unless [`PER_CALLER_TOOL_SCHEMAS`](#per-caller-tool-schemas) is on. A
+Validator declaring `parameters(self, *, call_context=None)` is asked
 under a dict carrying [`transport`](#transport), `"mcp"`, and the tool's name as
 `action`, with `request` `None`, on the HTTP routes and `list_tools` alike. So a
 field it declares only to an MCP call is offered, and required if it says so, and
 a field it declares only to another transport is not. A field it declares per
 caller stays unoffered, and is still taken by a `tools/call` that sends it: a
-listing that varied by caller would make its `cacheScope` false. A Validator
+listing that varied by caller would make its `public` `cacheScope` false. A Validator
 reading `call_context` guards `request` as well as the `None` of a declaration made
 to no call, and `call_transport` cannot tell a listing from a call: one that reads
 `call_context["request"].user` raises `AttributeError`.
@@ -1262,8 +1315,8 @@ it was answered for this caller and is no longer identical for every caller.
 The `cacheScope` is derived from what shaped the answer, never configured. A
 catalog filtered by the caller's permissions, one that answered an affordance
 the caller asked for, or any `tools/list` of a server with a [`tool_gate=`](#tool-gate)
-is `private`, and so is every `resources/read` body. A
-catalog the same for every caller is `public`. No setting makes a caller-specific
+or with [`PER_CALLER_TOOL_SCHEMAS`](#per-caller-tool-schemas) on is `private`, and so
+is every `resources/read` body. A catalog the same for every caller is `public`. No setting makes a caller-specific
 answer shareable, so an intermediary may keep only what says `public`.
 
 **Saying why a tool is missing.** A listing only leaves a tool out; nothing on the
@@ -1418,7 +1471,9 @@ result["structuredContent"]  # the wire's result payload (dict, not ToolResult)
   [`tool_gate=`](#tool-gate) and `FILTER_LISTINGS_BY_PERMISSIONS` per-caller filters, the same
   [availability filter](#a-tool-that-cannot-run-now-is-not-listed), and the same
   opaque-cursor pagination the HTTP transport uses. `alist_tools` is its twin for
-  an event loop, running the listing in Django's thread-sensitive executor.
+  an event loop, running the listing in Django's thread-sensitive executor. With
+  [`PER_CALLER_TOOL_SCHEMAS`](#per-caller-tool-schemas) on, each `inputSchema` is the one
+  described to this caller.
 - `acall_tool(name, arguments=None, *, user, request=None, scopes=None)` invokes
   a tool with the **full** transport applied: the `scopes=` gate and the rate
   limits — everything `call_tool` deliberately omits. It
@@ -1457,9 +1512,9 @@ for name, affordance in missing.items():
 
 - `list_tools(..., include_unavailable=True)` (and `alist_tools`) lists every tool
   the caller may see and asks no condition, so a tool that is unavailable when the
-  consumer lists still has a definition when it becomes available. The listing
-  asked nothing about the caller, so its `cacheScope` is decided as if no tool
-  declared a condition. The wire has no such parameter.
+  consumer lists still has a definition when it becomes available. No condition was
+  asked, so its `cacheScope` is decided as if no tool declared one. The wire
+  has no such parameter.
 - `unavailable_tools(*, user, request=None, scopes=None)` maps each tool a plain
   `list_tools` would leave out to the `Affordance` that left it out — its `code`
   and its `reason`, the sentence written for people and models alike. It is the

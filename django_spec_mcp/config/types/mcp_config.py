@@ -150,6 +150,12 @@ class MCPConfig:
     through the kernel's ``spec_description``. An explicit description wins. Off by
     default: a docstring is written for the next developer, not for a model."""
 
+    per_caller_tool_schemas: bool = False
+    """Whether ``tools/list`` describes each ``inputSchema`` under the ``call_context``
+    this caller's call of the tool runs under, which makes every page ``private``. Off by
+    default: the schemas are then the same for everyone, and an argument declared to some
+    callers only is described as to no caller."""
+
     @property
     def modern_protocol_versions(self) -> tuple[str, ...]:
         """The configured versions that carry per-request metadata."""

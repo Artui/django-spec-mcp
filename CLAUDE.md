@@ -139,7 +139,9 @@ happens to live.
   for a caller goes through `caller_context(context, action)`, which sits on it and lays
   the server's `call_context_base` entries under the stamp, asking that hook once per
   request; on the event loop it is `acaller_context`. Call the builder bare only where
-  there is no caller: at registration and for a listed tool's schema. `call_kernel_tool`
+  there is no caller: at registration, and for a listed tool's schema unless
+  `PER_CALLER_TOOL_SCHEMAS` is on, when `kernel_tool_entry` describes it under
+  `caller_context`, as its call is judged, and the page is `private`. `call_kernel_tool`
   has no `MCPCallContext`, so it asks `ask_call_context_base` itself.
 - `tool_named` (`handlers/kernel_utils.py`) — every lookup of a tool by a name a caller
   sent or a task holds, asking the server's `tool_gate` through `admits_tool`: `None`

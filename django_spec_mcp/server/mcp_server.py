@@ -175,8 +175,11 @@ class MCPServer:
         )
 
     It is asked once per request, on first use, and once more in a task's worker. Read
-    an entry with ``.get``, and let a missing one mean the narrow set: registration and
-    the schemas in ``tools/list`` describe a tool to no caller. ``token.raw`` is ``None``
+    an entry with ``.get``, and let a missing one mean the narrow set: registration
+    describes a tool to no caller, and so do the schemas in ``tools/list`` unless the
+    ``PER_CALLER_TOOL_SCHEMAS`` setting is on. With it each ``inputSchema`` is described
+    under the ``call_context`` the caller's own call runs under, every page is
+    ``private``, and a description that raises fails that page. ``token.raw`` is ``None``
     in a worker and in an in-process call. ``request``, ``action`` and the transport stamp
     are the server's, whatever the hook returns. It must be a plain ``def``, run in a
     thread on the async transport, so it may query. One that raises, or returns anything
@@ -728,8 +731,9 @@ class MCPServer:
         """Async ``list_tools`` — safe to call from an event loop.
 
         Listing itself is pure Python, but the per-caller permission filter
-        (``FILTER_LISTINGS_BY_PERMISSIONS``) and a tool's operation-scope
-        ``affordances`` condition may each run a DB-backed check, which raises
+        (``FILTER_LISTINGS_BY_PERMISSIONS``), a tool's operation-scope
+        ``affordances`` condition and, under ``PER_CALLER_TOOL_SCHEMAS``, a FilterSet's
+        or a Validator's declaration may each run a DB-backed check, which raises
         ``SynchronousOnlyOperation`` when reached synchronously from within an
         event loop. The whole sync handler therefore runs in Django's
         thread-sensitive executor.

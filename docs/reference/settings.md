@@ -45,7 +45,8 @@ object.
 The companion `cacheScope` is **derived, not configured**: a listing filtered by
 `FILTER_LISTINGS_BY_PERMISSIONS` is `private`, and so is a `tools/list` that asked
 a tool's operation-scope affordance, since that answer is this caller's, and every
-`tools/list` of a server with a [`tool_gate=`](../concepts.md#tool-gate); any other
+`tools/list` of a server with a [`tool_gate=`](../concepts.md#tool-gate) or with
+`PER_CALLER_TOOL_SCHEMAS` on; any other
 listing is `public`, and a resource body is always `private`. `public` licenses a shared proxy to serve
 one response across authorization contexts, which is not a preference — getting
 it wrong is a cross-tenant disclosure with a cache in front of it.
@@ -102,6 +103,7 @@ it wrong is a cross-tenant disclosure with a cache in front of it.
 | `INCLUDE_OUTPUT_SCHEMA` | `True` | Advertise `outputSchema` on tool definitions. |
 | `INCLUDE_VALIDATION_VALUE` | `False` | Include the offending `arguments` dict under `value` in validation errors: beside `detail` in a `tools/call` `validation_error` result's `error` object, and in the `-32602` `data` that `prompts/get` and a kernel `resources/read` answer (for a read, the URI's variables as sent). Off by default — that dict can carry PII or secrets, which would then flow back to the client and into its logs. |
 | `INCLUDE_TOTAL` | `False` | Every `paginate=True` tool's page carries `total`, the rows matched across every page, after `hasNext`, and its `outputSchema` requires it. The count is the one the page already takes for `totalPages`, so it costs no query. A tool's `include_total=` at registration wins. Off, the page envelope and its schema are unchanged; see [A paged list can report its count](../concepts.md#a-paged-list-can-report-its-count). |
+| `PER_CALLER_TOOL_SCHEMAS` | `False` | Describe each tool's `inputSchema` in `tools/list` under the `call_context` this caller's call of it runs under, so a filter or a field declared to some callers only is listed to them and to nobody else. Every `tools/list` page is then `private`. Off, the schemas are described to no caller and are the same for everyone, and an argument declared per caller is accepted on the call without being listed. `build_mcp_config(per_caller_tool_schemas=)` sets it per server. See [Listing each caller its own arguments](../concepts.md#per-caller-tool-schemas). |
 | `PAGE_SIZE` | `100` | Maximum items returned by one **listing** call (`tools/list`, `resources/list`, `resources/templates/list`, `prompts/list`). Clients page with the opaque `cursor` echoed in the response. |
 
 !!! warning "One combination is a spec violation"

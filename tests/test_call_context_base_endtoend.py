@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -26,6 +26,8 @@ from django_service_specs import (
     ServerArguments,
     ServiceSpec,
     Unrestricted,
+    ValidationContext,
+    Validator,
 )
 
 from django_spec_mcp import MCPServer, TaskPolicy
@@ -38,6 +40,7 @@ from django_spec_mcp.subscriptions.in_memory_subscription_broker import InMemory
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
 from django_spec_mcp.types.tasks_extension_id import TASKS_EXTENSION_ID
 from tests.tasks.conftest import RecordingExecutor
+from tests.test_tool_schemas import DUMP, _listing
 from tests.testapp.kernel_shapes import InvoiceOutput
 from tests.testapp.models import Invoice
 from tests.testapp.urlconf_for import urlconf_for
@@ -449,7 +452,8 @@ def test_a_validators_parameters_are_asked_under_the_entries(is_async: bool) -> 
         assert all(asked["grants"] == ("number",) for asked in validator.distinct())
 
 
-def test_an_entry_read_by_subscript_fails_at_registration() -> None:
+@pytest.mark.parametrize("per_caller", [False, True], ids=["shared", "per-caller"])
+def test_an_entry_read_by_subscript_fails_at_registration(per_caller: bool) -> None:
     class Subscripts(_GrantsFilterSet):
         @classmethod
         def filters_for_call(cls, *, call_context: dict[str, Any]) -> list[str]:
@@ -457,7 +461,9 @@ def test_an_entry_read_by_subscript_fails_at_registration() -> None:
 
     spec = replace(_invoices(), filter_set=Subscripts)
     with pytest.raises(KeyError, match="grants"):
-        _server(_Hook()).register_tool(spec, name="strict", paginate=True)
+        _server(_Hook(), per_caller_tool_schemas=per_caller).register_tool(
+            spec, name="strict", paginate=True
+        )
 
 
 def test_two_callers_of_one_server_get_their_own_entries() -> None:
@@ -633,3 +639,263 @@ def test_a_hook_failing_in_the_worker_fails_the_task_and_says_nothing_of_why() -
     assert task.status.value == "failed"
     assert "call_context_base" in task.status_message
     assert "NoneType" not in task.status_message
+
+
+# ----- PER_CALLER_TOOL_SCHEMAS: each schema described to the caller asking -----
+
+_ROUTES = pytest.mark.parametrize("in_process", [False, True], ids=["wire", "in-process"])
+
+
+class _GrantsValidator(Validator):
+    """Declares each name ``grants`` holds, keeping every context it was asked under."""
+
+    def __init__(self) -> None:
+        self.handed: list[Any] = []
+
+    def parameters(self, *, call_context: dict[str, Any] | None = None) -> Parameters:
+        self.handed.append(call_context)
+        granted = (call_context or {}).get("grants") or ()
+        return Parameters([Parameter(name, "string", required=True) for name in granted])
+
+    def validate(self, arguments: Mapping[str, Any], context: ValidationContext) -> dict[str, Any]:
+        return dict(arguments)
+
+
+@pytest.fixture
+def per_caller(settings: Any) -> None:
+    # The setting and not the keyword, so a tree that has neither fails on its listing.
+    settings.SPEC_MCP = {
+        **getattr(settings, "SPEC_MCP", {}),
+        "PER_CALLER_TOOL_SCHEMAS": True,
+    }
+
+
+def _described(hook: Any = None, *, validator: Validator | None = None, **extra: Any) -> MCPServer:
+    """A server whose two tools declare ``number`` only to a caller granted it."""
+    server = MCPServer(name="t", auth_backend=AllowAnyBackend(), call_context_base=hook, **extra)
+    server.register_tool(_invoices(), name="filtered", paginate=True)
+    server.register_tool(
+        ServiceSpec(
+            service=lambda *, number=None: {"number": number},
+            validator=validator or _GrantsValidator(),
+            permissions=[Unrestricted()],
+        ),
+        name="validated",
+    )
+    return server
+
+
+def _page(server: MCPServer, is_async: bool, in_process: bool, **options: Any) -> dict[str, Any]:
+    """A ``tools/list`` page that was answered, over the wire or in process."""
+    if not in_process:
+        answer = _rpc(server, is_async, "tools/list", {})
+        assert "result" in answer, answer
+        return answer["result"]
+    listing: Any = async_to_sync(server.alist_tools) if is_async else server.list_tools
+    return listing(user=None, **options)
+
+
+def _schemas(page: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {tool["name"]: tool["inputSchema"] for tool in page["tools"]}
+
+
+def _takes_number(server: MCPServer, is_async: bool, in_process: bool, name: str) -> bool:
+    """Whether a call of ``name`` admits ``number``, or refuses it as an unknown argument."""
+    if not in_process:
+        result: Any = _call(server, is_async, name, number="A-1")["result"]
+    elif is_async:
+        result = async_to_sync(server.acall_tool)(name, {"number": "A-1"}, user=None)
+    else:
+        result = server.call_tool(name, {"number": "A-1"}, user=None).to_dict()
+    assert bool(result.get("isError")) is ("Unknown argument" in str(result)), result
+    return not result.get("isError")
+
+
+@_ROUTES
+@_VIEWS
+def test_each_caller_is_listed_the_arguments_its_own_call_admits(
+    per_caller: None, is_async: bool, in_process: bool
+) -> None:
+    hook = _Hook()
+    server = _described(hook)
+    for entries, granted in ((_GRANTED, True), ({}, False)):
+        hook.answer = entries
+        hook.asked.clear()
+        page = _page(server, is_async, in_process)
+        asked = len(hook.asked)
+        for name, schema in _schemas(page).items():
+            assert ("number" in schema["properties"]) is granted, name
+            assert schema["additionalProperties"] is False
+            assert _takes_number(server, is_async, in_process, name) is granted, name
+        assert _schemas(page)["validated"].get("required", []) == (["number"] if granted else [])
+        assert page["cacheScope"] == "private"
+        assert asked == 1
+
+
+@_VIEWS
+def test_two_callers_listing_in_process_are_told_apart_by_their_token(
+    per_caller: None, is_async: bool
+) -> None:
+    server = _described(_Hook(lambda request, token: {"grants": token.scopes}))
+    told = _schemas(_page(server, is_async, True, scopes=["number"]))["filtered"]["properties"]
+    other = _schemas(_page(server, is_async, True))["filtered"]["properties"]
+    assert told.keys() - other.keys() == {"number"}
+
+
+@_ROUTES
+@_VIEWS
+def test_a_tool_is_described_under_the_context_its_call_runs_under(
+    per_caller: None, is_async: bool, in_process: bool
+) -> None:
+    validator = _GrantsValidator()
+    server = _described(_Hook(), validator=validator)
+    seen = []
+    for ask in (
+        lambda: _page(server, is_async, in_process),
+        lambda: _takes_number(server, is_async, in_process, "validated"),
+    ):
+        validator.handed.clear()
+        ask()
+        assert validator.handed
+        for handed in validator.handed:
+            assert isinstance(handed["request"], HttpRequest)
+            seen.append({**handed, "request": handed["request"].method})
+    assert seen[0]["action"] == "validated"
+    assert seen[0]["grants"] == ("number",)
+    assert all(each == seen[0] for each in seen)
+
+
+@_ROUTES
+@_VIEWS
+def test_a_per_caller_listing_is_private_whatever_it_holds(
+    per_caller: None, is_async: bool, in_process: bool
+) -> None:
+    page = _page(_described(), is_async, in_process)
+    assert page["cacheScope"] == "private"
+    assert all("number" not in schema["properties"] for schema in _schemas(page).values())
+    empty = _page(MCPServer(name="t", auth_backend=AllowAnyBackend()), is_async, in_process)
+    assert (empty["tools"], empty["cacheScope"]) == ([], "private")
+
+
+def test_a_definition_built_once_is_private_to_the_caller_it_was_built_for(
+    per_caller: None,
+) -> None:
+    page: Any = _described(_Hook()).list_tools(user=None, include_unavailable=True)
+    assert "number" in _schemas(page)["filtered"]["properties"]
+    assert page["cacheScope"] == "private"
+
+
+def test_a_callers_schema_keeps_what_the_server_pages_and_answers(per_caller: None) -> None:
+    server = _described(_Hook())
+    server.register_tool(
+        replace(
+            _invoices(),
+            selector=lambda *, workspace: Invoice.objects.all(),
+            reads=Parameters([Parameter("workspace", "string", required=True)]),
+        ),
+        name="answered",
+        paginate=True,
+        max_page_size=7,
+        server_arguments=ServerArguments(values={"workspace": "north"}),
+    )
+    schema = _schemas(server.list_tools(user=None))["answered"]
+    assert schema["properties"].keys() == {"sent", "number", "page", "limit"}
+    assert schema["properties"]["limit"]["maximum"] == 7
+    assert "required" not in schema
+
+
+@pytest.mark.filterwarnings("ignore::django_spec_mcp.server.utils.UnboundedListWarning")
+def test_with_nothing_that_varies_the_per_caller_entries_are_the_shared_ones(
+    per_caller: None,
+) -> None:
+    assert _listing() == json.loads(DUMP.read_text(encoding="utf-8"))
+
+
+def test_the_setting_is_off_by_default_and_a_server_may_differ(per_caller: None) -> None:
+    assert build_mcp_config().per_caller_tool_schemas is True
+    assert build_mcp_config(per_caller_tool_schemas=False).per_caller_tool_schemas is False
+    with override_settings(SPEC_MCP={}):
+        assert build_mcp_config().per_caller_tool_schemas is False
+        assert build_mcp_config(per_caller_tool_schemas=True).per_caller_tool_schemas is True
+
+
+def _failing_for(entry: str, error: Exception) -> SelectorSpec:
+    """The invoices, behind a FilterSet that raises for a caller holding ``entry``."""
+
+    class Fails(_GrantsFilterSet):
+        @classmethod
+        def filters_for_call(cls, *, call_context: dict[str, Any]) -> list[str]:
+            if entry in call_context:
+                raise error
+            return ["sent"]
+
+    return replace(_invoices(), filter_set=Fails)
+
+
+@_VIEWS
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [(ValueError("secret"), -32603), (PermissionDenied("secret"), -32006)],
+    ids=["fault", "denial"],
+)
+def test_a_description_that_raises_fails_that_callers_listing_as_it_fails_the_call(
+    per_caller: None, is_async: bool, error: Exception, code: int
+) -> None:
+    hook = _Hook({"broken": True})
+    server = _described(hook)
+    server.register_tool(_failing_for("broken", error), name="broken", paginate=True)
+    for answer in (
+        _rpc(server, is_async, "tools/list", {}),
+        _call(server, is_async, "broken"),
+    ):
+        assert answer["error"]["code"] == code, answer
+        assert "secret" not in str(answer)
+    with pytest.raises(type(error), match="secret"):
+        _page(server, is_async, True)
+
+    hook.answer = {}
+    assert "broken" in _schemas(_page(server, is_async, False))
+
+
+def test_only_a_tool_the_listing_holds_is_described(per_caller: None) -> None:
+    spec = _failing_for("broken", ValueError("asked"))
+    refused = replace(spec, permissions=[_HasGrants()])
+    hook = _Hook({"broken": True})
+    # With the listing unfiltered, a tool this caller may not call is described to it.
+    unfiltered = _described(hook)
+    unfiltered.register_tool(refused, name="broken", paginate=True)
+    with pytest.raises(ValueError, match="asked"):
+        unfiltered.list_tools(user=None)
+
+    gated = _described(hook, tool_gate=lambda binding, call_context: binding.name != "broken")
+    gated.register_tool(refused, name="broken", paginate=True)
+    filtered = _described(hook, config=build_mcp_config(filter_listings_by_permissions=True))
+    filtered.register_tool(refused, name="broken", paginate=True)
+    for server in (gated, filtered):
+        assert _schemas(server.list_tools(user=None)).keys() == {"filtered", "validated"}
+
+
+@_VIEWS
+def test_a_failing_hook_fails_a_per_caller_listing(per_caller: None, is_async: bool) -> None:
+    assert _rpc(_described(_raises), is_async, "tools/list", {})["error"]["code"] == -32603
+    with pytest.raises(ImproperlyConfigured, match="call_context_base"):
+        _page(_described(_raises), is_async, True)
+
+
+@_ROUTES
+@_VIEWS
+def test_with_no_hook_a_declaration_may_still_ask_the_callers_request_and_query(
+    per_caller: None, is_async: bool, in_process: bool
+) -> None:
+    class ReadsTheRequest(_GrantsFilterSet):
+        @classmethod
+        def filters_for_call(cls, *, call_context: dict[str, Any]) -> list[str]:
+            asked = isinstance(call_context["request"], HttpRequest)
+            return ["number"] if asked and Invoice.objects.filter(number="A-1").exists() else []
+
+    server = _described()
+    spec = replace(_invoices(), filter_set=ReadsTheRequest)
+    server.register_tool(spec, name="reads", paginate=True)
+    page = _page(server, is_async, in_process)
+    assert "number" in _schemas(page)["reads"]["properties"]
+    assert _takes_number(server, is_async, in_process, "reads")

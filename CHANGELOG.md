@@ -21,11 +21,11 @@ carries; releases up to 0.54.0 are in
   views and in process, tasks and their workers, resource reads, completions, resource
   watches, and the checks a listing asks. It is asked once per request, on first use, in a
   thread on the async view, and cannot replace `request`, `action` or the transport stamp.
-  Registration and the schemas in `tools/list` still describe a tool to no caller, so read
-  an entry with `.get` and let a missing one mean the narrow set; `token.raw` is `None` in
-  a worker and in process. A hook that raises, or returns anything but a `Mapping`, fails
-  the request with `ImproperlyConfigured`. A server given no hook builds the contexts it
-  built before.
+  Registration still describes a tool to no caller, and so do the schemas in `tools/list`
+  unless `PER_CALLER_TOOL_SCHEMAS` is on, so read an entry with `.get` and let a missing
+  one mean the narrow set; `token.raw` is `None` in a worker and in process. A hook that
+  raises, or returns anything but a `Mapping`, fails the request with
+  `ImproperlyConfigured`. A server given no hook builds the contexts it built before.
 - **`MCPServer(tool_gate=)` decides which tools one caller may know of.** A permission
   refuses a call and so confirms the tool exists, and `always_listed` or an unfiltered
   listing named it anyway. The gate takes a tool's binding and the `call_context`, whose
@@ -48,6 +48,17 @@ carries; releases up to 0.54.0 are in
   `TASK_TTL_MS`, and error text is not cut. With a cut, only a tool registered with
   `include_output_schema=True` advertises an `outputSchema`, since the schema requires
   every field. A server given no cut sends the results and schemas it sent before.
+- **`SPEC_MCP["PER_CALLER_TOOL_SCHEMAS"]` lists each caller the arguments its own calls
+  take.** `tools/list` describes every `inputSchema` to no caller, so a filter or a field
+  declared to some callers only was either never offered or offered to all and refused to
+  most. With the setting on, also `build_mcp_config(per_caller_tool_schemas=)`, each tool
+  is described under the `call_context` that caller's call of it runs under, on both views,
+  `list_tools` and `alist_tools`. An argument missing from the schema a caller was listed
+  is refused on its call, unless the tool ignores unknown ones. Every page is then `private`, the opt-in exception to 0.11.0's
+  rule that a listing is the same for everyone. A `FilterSet` or Validator that raises for
+  one caller fails the whole page for that caller. The `outputSchema` does not vary.
+  Registration describes a tool to no caller either way. Off, the default, a listing is
+  what it was, `cacheScope` included.
 
 ### Changed
 

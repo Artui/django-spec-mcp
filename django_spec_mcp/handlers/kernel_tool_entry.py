@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from django_spec_mcp.handlers.kernel_utils import call_context
+from django_spec_mcp.handlers.kernel_utils import call_context, caller_context
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.utils import (
     includes_total,
@@ -37,6 +37,11 @@ def kernel_tool_entry(binding: KernelToolBinding, context: MCPCallContext) -> di
         if emit_output_schema
         else None
     )
+    described_under = (
+        caller_context(context, binding.name)
+        if context.config.per_caller_tool_schemas
+        else call_context(None, binding.name)
+    )
     return Tool(
         name=binding.name,
         description=append_agent_conventions(
@@ -51,7 +56,7 @@ def kernel_tool_entry(binding: KernelToolBinding, context: MCPCallContext) -> di
             max_page_size=resolve_bound(binding.max_page_size, context.config.max_page_size),
             pool_seeds=context.pool_seeds,
             query_param_on_pages=paged_scope(context.conventions, include_total=include_total),
-            call_context=call_context(None, binding.name),
+            call_context=described_under,
         ),
         output_schema=output_schema,
         annotations=dict(binding.annotations) or None,
