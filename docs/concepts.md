@@ -215,6 +215,7 @@ base class to subclass:
 | Who the caller is | `auth_backend=` | `MCPServer` |
 | The names every spec on the mount may read | `pool_seeds=` | `MCPServer` |
 | What a filter set or a Validator reads about the caller | [`call_context_base=`](#call-context-base) | `MCPServer` |
+| Which tools one caller may know of | [`tool_gate=`](#tool-gate) | `MCPServer` |
 | Which fields of a result one caller is sent | [`result_cut=`](#result-cut) | `MCPServer` |
 | The sentences written for a model | `conventions=` | `MCPServer` |
 | How a tool answers a project's own exception | [`exception_map=`](#exception-map) | `MCPServer` |
@@ -420,8 +421,8 @@ any argument the spec does not declare.
   the answer that resumes it, a resource read, a completion of a resource's variable, a
   resource watch, and the permissions and conditions a listing asks.
 - **It is asked once per request, on first use.** A `tools/list` with
-  `FILTER_LISTINGS_BY_PERMISSIONS` off and no tool declaring a condition does not ask it,
-  and stays `public`.
+  `FILTER_LISTINGS_BY_PERMISSIONS` off, no [`tool_gate=`](#tool-gate) and no tool
+  declaring a condition does not ask it, and stays `public`.
 - **`token.raw` is `None` in a task's worker and in process.** A worker asks the hook
   again, with the user and scopes the task was created under and a request it made
   itself. `call_tool` hands a token holding the user alone, and `acall_tool`,
@@ -436,6 +437,68 @@ any argument the spec does not declare.
   `-32603` on the wire, a `FAILED` task, an exception from `call_tool` and
   `acall_tool`. No [`exception_map=`](#exception-map) entry answers it, and the client is
   never told the cause.
+
+### Which tools one caller may know of: `tool_gate=` { #tool-gate }
+
+A permission refuses a call and says so, which tells the caller the tool exists.
+`tool_gate=` takes a tool's `KernelToolBinding` and the `call_context`, and a tool it
+answers `False` for does not exist for that caller:
+
+```python
+from django_spec_mcp import MCPServer
+
+MANAGERS_ONLY = {"invoices.void", "invoices.write_off"}
+
+
+def caller_entries(request, token):
+    return {"is_manager": token.has_scope("invoices:manage")}
+
+
+def gate(binding, call_context):
+    return binding.name not in MANAGERS_ONLY or call_context.get("is_manager", False)
+
+
+server = MCPServer(name="billing", call_context_base=caller_entries, tool_gate=gate)
+```
+
+- **A hidden tool answers as an unknown name.** It is missing from `tools/list`, and a
+  `tools/call` of it is the `Unknown tool` error with the same status and no stream,
+  before any permission is asked, any rate limit charged or any task created.
+- **It holds on every route a tool is named on.** Both views, a streamed call included,
+  `list_tools`, `unavailable_tools`, `call_tool` (its `KeyError`), `acall_tool` and their
+  async twins. A task whose tool is hidden before the worker runs it, or before its
+  question is answered, ends `failed` with the unknown tool's message. A
+  [link](#the-next-tool-to-call-links-on-affordances) to a hidden tool keeps its
+  `available` and names no tool.
+- **The gate wins over `always_listed=True`**, and is asked whatever
+  `FILTER_LISTINGS_BY_PERMISSIONS` says. A tool it admits still answers to its own
+  permissions, scopes and rate limits.
+- **`action` is the judged tool's name**, in a listing and for a link's target too, and the
+  [`call_context_base=`](#call-context-base) entries are there. The gate takes no
+  arguments of the call: it decides what exists, not what a call may do.
+- **In process it is asked too, under what the token there holds.** `call_tool`'s token
+  carries the user alone, so an entry worked out from `token.scopes` or `token.raw`, as
+  the one above is, hides the tool from every `call_tool`. Work it out from `token.user`,
+  or use `acall_tool` with `scopes=`.
+- **It is asked about every tool on every listing**, and once per request about a tool
+  called by name, so a gate that queries costs one query per tool per page. Query once in
+  `call_context_base=` and read the entry here.
+- **A failing gate hides the tool and logs.** One that raises, or returns anything but a
+  `bool` (`None`, `1` and a coroutine included), is logged with its cause, and the caller
+  sees no tool. An outage behind the gate therefore looks like missing tools: watch the
+  log. A failing `call_context_base=` is still an error, for a hidden and an unknown name
+  alike.
+- **It is a plain `def`**, run in a thread on the async view, so it may query the
+  database. In process, under an event loop, call the async twins: a query from
+  `list_tools` or `call_tool` there raises, which hides the tool.
+- **Every `tools/list` page is `private`**, whatever the gate answered. A client keeps its
+  list for `CATALOG_CACHE_TTL_MS`, and until then may call a tool that has been hidden, and
+  is told it is unknown. `notify_list_changed` shortens that.
+
+It gates tools. Resources and prompts stay behind their own permissions, a stored task
+result stays readable through `tasks/get` by the caller it was made for, and the
+`tools` capability is advertised when the server has any tool at all. A tool named in
+another tool's description, a prompt or an error text of your own is yours to leave out.
 
 ### What one caller may read of a result: `result_cut=` { #result-cut }
 
@@ -458,8 +521,8 @@ def cut(binding, payload, call_context):
 server = MCPServer(name="billing", call_context_base=caller_entries, result_cut=cut)
 ```
 
-`caller_entries` is [the hook above](#call-context-base). A missing entry takes the field
-away, so a caller the project could not place reads less, not more.
+`caller_entries` is [the one `call_context_base=` shows](#call-context-base). A missing
+entry takes the field away, so a caller the project could not place reads less, not more.
 
 - **It is asked about every result of a spec.** Every tool on either view, a streamed
   call included, `call_tool` and `acall_tool`, a task's worker, and a `resources/read` of
@@ -1105,8 +1168,8 @@ shown and may send:
   tool is left out of `tools/list` whenever an operation-scope affordance
   refuses it right now (see [below](#a-tool-that-cannot-run-now-is-not-listed)).
   Setting `always_listed=True` keeps the binding visible through both as a
-  discovery aid; the permission and the affordance still gate the actual
-  invocation. For a tool or a resource the permissions that deny are its spec's
+  discovery aid, though not past a [`tool_gate=`](#tool-gate) that hides it; the
+  permission and the affordance still gate the actual invocation. For a tool or a resource the permissions that deny are its spec's
   own checks, asked with no arguments; see
   [Filtering listings by permissions](auth.md#filtering-listings-by-permissions).
 
@@ -1161,8 +1224,8 @@ server.register_tool(
   *other* operations to project onto its rows; it is not a condition on the read.
 - **Resources and prompts are unaffected.** A resource is a read, and a prompt
   holds no spec for an affordance to sit on.
-- **The listing is advisory; the call is the authority.** `tools/call` looks the
-  tool up by name without consulting any listing, so a client holding an older
+- **This omission is advisory; the call is the authority.** `tools/call` looks the
+  tool up by name without asking its conditions first, so a client holding an older
   one gets the refusal it would have got anyway: an `isError` result carrying the
   affordance's `code` (see [Dispatch flow](#dispatch-flow)), not an unknown tool.
 
@@ -1197,8 +1260,9 @@ A listing that asked any condition is served with `cacheScope: private`, because
 it was answered for this caller and is no longer identical for every caller.
 
 The `cacheScope` is derived from what shaped the answer, never configured. A
-catalog filtered by the caller's permissions, or one that answered an affordance
-the caller asked for, is `private`, and so is every `resources/read` body. A
+catalog filtered by the caller's permissions, one that answered an affordance
+the caller asked for, or any `tools/list` of a server with a [`tool_gate=`](#tool-gate)
+is `private`, and so is every `resources/read` body. A
 catalog the same for every caller is `public`. No setting makes a caller-specific
 answer shareable, so an intermediary may keep only what says `public`.
 
@@ -1351,7 +1415,7 @@ result["structuredContent"]  # the wire's result payload (dict, not ToolResult)
 - `list_tools(cursor=None, *, user, request=None, scopes=None)` returns one page
   of the tool catalog with the same `inputSchema` (a paginated tool's `page` and
   `limit` and the `additionalProperties` policy included), the same
-  `FILTER_LISTINGS_BY_PERMISSIONS` per-caller filter, the same
+  [`tool_gate=`](#tool-gate) and `FILTER_LISTINGS_BY_PERMISSIONS` per-caller filters, the same
   [availability filter](#a-tool-that-cannot-run-now-is-not-listed), and the same
   opaque-cursor pagination the HTTP transport uses. `alist_tools` is its twin for
   an event loop, running the listing in Django's thread-sensitive executor.
@@ -1400,7 +1464,7 @@ for name, affordance in missing.items():
   `list_tools` would leave out to the `Affordance` that left it out — its `code`
   and its `reason`, the sentence written for people and models alike. It is the
   same pass over the same tools, so a name is reported exactly when the listing
-  omits it: never an `always_listed` tool, never one
+  omits it: never an `always_listed` tool, never one a `tool_gate=` or
   `FILTER_LISTINGS_BY_PERMISSIONS` hides from this caller. It asks again on every call; nothing is remembered.
 - `aunavailable_tools` is its twin for an event loop. A server none of whose tools
   declares a condition on the operation answers `{}` without leaving the loop,

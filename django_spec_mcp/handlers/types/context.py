@@ -23,10 +23,12 @@ from django_spec_mcp.tasks.types.task_store import TaskStore
 
 
 class _EntriesSlot:
-    """What ``call_context_base`` answered for one request, or ``None`` until it is asked."""
+    """What the per-caller hooks answered for one request: ``call_context_base``'s entries, or
+    ``None`` until it is asked, and ``tool_gate``'s verdict on each tool looked up by name."""
 
     def __init__(self) -> None:
         self.answer: dict[str, Any] | None = None
+        self.admitted: dict[str, bool] = {}
 
 
 @dataclass(frozen=True)
@@ -148,7 +150,7 @@ class MCPCallContext:
     """The owning server's per-caller hooks, none for a context built without a server."""
 
     entries: _EntriesSlot = field(default_factory=_EntriesSlot)
-    """What the hook answered, kept; ``replace`` shares it, so a request asks once."""
+    """What the hooks answered, kept; ``replace`` shares it, so a request asks once."""
 
 
 __all__ = ["MCPCallContext"]

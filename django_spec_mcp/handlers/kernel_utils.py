@@ -172,6 +172,67 @@ def tool_call_context(binding: Any, context: MCPCallContext) -> dict[str, Any]:
     return caller_context(context, binding.name)
 
 
+def admits_tool(
+    hook: Callable[[KernelToolBinding, Mapping[str, Any]], Any] | None,
+    binding: KernelToolBinding,
+    asked_under: Mapping[str, Any],
+) -> bool:
+    """Whether a server's ``tool_gate`` shows a caller ``binding``; one that fails hides it."""
+    if hook is None:
+        return True
+    try:
+        answer = reject_awaitable(
+            hook(binding, asked_under),
+            call="tool_gate",
+            remedy="Make it a plain 'def'; the async transport runs it in a thread.",
+            hazard="read as a truth value, it would show every caller the tool.",
+        )
+        if not isinstance(answer, bool):
+            raise TypeError(f"tool_gate returned {type(answer).__name__}, not a bool.")
+    except Exception:
+        logger.exception("tool_gate failed, so tool %r is hidden from this caller", binding.name)
+        return False
+    return answer
+
+
+def tool_named(name: str, context: MCPCallContext) -> KernelToolBinding | None:
+    """The tool ``name`` is to this caller: ``None`` for one the gate hides as for an unknown."""
+    gate = context.caller_hooks.tool_gate
+    if gate is None:
+        return context.tools.get(name)
+    asked_under = caller_context(context, name)
+    binding = context.tools.get(name)
+    if binding is None:
+        return None
+    admitted = context.entries.admitted
+    if name not in admitted:
+        admitted[name] = admits_tool(gate, binding, asked_under)
+    return binding if admitted[name] else None
+
+
+def resolve_tool_call(
+    params: dict[str, Any], context: MCPCallContext
+) -> tuple[KernelToolBinding, dict[str, Any]] | JsonRpcError:
+    """The ``tools/call`` request both transports start from: the binding it names."""
+    tool_name: Any = params.get("name")
+    if not isinstance(tool_name, str):
+        return JsonRpcError(
+            JsonRpcErrorCode.INVALID_PARAMS, "'name' is required and must be a string"
+        )
+
+    binding = tool_named(tool_name, context)
+    if binding is None:
+        return JsonRpcError(JsonRpcErrorCode.INVALID_PARAMS, f"Unknown tool: {tool_name!r}")
+
+    arguments_raw: Any = params.get("arguments")
+    if arguments_raw is None:
+        arguments_raw = {}
+    if not isinstance(arguments_raw, dict):
+        return JsonRpcError(JsonRpcErrorCode.INVALID_PARAMS, "'arguments' must be an object")
+
+    return binding, arguments_raw
+
+
 def principal_of(user: Any) -> Any:
     """The principal a kernel dispatch runs for: ``user``, or an ``AnonymousUser``."""
     return AnonymousUser() if user is None else user
@@ -480,7 +541,12 @@ def _present_for_agent(
     call_context: Mapping[str, Any],
 ) -> Any:
     """``present_for_audience`` with each row's tool links, then the server's ``result_cut``."""
-    presented = with_tool_links(binding.spec, present(binding.spec, result), tools)
+
+    def shown(target: KernelToolBinding) -> bool:
+        under = build_call_context(MCP_TRANSPORT, base=call_context, action=target.name)
+        return admits_tool(caller_hooks.tool_gate, target, under)
+
+    presented = with_tool_links(binding.spec, present(binding.spec, result), tools, shown)
     projected = project_payload(presented, binding.audience_projection)
     return cut_result(caller_hooks.result_cut, binding, projected, call_context)
 
@@ -773,6 +839,7 @@ __all__ = [
     "admit_kernel_call",
     "admit_kernel_read",
     "admit_kernel_tool_call",
+    "admits_tool",
     "admits_without_arguments",
     "ask_call_context_base",
     "bound_unpaginated_rows",
@@ -787,9 +854,11 @@ __all__ = [
     "principal_of",
     "present_tool_result",
     "resource_read_result",
+    "resolve_tool_call",
     "resource_refusal",
     "seat",
     "tool_call_context",
+    "tool_named",
     "tool_result",
     "unguarded_grant",
 ]

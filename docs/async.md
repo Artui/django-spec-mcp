@@ -91,11 +91,12 @@ The `acall` helper detects coroutine-functions at runtime via
 `inspect.iscoroutinefunction` and routes accordingly — no marker interface
 required.
 
-The server's [`call_context_base=`](concepts.md#call-context-base) and
-[`result_cut=`](concepts.md#result-cut) hooks are the exception: each is a plain `def` on
-both transports, run in a thread here, so it may query the database. An `async def` one
-fails the request, since `call_tool`, a task's worker and the sync view could not await
-it.
+The server's [`call_context_base=`](concepts.md#call-context-base),
+[`tool_gate=`](concepts.md#tool-gate) and [`result_cut=`](concepts.md#result-cut) hooks
+are the exception: each is a plain `def` on both transports, run in a thread here, so it
+may query the database. `call_tool`, a task's worker and the sync view could not await an
+`async def` one, so as a gate it hides every tool and as either of the others it fails the
+request.
 
 !!! danger "The bridging runs one way only"
     Sync collaborators work under `async_urls`. An **async** collaborator does

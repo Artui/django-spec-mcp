@@ -16,6 +16,7 @@ class CallerHooks:
     """The callables a server asks about each caller, ``None`` where it was given none."""
 
     call_context_base: Callable[[HttpRequest, TokenInfo], Mapping[str, Any]] | None = None
+    tool_gate: Callable[[KernelToolBinding, Mapping[str, Any]], bool] | None = None
     result_cut: (
         Callable[[KernelToolBinding | KernelResourceBinding, Any, Mapping[str, Any]], Any] | None
     ) = None

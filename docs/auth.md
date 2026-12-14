@@ -404,6 +404,13 @@ rather than a URI, so the spec's checks are asked on no arguments, and a check
 scoping by a URI variable refuses the completion, whether it answers no on the
 missing arguments or raises on them.
 
+### Tools a caller may not know of
+
+A refused call answers `-32006`, which says the tool is there. Where its name is already
+too much, the server's [`tool_gate=`](concepts.md#tool-gate) takes the tool out of every
+listing for that caller and answers a call of it as an unknown name, before any check here
+is asked.
+
 ### Field-level access
 
 A check admits a call or refuses it. When two admitted callers may read different fields
@@ -439,8 +446,10 @@ A spec's check whose decision depends on the call arguments cannot answer at lis
 and will conservatively deny: when asking it raises, that binding alone is
 hidden and the rest of the listing is unaffected. Mark such a binding with
 `always_listed=True` to keep it visible as a discovery aid; the check still
-gates the actual invocation. An `ImproperlyConfigured` raised by a check is not
-a refusal: it is raised and fails the listing, because the call raises it too.
+gates the actual invocation, and a server's
+[`tool_gate=`](concepts.md#tool-gate) still hides it. An `ImproperlyConfigured` raised by
+a check is not a refusal: it is raised and fails the listing, because the call raises it
+too.
 
 ## Audience binding (RFC 8707)
 

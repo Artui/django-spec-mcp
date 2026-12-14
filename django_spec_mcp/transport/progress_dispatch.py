@@ -10,6 +10,7 @@ from django_spec_mcp.handlers.kernel_utils import (
     KernelAdmission,
     admit_kernel_tool_call,
     tool_call_context,
+    tool_named,
 )
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.utils import forbidden, judge_tool_permissions
@@ -72,11 +73,11 @@ def _kernel_admission(
 
 
 def _tool_binding(params: dict[str, Any], context: MCPCallContext) -> Any:
-    """The binding a ``tools/call`` names, or ``None`` if it names none."""
+    """The binding a ``tools/call`` names to this caller, or ``None`` if it names none."""
     name: Any = params.get("name")
     if not isinstance(name, str):
         return None
-    return context.tools.get(name)
+    return tool_named(name, context)
 
 
 def stream_with_progress(

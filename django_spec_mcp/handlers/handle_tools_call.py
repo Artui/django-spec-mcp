@@ -8,7 +8,11 @@ from django_spec_mcp.handlers.input_dispatch import (
     refusal_result,
 )
 from django_spec_mcp.handlers.invalidation_dispatch import announce_invalidations
-from django_spec_mcp.handlers.kernel_utils import admit_kernel_tool_call, tool_call_context
+from django_spec_mcp.handlers.kernel_utils import (
+    admit_kernel_tool_call,
+    resolve_tool_call,
+    tool_call_context,
+)
 from django_spec_mcp.handlers.resolve_call_input import resolve_call_input
 from django_spec_mcp.handlers.run_kernel_tool import run_kernel_tool
 from django_spec_mcp.handlers.task_dispatch import maybe_create_task
@@ -22,7 +26,6 @@ from django_spec_mcp.handlers.utils import (
     judge_tool_permissions,
     rate_limited,
     resolve_bound,
-    resolve_tool_call,
     span_attrs,
 )
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError

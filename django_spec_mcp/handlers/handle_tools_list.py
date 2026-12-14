@@ -26,13 +26,18 @@ def handle_tools_list(
     if not include_unavailable:
         bindings, asked = offered_tools(bindings, context)
 
+    varies_by_caller: tuple[bool, ...] = (
+        context.config.filter_listings_by_permissions,
+        asked,
+        context.caller_hooks.tool_gate is not None,
+    )
     return catalog_page(
         "tools",
         bindings,
         cursor,
         lambda binding: kernel_tool_entry(binding, context),
         context,
-        per_caller=context.config.filter_listings_by_permissions or asked,
+        per_caller=any(varies_by_caller),
     )
 
 

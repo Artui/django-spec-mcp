@@ -44,7 +44,8 @@ object.
 
 The companion `cacheScope` is **derived, not configured**: a listing filtered by
 `FILTER_LISTINGS_BY_PERMISSIONS` is `private`, and so is a `tools/list` that asked
-a tool's operation-scope affordance, since that answer is this caller's; any other
+a tool's operation-scope affordance, since that answer is this caller's, and every
+`tools/list` of a server with a [`tool_gate=`](../concepts.md#tool-gate); any other
 listing is `public`, and a resource body is always `private`. `public` licenses a shared proxy to serve
 one response across authorization contexts, which is not a preference — getting
 it wrong is a cross-tenant disclosure with a cache in front of it.

@@ -16,6 +16,7 @@ from django_spec_mcp.handlers.kernel_utils import (
     KernelAdmission,
     acaller_context,
     admit_kernel_tool_call,
+    resolve_tool_call,
     tool_call_context,
 )
 from django_spec_mcp.handlers.resolve_call_input import resolve_call_input
@@ -31,7 +32,6 @@ from django_spec_mcp.handlers.utils import (
     judge_tool_permissions,
     rate_limited,
     resolve_bound,
-    resolve_tool_call,
     run_with_deadline,
     span_attrs,
 )
@@ -50,7 +50,11 @@ async def handle_tools_call_async(
     """Async sibling of ``handle_tools_call``."""
     if not isinstance(params, dict):
         return JsonRpcError(JsonRpcErrorCode.INVALID_PARAMS, "tools/call params must be an object")
-    target = resolve_tool_call(params, context)
+    target: Any
+    if context.caller_hooks.tool_gate is None:
+        target = resolve_tool_call(params, context)
+    else:
+        target = await acall(resolve_tool_call, params, context)
     if isinstance(target, JsonRpcError):
         return target
     binding, sent = target

@@ -26,6 +26,16 @@ carries; releases up to 0.54.0 are in
   a worker and in process. A hook that raises, or returns anything but a `Mapping`, fails
   the request with `ImproperlyConfigured`. A server given no hook builds the contexts it
   built before.
+- **`MCPServer(tool_gate=)` decides which tools one caller may know of.** A permission
+  refuses a call and so confirms the tool exists, and `always_listed` or an unfiltered
+  listing named it anyway. The gate takes a tool's binding and the `call_context`, whose
+  `action` is that tool's name, and returns a `bool`. A tool it refuses is in no listing,
+  `always_listed=True` included, and a call of it answers exactly as an unknown name does:
+  on both views, with a `progressToken`, in process and in a task's worker, where the task
+  ends `failed`. A link to it names no tool. One that raises, or returns anything but a
+  `bool`, hides the tool and logs why. It is asked about every tool on every listing, so
+  read an entry of `call_context_base=` rather than query. Every `tools/list` page of a
+  server with a gate is `private`. A server given no gate lists and answers as before.
 - **`MCPServer(result_cut=)` decides which fields of a result one caller is sent.** Every
   tool sent every field its spec presents, whoever asked. The hook takes the binding, a
   copy of the presented payload and the `call_context`, and returns the payload to send.

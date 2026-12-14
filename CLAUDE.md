@@ -141,6 +141,13 @@ happens to live.
   request; on the event loop it is `acaller_context`. Call the builder bare only where
   there is no caller: at registration and for a listed tool's schema. `call_kernel_tool`
   has no `MCPCallContext`, so it asks `ask_call_context_base` itself.
+- `tool_named` (`handlers/kernel_utils.py`) — every lookup of a tool by a name a caller
+  sent or a task holds, asking the server's `tool_gate` through `admits_tool`: `None`
+  for a hidden tool as for an unknown name, so both take the same branch. With a gate it
+  asks the base first, outside the gate's catch. **A new path that names a tool to a
+  caller goes through it**; `context.tools.get` there tells a hidden tool from an unknown
+  one. Three paths ask `admits_tool` themselves: `listable_tool_bindings`, a link's
+  target in `_present_for_agent`, and `call_kernel_tool`, which has no `MCPCallContext`.
 - `present` — every payload of a tool or a kernel resource, and `cut_result`
   (`handlers/cut_result.py`) is asked about each before anything encodes, measures or
   stores it: in `_present_for_agent` for a tool, in `read_kernel_resource*` for a read.

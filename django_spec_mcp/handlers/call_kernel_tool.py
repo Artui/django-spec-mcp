@@ -13,6 +13,7 @@ from django_spec_mcp.handlers.answer_mapped_exception import answer_mapped_excep
 from django_spec_mcp.handlers.exception_handler_for import exception_handler_for
 from django_spec_mcp.handlers.kernel_utils import (
     admit_kernel_call,
+    admits_tool,
     ask_call_context_base,
     bound_unpaginated_rows,
     call_context,
@@ -30,12 +31,11 @@ from django_spec_mcp.handlers.types.kernel_refusal_scene import KernelRefusalSce
 from django_spec_mcp.handlers.utils import apply_tool_server_arguments
 from django_spec_mcp.protocol.types.tool_result import ToolResult
 from django_spec_mcp.registry.tool_registry import ToolRegistry
-from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 from django_spec_mcp.schema.types.agent_conventions import AgentConventions
 
 
 def call_kernel_tool(
-    binding: KernelToolBinding,
+    name: str,
     arguments: dict[str, Any],
     *,
     user: Any,
@@ -48,7 +48,10 @@ def call_kernel_tool(
     tools: ToolRegistry,
     caller_hooks: CallerHooks,
 ) -> ToolResult:
-    """The in-process ``call_tool`` of a kernel tool, through ``dispatch``."""
+    """The in-process ``call_tool`` of the tool ``name``, through ``dispatch``."""
+    binding = tools.get(name)
+    if binding is None and caller_hooks.tool_gate is None:
+        raise _unknown_tool(name)
     if request is not None:
         request = copy_request(request, request_classes)
         vars(request).pop("mcp_token", None)
@@ -57,7 +60,9 @@ def call_kernel_tool(
         request.method = "POST"
     request = seat(request, principal_of(user))
     entries = ask_call_context_base(caller_hooks.call_context_base, request, TokenInfo(user=user))
-    context = call_context(request, binding.name, base=entries)
+    context = call_context(request, name, base=entries)
+    if binding is None or not admits_tool(caller_hooks.tool_gate, binding, dict(context)):
+        raise _unknown_tool(name)
     arguments = apply_tool_server_arguments(binding, arguments, dispatch_context=context)
     dispatched, page = page_request(binding, arguments, config)
     try:
@@ -112,6 +117,11 @@ def call_kernel_tool(
     if isinstance(payload, ToolResult):
         return payload
     return tool_result(binding, payload, config=config)
+
+
+def _unknown_tool(name: str) -> KeyError:
+    """What ``call_tool`` raises for a name this caller has no tool under, hidden or not."""
+    return KeyError(f"No tool registered under {name!r}.")
 
 
 __all__ = ["call_kernel_tool"]

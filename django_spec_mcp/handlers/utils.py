@@ -239,29 +239,6 @@ def _readable_detail(detail: Any) -> str:
     return end_sentence(str(detail))
 
 
-def resolve_tool_call(
-    params: dict[str, Any], context: MCPCallContext
-) -> tuple[KernelToolBinding, dict[str, Any]] | JsonRpcError:
-    """The ``tools/call`` request both transports start from: the binding it names."""
-    tool_name: Any = params.get("name")
-    if not isinstance(tool_name, str):
-        return JsonRpcError(
-            JsonRpcErrorCode.INVALID_PARAMS, "'name' is required and must be a string"
-        )
-
-    binding = context.tools.get(tool_name)
-    if binding is None:
-        return JsonRpcError(JsonRpcErrorCode.INVALID_PARAMS, f"Unknown tool: {tool_name!r}")
-
-    arguments_raw: Any = params.get("arguments")
-    if arguments_raw is None:
-        arguments_raw = {}
-    if not isinstance(arguments_raw, dict):
-        return JsonRpcError(JsonRpcErrorCode.INVALID_PARAMS, "'arguments' must be an object")
-
-    return binding, arguments_raw
-
-
 def resolve_prompt_get(
     params: dict[str, Any] | None, context: MCPCallContext
 ) -> tuple[PromptBinding, dict[str, Any]] | JsonRpcError:
@@ -478,7 +455,6 @@ __all__ = [
     "resolve_bound",
     "resolve_prompt_get",
     "resolve_resource_read",
-    "resolve_tool_call",
     "resource_read_answer",
     "run_with_deadline",
     "scope_verdict",

@@ -176,11 +176,26 @@ class MCPServer:
 
     It is asked once per request, on first use, and once more in a task's worker. Read
     an entry with ``.get``, and let a missing one mean the narrow set: registration and
-    ``tools/list`` describe a tool to no caller. ``token.raw`` is ``None`` in a worker
-    and in an in-process call. ``request``, ``action`` and the transport stamp are the
-    server's, whatever the hook returns. It must be a plain ``def``, run in a thread on
-    the async transport, so it may query. One that raises, or returns anything but a
-    ``Mapping``, fails the request with ``ImproperlyConfigured``.
+    the schemas in ``tools/list`` describe a tool to no caller. ``token.raw`` is ``None``
+    in a worker and in an in-process call. ``request``, ``action`` and the transport stamp
+    are the server's, whatever the hook returns. It must be a plain ``def``, run in a
+    thread on the async transport, so it may query. One that raises, or returns anything
+    but a ``Mapping``, fails the request with ``ImproperlyConfigured``.
+
+    Which tools a caller may know of is ``tool_gate=``, called with a tool's binding and
+    the ``call_context`` a call of that tool runs under, whose ``action`` is its name:
+
+        def gate(binding, call_context):
+            return binding.name != "invoices.void" or call_context.get("is_manager", False)
+
+        server = MCPServer(call_context_base=entries, tool_gate=gate)
+
+    A tool it answers ``False`` for is in no listing, ``always_listed=True`` or not, and a
+    call of it is answered as one of a name nothing is registered under, over either
+    transport, in process and in a task's worker. A link to it names no tool. It is asked
+    about every tool on every listing, so read an entry rather than query. One that
+    raises, or returns anything but a ``bool``, hides the tool and logs why. It must be a
+    plain ``def``. With a gate every ``tools/list`` page is ``private``.
 
     What a caller may read of a result is ``result_cut=``, called with the tool's or the
     resource's binding, the presented payload and the ``call_context`` the call ran under.
@@ -255,6 +270,7 @@ class MCPServer:
         conventions: AgentConventions | None = None,
         exception_map: Mapping[type[Exception], ExceptionHandler] | None = None,
         call_context_base: Callable[[HttpRequest, TokenInfo], Mapping[str, Any]] | None = None,
+        tool_gate: Callable[[KernelToolBinding, Mapping[str, Any]], bool] | None = None,
         result_cut: (
             Callable[[KernelToolBinding | KernelResourceBinding, Any, Mapping[str, Any]], Any]
             | None
@@ -298,7 +314,7 @@ class MCPServer:
             _checked_exception_map(exception_map)
         )
         self._caller_hooks: CallerHooks = CallerHooks(
-            call_context_base=call_context_base, result_cut=result_cut
+            call_context_base=call_context_base, tool_gate=tool_gate, result_cut=result_cut
         )
         self._task_executor: TaskExecutor | None = task_executor
         self._task_store: TaskStore | None
@@ -639,13 +655,11 @@ class MCPServer:
         spec sets or deletes changes the copy alone. With no ``request``, a
         minimal ``POST`` ``HttpRequest`` bearing ``user`` is synthesised.
 
-        Raises ``KeyError`` when no tool is registered under ``name``.
+        Raises ``KeyError`` when no tool is registered under ``name``, and the same one
+        when the server's ``tool_gate`` hides it from ``user``.
         """
-        binding = self._tools.get(name)
-        if binding is None:
-            raise KeyError(f"No tool registered under {name!r}.")
         return call_kernel_tool(
-            binding,
+            name,
             arguments or {},
             user=user,
             request=request,
@@ -681,6 +695,7 @@ class MCPServer:
         ``scopes`` are the caller's granted scopes; pass them so a tool
         registered with ``scopes=`` is visible under
         ``FILTER_LISTINGS_BY_PERMISSIONS`` exactly as it would be on the wire.
+        A tool the server's ``tool_gate`` hides from ``user`` is never listed.
         A tool whose operation-scope ``affordances`` condition is unmet for
         ``user`` right now is left out, as on the wire, unless
         ``include_unavailable=True``, which lists every tool the caller may see
@@ -737,9 +752,10 @@ class MCPServer:
         Maps each omitted tool's name to the operation-scope ``Affordance`` whose
         condition is unmet: its ``code`` and its ``reason``, the sentence written
         for people and models alike. The answer comes from the same pass ``tools/list`` makes,
-        over the same tools the caller may see (``FILTER_LISTINGS_BY_PERMISSIONS``
-        included), so a name is here exactly when the listing omits it, and a
-        tool hidden from this caller is never named with its reason.
+        over the same tools the caller may see (the server's ``tool_gate`` and
+        ``FILTER_LISTINGS_BY_PERMISSIONS`` included), so a name is here exactly when
+        the listing omits it, and a tool hidden from this caller is never named with its
+        reason.
 
         For an in-process consumer that lists once with
         ``include_unavailable=True`` and asks this each step: it offers its model
