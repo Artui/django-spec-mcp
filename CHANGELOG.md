@@ -11,6 +11,22 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Changed
+
+- **Requires `django-service-specs>=0.41.0`.** Building a spec now emits that release's
+  `UntypedProviderOverwriteWarning` when an untyped `kwargs` provider sits beside an
+  optional read or a filter, so a suite that turns warnings into errors fails on one.
+  Annotate the provider's return as a `TypedDict`, take the read by name, or ignore the
+  category.
+
+### Fixed
+
+- **A filter that `filters_for_call` withholds is refused.** Under the kernel 0.19.0
+  declared and locked, nothing asked a `FilterSet`'s `filters_for_call`, so a filter a
+  project withheld from MCP was listed, accepted and run, with no warning. A call sending
+  one now answers `Unknown argument`, and the filter is missing from the tool's
+  `inputSchema`.
+
 ## [0.19.0] — 2026-12-01
 
 ### Added

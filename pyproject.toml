@@ -38,9 +38,11 @@ classifiers = [
 dependencies = [
     "django>=4.2",
     # The kernel this package serves, and the one it imports its own names from.
-    # 0.40.0 is the floor: from it ``PAGING_ARGUMENTS``, which the page split and the
-    # paginated read check import from the root, is there, so below it the server does
-    # not import. From 0.35.0 a typed ``kwargs`` key named like a Validator field (or,
+    # 0.41.0 is the floor: from it a ``FilterSet``'s ``filters_for_call`` is asked, so a
+    # filter a project withholds from MCP is refused and not listed, where 0.40.0 ran it;
+    # ``tests/handlers/test_withheld_filter.py`` holds it. From 0.40.0
+    # ``PAGING_ARGUMENTS``, which the page split and the paginated read check import from
+    # the root, is there, so below it the server does not import. From 0.35.0 a typed ``kwargs`` key named like a Validator field (or,
     # on a target lookup, a spec read) is a namesake the caller still sends, where 0.34.1
     # refused the spec at ``register_tool``;
     # ``tests/schema/test_service_tool_kwargs_namesake.py`` holds it. From 0.33.0
@@ -74,7 +76,7 @@ dependencies = [
     # raise changes what the kernel refuses: the two routes reach one spec, and
     # with only one raised the same selector can be a not-found on one route and
     # an error on the other.
-    "django-service-specs>=0.40.0",
+    "django-service-specs>=0.41.0",
 ]
 
 [project.optional-dependencies]
