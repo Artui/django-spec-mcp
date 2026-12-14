@@ -76,6 +76,15 @@ carries; releases up to 0.54.0 are in
   run, with no warning. A call sending
   one now answers `Unknown argument`, and the filter is missing from the tool's
   `inputSchema`.
+- **A tool can fix the value of a `FilterSet`'s filter.** `ServerArguments(values={"status":
+  "open"})` on a LIST tool whose `filter_set` declares `status` was refused with
+  `Parameters ['status'] are declared by two sources`, in 0.19.0 and before. The server marks
+  each bound read required, and the marked copy of a filter no longer matched the one the
+  kernel builds from the `FilterSet`, so the kernel added the filter a second time. A filter
+  is now left as built: the tool registers, the filter is missing from its `inputSchema`,
+  every call is filtered by the bound value and a caller's own value for it does not win.
+  The same holds for a resource's `uri_template` variable named like a filter. A read the
+  author declared is marked and checked as before.
 
 ## [0.19.0] — 2026-12-01
 
