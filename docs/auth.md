@@ -294,6 +294,11 @@ class HasClaim(PermissionCheck):
         return token is not None and self.claim in (token.raw or {})
 ```
 
+What the project works out about the caller beyond the token, a role it looks up say,
+is computed once per request in [`call_context_base=`](concepts.md#call-context-base)
+and read as an entry of the same `call_context`, by a check, a filter set or a Validator
+alike. A check reads it with `.get` and refuses when it is missing.
+
 A check may ask for the call's `arguments` the same way, and for a registered
 pool seed by its name, handed the value the run receives. A check is **synchronous**: one declaring an `async def`
 method is refused with `ImproperlyConfigured` when the spec is built, because an

@@ -14,6 +14,7 @@ from django_spec_mcp.handlers.input_dispatch import (
 from django_spec_mcp.handlers.invalidation_dispatch import announce_invalidations_async
 from django_spec_mcp.handlers.kernel_utils import (
     KernelAdmission,
+    acaller_context,
     admit_kernel_tool_call,
     tool_call_context,
 )
@@ -54,7 +55,7 @@ async def handle_tools_call_async(
         return target
     binding, sent = target
     arguments_raw = apply_tool_server_arguments(
-        binding, sent, dispatch_context=tool_call_context(binding, context)
+        binding, sent, dispatch_context=await acaller_context(context, binding.name)
     )
 
     as_task: dict[str, Any] | JsonRpcError | None = await sync_to_async(

@@ -27,6 +27,7 @@ def is_binding_listable(
     *,
     config: MCPConfig | None = None,
     pool_seeds: PoolSeeds = DEFAULT_POOL_SEEDS,
+    asked_under: dict[str, Any] | None = None,
 ) -> bool:
     """Return ``True`` if the binding should appear in a list response."""
     if getattr(binding, "always_listed", False):
@@ -36,8 +37,14 @@ def is_binding_listable(
     allowed, _ = scope_verdict(binding.scopes, token)
     if not allowed:
         return False
-    return _kernel_spec_admits(
-        binding, http_request, token, config or build_mcp_config(), pool_seeds
+    if asked_under is None:
+        asked_under = call_context(carry_token(http_request, token), binding.name)
+    return admits_without_arguments(
+        binding,
+        principal_of(token.user),
+        config=config or build_mcp_config(),
+        pool_seeds=pool_seeds,
+        call_context=asked_under,
     )
 
 
@@ -50,23 +57,6 @@ def _binding_admits(binding: Any, token: TokenInfo) -> bool:
     except Exception:
         return False
     return allowed
-
-
-def _kernel_spec_admits(
-    binding: Any,
-    http_request: HttpRequest,
-    token: TokenInfo,
-    config: MCPConfig,
-    pool_seeds: PoolSeeds,
-) -> bool:
-    """Whether the kernel would let this caller past ``binding``'s spec's checks."""
-    return admits_without_arguments(
-        binding,
-        principal_of(token.user),
-        config=config,
-        pool_seeds=pool_seeds,
-        call_context=call_context(carry_token(http_request, token), binding.name),
-    )
 
 
 __all__ = ["is_binding_listable"]

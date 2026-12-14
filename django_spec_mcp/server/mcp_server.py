@@ -58,6 +58,7 @@ from django_spec_mcp.handlers.offered_tools import (
     declares_operation_conditions,
     unavailable_tools,
 )
+from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
 from django_spec_mcp.handlers.unmappable_exceptions import UNMAPPABLE_EXCEPTIONS
@@ -161,6 +162,26 @@ class MCPServer:
     client argument cannot occupy it, and a spec read or a URI-template
     variable naming it is refused at registration.
 
+    What a callable handed only the ``call_context`` may know about the caller -- a
+    FilterSet's ``filters_for_call``, a Validator's ``parameters`` -- is
+    ``call_context_base=``, called with the request and the caller's
+    [`TokenInfo`][django_spec_mcp.auth.types.token_info.TokenInfo]. It returns the
+    entries every ``call_context`` built for that caller starts from:
+
+        server = MCPServer(
+            call_context_base=lambda request, token: {
+                "sees_customers": token.has_scope("invoices:customers"),
+            },
+        )
+
+    It is asked once per request, on first use, and once more in a task's worker. Read
+    an entry with ``.get``, and let a missing one mean the narrow set: registration and
+    ``tools/list`` describe a tool to no caller. ``token.raw`` is ``None`` in a worker
+    and in an in-process call. ``request``, ``action`` and the transport stamp are the
+    server's, whatever the hook returns. It must be a plain ``def``, run in a thread on
+    the async transport, so it may query. One that raises, or returns anything but a
+    ``Mapping``, fails the request with ``ImproperlyConfigured``.
+
     What the server tells a model in its own words -- the handle description and
     line, a paged tool's scope sentence, the missing-argument message -- is
     ``conventions=``, an
@@ -209,6 +230,7 @@ class MCPServer:
         pool_seeds: PoolSeeds = DEFAULT_POOL_SEEDS,
         conventions: AgentConventions | None = None,
         exception_map: Mapping[type[Exception], ExceptionHandler] | None = None,
+        call_context_base: Callable[[HttpRequest, TokenInfo], Mapping[str, Any]] | None = None,
         url_namespace: str = "mcp",
     ) -> None:
         # Identity is resolved once, here, so the instance is the single source of truth.
@@ -245,6 +267,7 @@ class MCPServer:
         self._exception_map: Mapping[type[Exception], ExceptionHandler] = MappingProxyType(
             _checked_exception_map(exception_map)
         )
+        self._caller_hooks: CallerHooks = CallerHooks(call_context_base=call_context_base)
         self._task_executor: TaskExecutor | None = task_executor
         self._task_store: TaskStore | None
         if not isinstance(task_store, UnsetType):
@@ -599,6 +622,7 @@ class MCPServer:
             pool_seeds=self._pool_seeds,
             request_classes=self._request_classes,
             exception_map=self._exception_map,
+            caller_hooks=self._caller_hooks,
             tools=self._tools,
         )
 
@@ -859,6 +883,7 @@ class MCPServer:
             pool_seeds=self._pool_seeds,
             conventions=self._conventions,
             exception_map=self._exception_map,
+            caller_hooks=self._caller_hooks,
             enforce_rate_limits=enforce_rate_limits,
             in_task_worker=in_task_worker,
         )
@@ -1416,6 +1441,7 @@ class MCPServer:
             pool_seeds=self._pool_seeds,
             conventions=self._conventions,
             exception_map=self._exception_map,
+            caller_hooks=self._caller_hooks,
             server_info=self._server_info,
             instructions=self.description,
             config=self._config,

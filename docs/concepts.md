@@ -214,6 +214,7 @@ base class to subclass:
 | --- | --- | --- |
 | Who the caller is | `auth_backend=` | `MCPServer` |
 | The names every spec on the mount may read | `pool_seeds=` | `MCPServer` |
+| What a filter set or a Validator reads about the caller | [`call_context_base=`](#call-context-base) | `MCPServer` |
 | The sentences written for a model | `conventions=` | `MCPServer` |
 | How a tool answers a project's own exception | [`exception_map=`](#exception-map) | `MCPServer` |
 | A scalar setting, per server | `config=` | `MCPServer` |
@@ -369,6 +370,70 @@ raises for a caller fails that caller's whole listing, not only its calls.
 
 Prompt rendering and argument completion call bare callables rather than specs,
 and do not receive the seeds.
+
+### Entries for one caller: `call_context_base=` { #call-context-base }
+
+A seed reaches a callable through the keyword pool. A `FilterSet`'s
+`filters_for_call` and a Validator's `parameters` are handed the `call_context` and
+nothing else, so what they should know about the caller goes there.
+`call_context_base=` takes the request and the caller's `TokenInfo`, and returns the
+entries every `call_context` built for that caller starts from:
+
+```python
+import django_filters
+
+from django_spec_mcp import MCPServer
+
+
+def caller_entries(request, token):
+    return {"sees_customers": token.has_scope("invoices:customers")}
+
+
+class InvoiceFilterSet(django_filters.FilterSet):
+    class Meta:
+        model = Invoice
+        fields = ["sent", "customer"]
+
+    @classmethod
+    def filters_for_call(cls, *, call_context):
+        names = list(cls.base_filters)
+        if not call_context.get("sees_customers"):
+            names.remove("customer")
+        return names
+
+
+server = MCPServer(name="billing", call_context_base=caller_entries)
+```
+
+A caller without the scope who sends `customer` is answered `Unknown argument`, as for
+any argument the spec does not declare.
+
+- **Read an entry with `.get`, and let a missing one mean the narrow set.** Registration
+  and the schemas in `tools/list` describe a tool to no caller, so the hook is not asked
+  for them. `call_context["sees_customers"]` raises `KeyError` at `register_tool`, and
+  reading a missing entry as permission would publish what you meant to withhold. A
+  filter an entry admits is accepted on the call and is missing from the listed
+  `inputSchema`.
+- **Every context built for a caller has the entries.** A `tools/call` on either view, a
+  streamed one included, `call_tool` and `acall_tool`, a task's creation, its worker and
+  the answer that resumes it, a resource read, a completion of a resource's variable, a
+  resource watch, and the permissions and conditions a listing asks.
+- **It is asked once per request, on first use.** A listing that asks nothing about the
+  caller does not ask it, and a listing's `cacheScope` does not depend on it.
+- **`token.raw` is `None` in a task's worker and in process.** A worker asks the hook
+  again, with the user and scopes the task was created under and a request it made
+  itself. `call_tool` hands a token holding the user alone, and `acall_tool`,
+  `list_tools` and `aread_resource` one holding the user and `scopes=`. A hook that finds
+  its answer in `raw`, or in a header, must answer the narrow set when it is not there.
+- **`request`, `action` and the transport stamp stay the server's**, whatever the hook
+  returns under those names.
+- **It is a plain `def`.** The async view runs it in a thread, so it may query the
+  database.
+- **A failing hook fails the request.** One that raises, or returns anything but a
+  `Mapping` (a coroutine included), is an `ImproperlyConfigured` chained to its cause: a
+  `-32603` on the wire, a `FAILED` task, an exception from `call_tool` and
+  `acall_tool`. No [`exception_map=`](#exception-map) entry answers it, and the client is
+  never told the cause.
 
 ### Which parameters a client is asked for { #selector-requiredness }
 

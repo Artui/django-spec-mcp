@@ -11,6 +11,22 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Added
+
+- **`MCPServer(call_context_base=)` puts a project's own entries in the `call_context`.** A
+  `FilterSet`'s `filters_for_call` and a Validator's `parameters` are handed the
+  `call_context` and nothing else, so neither could tell one caller from another by
+  anything the project knows. The hook takes the request and the caller's `TokenInfo` and
+  returns a `Mapping`, the base of every context built for that caller: tool calls on both
+  views and in process, tasks and their workers, resource reads, completions, resource
+  watches, and the checks a listing asks. It is asked once per request, on first use, in a
+  thread on the async view, and cannot replace `request`, `action` or the transport stamp.
+  Registration and the schemas in `tools/list` still describe a tool to no caller, so read
+  an entry with `.get` and let a missing one mean the narrow set; `token.raw` is `None` in
+  a worker and in process. A hook that raises, or returns anything but a `Mapping`, fails
+  the request with `ImproperlyConfigured`. A server given no hook builds the contexts it
+  built before.
+
 ### Changed
 
 - **Requires `django-service-specs>=0.41.0`.** Building a spec now emits that release's

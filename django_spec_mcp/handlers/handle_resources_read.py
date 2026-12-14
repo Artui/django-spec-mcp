@@ -9,7 +9,7 @@ from django_spec_mcp.handlers.judge_binding import judge_binding
 from django_spec_mcp.handlers.kernel_utils import (
     KernelAdmission,
     admit_kernel_read,
-    call_context,
+    caller_context,
     carry_token,
 )
 from django_spec_mcp.handlers.read_kernel_resource import read_kernel_resource
@@ -68,7 +68,7 @@ def handle_resources_read(
         seeded = seeded_pool(
             user=context.token.user,
             seeds=context.pool_seeds,
-            call_context=call_context(request, binding.name),
+            call_context=caller_context(context, binding.name),
         )
         seeded.setdefault("request", request)
         pool: dict[str, Any] = {**vars_, **seeded}

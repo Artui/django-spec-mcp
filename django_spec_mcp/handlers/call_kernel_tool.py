@@ -6,12 +6,14 @@ from typing import Any
 from django.http import HttpRequest
 from django_service_specs import DispatchError, PoolSeeds, ServiceError, dispatch
 
+from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.handlers.answer_kernel_refusal import answer_kernel_refusal
 from django_spec_mcp.handlers.answer_mapped_exception import answer_mapped_exception
 from django_spec_mcp.handlers.exception_handler_for import exception_handler_for
 from django_spec_mcp.handlers.kernel_utils import (
     admit_kernel_call,
+    ask_call_context_base,
     bound_unpaginated_rows,
     call_context,
     copy_request,
@@ -22,6 +24,7 @@ from django_spec_mcp.handlers.kernel_utils import (
     tool_result,
 )
 from django_spec_mcp.handlers.present_kernel_result import present_kernel_result
+from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
 from django_spec_mcp.handlers.types.kernel_refusal_scene import KernelRefusalScene
 from django_spec_mcp.handlers.utils import apply_tool_server_arguments
@@ -43,6 +46,7 @@ def call_kernel_tool(
     request_classes: dict[tuple[type, frozenset[str]], type],
     exception_map: Mapping[type[Exception], ExceptionHandler],
     tools: ToolRegistry,
+    caller_hooks: CallerHooks,
 ) -> ToolResult:
     """The in-process ``call_tool`` of a kernel tool, through ``dispatch``."""
     if request is not None:
@@ -52,7 +56,8 @@ def call_kernel_tool(
         request = HttpRequest()
         request.method = "POST"
     request = seat(request, principal_of(user))
-    context = call_context(request, binding.name)
+    entries = ask_call_context_base(caller_hooks.call_context_base, request, TokenInfo(user=user))
+    context = call_context(request, binding.name, base=entries)
     arguments = apply_tool_server_arguments(binding, arguments, dispatch_context=context)
     dispatched, page = page_request(binding, arguments, config)
     try:

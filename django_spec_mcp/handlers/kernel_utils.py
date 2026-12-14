@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from itertools import islice
 from types import MappingProxyType
@@ -38,6 +38,9 @@ from django_service_specs import (
     spec_output_schema,
 )
 
+from django_spec_mcp._compat.acall import acall
+from django_spec_mcp._compat.reject_awaitable import reject_awaitable
+from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.elicitation.types.resolved_input import ResolvedInput
 from django_spec_mcp.handlers.answer_kernel_refusal import answer_kernel_refusal
@@ -94,6 +97,10 @@ _PRESENTED_BY: str = "the spec's presenter (or its selector, when it declares no
 _DENIALS: tuple[type[DispatchError], ...] = (NotPermitted, PrincipalUnavailable)
 
 
+# Sent to a task's client as its ``status_message``, so it carries nothing of the cause.
+_BASE_FAULT: str = "The server's call_context_base failed, or returned something not a Mapping."
+
+
 @dataclass(frozen=True)
 class KernelAdmission:
     """A kernel call its spec's class-level checks admitted, as ``dispatch`` is to run it."""
@@ -114,14 +121,53 @@ class KernelPageRequest:
     include_total: bool = False
 
 
-def call_context(request: Any, action: str) -> dict[str, Any]:
-    """The ``call_context`` one kernel dispatch receives."""
-    return build_call_context(MCP_TRANSPORT, request=request, action=action)
+def call_context(
+    request: Any, action: str, *, base: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """The ``call_context`` one kernel dispatch receives, over the caller's ``base`` entries."""
+    return build_call_context(MCP_TRANSPORT, base=base, request=request, action=action)
+
+
+def ask_call_context_base(
+    hook: Callable[[Any, TokenInfo], Any] | None, request: Any, token: TokenInfo
+) -> dict[str, Any] | None:
+    """What a server's ``call_context_base`` answers for a caller, a failure of it a fault."""
+    if hook is None:
+        return None
+    try:
+        answer = reject_awaitable(
+            hook(request, token),
+            call="call_context_base",
+            remedy="Make it a plain 'def'; the async transport runs it in a thread.",
+            hazard="its entries would be missing from every call_context.",
+        )
+        if not isinstance(answer, Mapping):
+            raise TypeError(f"It returned {type(answer).__name__}, not a Mapping.")
+        return dict(answer)
+    except Exception as exc:
+        raise ImproperlyConfigured(_BASE_FAULT) from exc
+
+
+def caller_context(context: MCPCallContext, action: str) -> dict[str, Any]:
+    """The ``call_context`` ``action`` is asked and run under for this request's caller."""
+    request = carry_token(context.http_request, context.token)
+    slot = context.entries
+    if slot.answer is None:
+        hook = context.caller_hooks.call_context_base
+        slot.answer = ask_call_context_base(hook, request, context.token)
+    return call_context(request, action, base=slot.answer)
+
+
+async def acaller_context(context: MCPCallContext, action: str) -> dict[str, Any]:
+    """``caller_context`` from an event loop, in a thread when there is a hook to ask."""
+    if context.caller_hooks.call_context_base is None:
+        return caller_context(context, action)
+    return await acall(caller_context, context, action)
 
 
 def tool_call_context(binding: Any, context: MCPCallContext) -> dict[str, Any]:
     """The ``call_context`` a ``tools/call`` over the wire runs ``binding`` under."""
-    return call_context(carry_token(context.http_request, context.token), binding.name)
+    return caller_context(context, binding.name)
 
 
 def principal_of(user: Any) -> Any:
@@ -356,8 +402,7 @@ def admit_kernel_read(
     binding: KernelResourceBinding, variables: dict[str, str], context: MCPCallContext
 ) -> KernelAdmission | JsonRpcError:
     """``admit_kernel_call`` for a ``resources/read``, a denial as its answer."""
-    request = carry_token(context.http_request, context.token)
-    dispatched = call_context(request, binding.name)
+    dispatched = caller_context(context, binding.name)
     arguments: dict[str, Any]
     try:
         arguments = coerce_flat(binding.spec.parameters(call_context=dispatched), variables)
@@ -712,12 +757,15 @@ __all__ = [
     "tool_refusal_scene",
     "KernelAdmission",
     "KernelPageRequest",
+    "acaller_context",
     "admit_kernel_call",
     "admit_kernel_read",
     "admit_kernel_tool_call",
     "admits_without_arguments",
+    "ask_call_context_base",
     "bound_unpaginated_rows",
     "call_context",
+    "caller_context",
     "carry_token",
     "copy_request",
     "invalid_arguments_error",

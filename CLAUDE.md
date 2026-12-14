@@ -135,7 +135,12 @@ happens to live.
   here stays local: `admits_without_arguments` keeps its early return and its
   `except` clauses, so a call is refused exactly when the listing hides the tool.
 - `build_call_context` — every `call_context` this package builds, through the one
-  builder `call_context` in `handlers/kernel_utils.py`, stamped `MCP_TRANSPORT`.
+  builder `call_context` in `handlers/kernel_utils.py`, stamped `MCP_TRANSPORT`. A context
+  for a caller goes through `caller_context(context, action)`, which sits on it and lays
+  the server's `call_context_base` entries under the stamp, asking that hook once per
+  request; on the event loop it is `acaller_context`. Call the builder bare only where
+  there is no caller: at registration and for a listed tool's schema. `call_kernel_tool`
+  has no `MCPCallContext`, so it asks `ask_call_context_base` itself.
 - `check_seeds` and `check_server_arguments` — the registration checks: whether a
   spec can be called at all under the server's `pool_seeds`, and whether a tool's
   `server_arguments` can hold for its spec.
@@ -210,7 +215,7 @@ The direct paths are direct for structural reasons, not by neglect:
   `KernelResourceBinding` (an MCP Apps UI resource, or one built by hand over a
   plain callable) holds a bare selector, not a spec, so there is nothing to
   dispatch. It reads on the kernel's leaves: `seeded_pool` under
-  `call_context(carry_token(...), binding.name)` with `setdefault("request",
+  `caller_context(context, binding.name)` with `setdefault("request",
   request)` on the seeded pool, spread after the URI-template variables (so no
   variable shadows a seed or the request), `resolve_callable_kwargs`,
   `run_selector` (`arun_selector_sync_safe` on the async transport), then

@@ -6,8 +6,7 @@ from django_service_specs import DispatchError, check_call, coerce_flat
 
 from django_spec_mcp.handlers.judge_binding import judge_binding
 from django_spec_mcp.handlers.kernel_utils import (
-    call_context,
-    carry_token,
+    caller_context,
     principal_of,
     unguarded_grant,
 )
@@ -77,7 +76,7 @@ def _kernel_read_admits(
 ) -> bool:
     """Whether the kernel would let this caller start the read of ``binding``."""
     principal: Any = principal_of(context.token.user)
-    asked = call_context(carry_token(context.http_request, context.token), binding.name)
+    asked = caller_context(context, binding.name)
     try:
         check_call(
             binding.spec,

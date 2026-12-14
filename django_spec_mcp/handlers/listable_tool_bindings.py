@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django_spec_mcp.handlers.is_binding_listable import is_binding_listable
+from django_spec_mcp.handlers.kernel_utils import caller_context
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 
@@ -18,6 +19,7 @@ def listable_tool_bindings(context: MCPCallContext) -> list[KernelToolBinding]:
                 context.token,
                 config=context.config,
                 pool_seeds=context.pool_seeds,
+                asked_under=caller_context(context, b.name),
             )
         ]
     return bindings

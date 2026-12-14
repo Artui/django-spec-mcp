@@ -11,7 +11,7 @@ from django_spec_mcp._compat.tracing import span
 from django_spec_mcp.handlers.judge_binding import judge_binding
 from django_spec_mcp.handlers.kernel_utils import (
     admits_without_arguments,
-    call_context,
+    caller_context,
     carry_token,
     principal_of,
     resource_refusal,
@@ -181,7 +181,7 @@ def _refused_by_the_spec(target: _CompletionTarget, context: MCPCallContext) -> 
         principal_of(context.token.user),
         config=context.config,
         pool_seeds=context.pool_seeds,
-        call_context=call_context(carry_token(context.http_request, context.token), binding.name),
+        call_context=caller_context(context, binding.name),
     ):
         return None
     return resource_refusal(
