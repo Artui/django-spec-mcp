@@ -21,9 +21,10 @@ carries; releases up to 0.54.0 are in
 
 ### Fixed
 
-- **A filter that `filters_for_call` withholds is refused.** Under the kernel 0.19.0
-  declared and locked, nothing asked a `FilterSet`'s `filters_for_call`, so a filter a
-  project withheld from MCP was listed, accepted and run, with no warning. A call sending
+- **A filter that `filters_for_call` withholds is refused.** This package's 0.19.0 allowed
+  and locked `django-service-specs` 0.40.0, which never asks a `FilterSet`'s
+  `filters_for_call`, so a filter a project withheld from MCP was listed, accepted and
+  run, with no warning. A call sending
   one now answers `Unknown argument`, and the filter is missing from the tool's
   `inputSchema`.
 
