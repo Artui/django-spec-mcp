@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import django_filters
@@ -23,6 +23,7 @@ from django_service_specs import (
     Unrestricted,
     ValidationContext,
     Validator,
+    filter_set_parameters,
 )
 
 from django_spec_mcp import MCPServer
@@ -417,6 +418,32 @@ def test_a_read_the_author_declared_beside_a_bound_filter_is_still_demanded() ->
     )
     Invoice.objects.create(number="a", amount_cents=5)
     Invoice.objects.create(number="a", amount_cents=6)
+    assert _numbers(_call_tool(server, "rows", {}, is_async=False)) == ["a"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_filter_the_author_relabelled_is_bound_like_any_other() -> None:
+    class _StatusFilterSet(django_filters.FilterSet):
+        number = django_filters.ChoiceFilter(choices=[("a", "A"), ("b", "B")])
+
+        class Meta:
+            model = Invoice
+            fields = ["number"]
+
+    (built,) = filter_set_parameters(_StatusFilterSet)
+    relabelled = replace(built, choice_labels={"a": "Open", "b": "Closed"})
+    for number in ("a", "b"):
+        Invoice.objects.create(number=number)
+    server = make_server()
+    server.register_tool(
+        _invoice_list(filter_set=_StatusFilterSet, reads=Parameters([relabelled])),
+        name="rows",
+        description="d",
+        paginate=True,
+        server_arguments=_bind(number="a"),
+    )
+
+    assert "number" not in _schema(server, "rows").get("properties", {})
     assert _numbers(_call_tool(server, "rows", {}, is_async=False)) == ["a"]
 
 

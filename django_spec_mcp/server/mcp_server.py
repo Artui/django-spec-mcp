@@ -1650,9 +1650,9 @@ def _as_called(
 def _demanding(
     spec: KernelServiceSpec | KernelSelectorSpec, bound: frozenset[str]
 ) -> KernelServiceSpec | KernelSelectorSpec:
-    """``spec`` with each author-declared read in ``bound`` required; filters stay as built."""
-    filters = getattr(spec, "_filter_reads", Parameters())
-    marked = {read.name for read in spec.reads if not any(read is f for f in filters)} & bound
+    """``spec`` with each read in ``bound`` required, less those a ``FilterSet`` filter answers."""
+    filter_set = spec.filter_set if isinstance(spec, KernelSelectorSpec) else None
+    marked = bound & spec.reads.names() - set(getattr(filter_set, "base_filters", ()))
     if not marked:
         return spec
     return spec.derive(
