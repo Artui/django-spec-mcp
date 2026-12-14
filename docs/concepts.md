@@ -418,8 +418,9 @@ any argument the spec does not declare.
   streamed one included, `call_tool` and `acall_tool`, a task's creation, its worker and
   the answer that resumes it, a resource read, a completion of a resource's variable, a
   resource watch, and the permissions and conditions a listing asks.
-- **It is asked once per request, on first use.** A listing that asks nothing about the
-  caller does not ask it, and a listing's `cacheScope` does not depend on it.
+- **It is asked once per request, on first use.** A `tools/list` with
+  `FILTER_LISTINGS_BY_PERMISSIONS` off and no tool declaring a condition does not ask it,
+  and stays `public`.
 - **`token.raw` is `None` in a task's worker and in process.** A worker asks the hook
   again, with the user and scopes the task was created under and a request it made
   itself. `call_tool` hands a token holding the user alone, and `acall_tool`,
