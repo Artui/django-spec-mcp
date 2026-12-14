@@ -356,6 +356,17 @@ def test_nothing_presented_a_view_and_a_failed_call_are_not_the_cuts() -> None:
     assert SECRET in str(_rpc(server, False, "resources/read", {"uri": "view://1"}))
 
 
+@_VIEWS
+def test_a_tuple_of_rows_is_cut_like_a_list(is_async: bool) -> None:
+    rows = tuple({"number": SECRET, "amount_cents": n} for n in (1, 2))
+    server = _server(_drops_number)
+    server.register_tool(_raw(lambda: rows), name="pair")
+    answer = _tool(server, "pair", is_async)
+    assert SECRET not in str(answer)
+    assert [row["amount_cents"] for row in _wire_rows(answer)] == [1, 2]
+    assert all("number" not in row for row in _wire_rows(answer))
+
+
 @pytest.mark.parametrize("value", [SECRET, 7, b"\x89PNG", memoryview(b"\x89PNG")])
 def test_a_value_that_is_no_row_is_cut_too(value: Any) -> None:
     seen: list[Any] = []
