@@ -417,6 +417,9 @@ any argument the spec does not declare.
   reading a missing entry as permission would publish what you meant to withhold. With
   the setting off, a filter an entry admits is accepted on the call and is missing from
   the listed `inputSchema`.
+- **The entries are shared by everything the request asks.** Return immutable values, a
+  tuple or a `frozenset`, and never change one in place: a change made while one callable
+  runs is seen by every other that reads the entry.
 - **Every context built for a caller has the entries.** A `tools/call` on either view, a
   streamed one included, `call_tool` and `acall_tool`, a task's creation, its worker and
   the answer that resumes it, a resource read, a completion of a resource's variable, a
@@ -584,7 +587,10 @@ entry takes the field away, so a caller the project could not place reads less, 
   is not, and neither is what the project's own code words for the client: an error's
   text, an [`exception_map=`](#exception-map) result, a progress message, a question to
   the user. Write no withheld value in those. A `None`, a call that presented nothing, is
-  not asked about either.
+  not asked about either. Nor are a completion's values and a prompt's text: a completer
+  and a prompt's `render` are the project's own callables, handed the `request` and not
+  the `call_context`, so each must narrow by the request itself and send no value the
+  caller may not read.
 - **It sees rows, not the page.** A list tool's payload is the list of rows, whether it
   paginates or not, after the [audience markings](recipes/agent-audience.md) and with the
   [links](#the-next-tool-to-call-links-on-affordances) on them; `page`, `totalPages` and

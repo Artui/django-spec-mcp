@@ -215,7 +215,9 @@ class MCPServer:
 
     It is asked about every tool's result, over either transport, in process and in a
     task's worker, and about every ``resources/read`` of a spec; not about an interactive
-    view, a ``None``, an error result or an exception's text. It is handed a copy it may
+    view, a ``None``, an error result, an exception's text, a completion's values or a
+    prompt's text: a completer and a prompt's render are handed the request, not the
+    ``call_context``, and narrow by it themselves. It is handed a copy it may
     change: the list of rows, never the page around them, or one mapping; or the
     ``FileResult`` itself, unread. The answer keeps that shape, every row in its place. A
     link in a row's ``affordances`` loses ``tool`` and ``arguments`` when the cut removed
