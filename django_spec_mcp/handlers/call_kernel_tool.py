@@ -61,7 +61,9 @@ def call_kernel_tool(
     request = seat(request, principal_of(user))
     entries = ask_call_context_base(caller_hooks.call_context_base, request, TokenInfo(user=user))
     context = call_context(request, name, base=entries)
-    if binding is None or not admits_tool(caller_hooks.tool_gate, binding, dict(context)):
+    if binding is None:
+        raise _unknown_tool(name)
+    if not admits_tool(caller_hooks.tool_gate, binding, dict(context)):
         raise _unknown_tool(name)
     arguments = apply_tool_server_arguments(binding, arguments, dispatch_context=context)
     dispatched, page = page_request(binding, arguments, config)

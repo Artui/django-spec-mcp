@@ -784,8 +784,11 @@ class MCPServer:
         tools declares an operation-scope condition answers ``{}`` without the
         hop: that is decided from the declarations alone, and a consumer asking
         on every model step should not pay a thread switch per step to learn it.
+        With a ``tool_gate`` it always hops: skipping the pass for some tools alone
+        would tell a hidden tool's condition from none.
         """
-        if not declares_operation_conditions(self._tools.all()):
+        declared = declares_operation_conditions(self._tools.all())
+        if self._caller_hooks.tool_gate is None and not declared:
             return {}
         return await sync_to_async(self.unavailable_tools, thread_sensitive=True)(
             user=user, request=request, scopes=scopes

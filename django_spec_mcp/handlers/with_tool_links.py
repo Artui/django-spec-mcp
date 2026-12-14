@@ -65,7 +65,9 @@ def _tool_of(
     except ValueError as exc:
         logger.warning("Affordance %r links to no one tool, so it names none: %s", name, exc)
         return None
-    if binding is None or not shown(binding):
+    if binding is None:
+        return None
+    if not shown(binding):
         return None
     return binding.name, binding.server_arguments.names()
 

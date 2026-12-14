@@ -646,6 +646,34 @@ def test_a_failing_base_fails_an_in_process_call_and_a_listing(
     assert _listed(world, is_async).message["error"]["code"] == -32603
 
 
+@pytest.mark.parametrize("registered", [True, False], ids=["hidden", "unknown"])
+@_VIEWS
+def test_a_hidden_tools_condition_does_not_decide_whether_the_base_is_asked(
+    is_async: bool, registered: bool
+) -> None:
+    world = _World()
+    world.server = MCPServer(
+        name="t",
+        auth_backend=AllowAnyBackend(),
+        call_context_base=_no_base,
+        tool_gate=_Gate("hidden"),
+    )
+    plain = ServiceSpec(service=lambda: {}, permissions=[Unrestricted()])
+    world.server.register_tool(plain, name="plain")
+    if registered:
+        spec, _ = _hidden(world, "unavailable")
+        world.server.register_tool(spec, name="hidden")
+    with pytest.raises(ImproperlyConfigured, match="call_context_base"):
+        _unavailable(world, is_async)
+
+
+@_VIEWS
+def test_the_tools_capability_stays_when_every_tool_is_hidden(is_async: bool) -> None:
+    world = _world(_Gate("hidden", "shown", "target", "linking"))
+    answer = _post(world, is_async, "server/discover", {})
+    assert "tools" in answer.message["result"]["capabilities"]
+
+
 # ----- caching, and a server with no gate -----
 
 

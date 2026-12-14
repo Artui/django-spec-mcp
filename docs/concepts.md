@@ -1469,7 +1469,7 @@ for name, affordance in missing.items():
 - `aunavailable_tools` is its twin for an event loop. A server none of whose tools
   declares a condition on the operation answers `{}` without leaving the loop,
   since that is decided from the declarations alone and a consumer asks every
-  step.
+  step. With a [`tool_gate=`](#tool-gate) it always runs the pass.
 
 Like the listing, the answer is advisory: `acall_tool` still enforces every
 condition, so a tool that became unavailable after the step began is refused with
