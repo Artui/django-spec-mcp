@@ -100,6 +100,15 @@ carries; releases up to 0.54.0 are in
   The same holds for a resource's `uri_template` variable named like a filter. A read the
   author declared is marked and checked as before.
 
+### Documentation
+
+- **The invoicing example shows what one caller may know of and read.** Its clerk's token
+  carries `invoices:amounts` and the intern's does not: `call_context_base=` turns that into
+  one entry, a `FilterSet`'s `filters_for_call` withholds the amount filters,
+  `tool_gate=` hides the money tools, `result_cut=` takes `amount_cents` out of rows and
+  the receipt file, and `PER_CALLER_TOOL_SCHEMAS` lists each caller its own arguments.
+  Its tools no longer advertise an `outputSchema`, which a cut withholds.
+
 ## [0.19.0] — 2026-12-01
 
 ### Added

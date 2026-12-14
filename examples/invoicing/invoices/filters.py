@@ -2,7 +2,8 @@
 
 The spec names the FilterSet as its ``filter_set``, and the kernel reads each
 filter as an optional read, so the tool's ``inputSchema`` describes it and
-the closed argument set admits it.
+the closed argument set admits it. ``filters_for_call`` withholds the filters
+that work an amount out from a caller who may not see amounts.
 """
 
 from __future__ import annotations
@@ -10,6 +11,10 @@ from __future__ import annotations
 import django_filters
 
 from invoices.models import Invoice
+
+# Each of these narrows or ranks by amount, so a caller who may not read amounts
+# could binary-search them out of any one.
+AMOUNT_FILTERS = frozenset({"min_amount", "max_amount", "ordering"})
 
 
 class InvoiceFilterSet(django_filters.FilterSet):
@@ -30,3 +35,10 @@ class InvoiceFilterSet(django_filters.FilterSet):
     class Meta:
         model = Invoice
         fields = ["sent", "min_amount", "max_amount", "created_after", "number"]
+
+    @classmethod
+    def filters_for_call(cls, *, call_context):
+        # ``.get``: registration and a caller the server cannot place carry no entry.
+        if call_context.get("sees_amounts"):
+            return tuple(cls.base_filters)
+        return tuple(name for name in cls.base_filters if name not in AMOUNT_FILTERS)

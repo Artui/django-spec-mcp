@@ -264,13 +264,12 @@ def test_invoicing_demonstrates_lookup_empty_result_idempotency_and_seeds() -> N
         "`totalPages`, `hasNext`)."
     )
 
-    find_schema = tools["invoices.find"]["outputSchema"]
-    assert {"maxProperties": 0} in find_schema["anyOf"]
     assert replies["find_miss"]["structuredContent"] == {}
     assert not replies["find_miss"].get("isError")
-    set_amount_output = set_amount["outputSchema"]
-    assert "anyOf" not in set_amount_output
-    assert "number" in set_amount_output["required"]
+    # The server's result cut takes a field out of rows, so no tool of it advertises an
+    # ``outputSchema`` that requires every field.
+    assert "outputSchema" not in tools["invoices.find"]
+    assert "outputSchema" not in set_amount
 
     assert replies["outstanding"]["structuredContent"] == {
         "amount_cents": 250,
@@ -331,7 +330,7 @@ def test_invoicing_demonstrates_a_closed_spread_schema_and_a_declared_empty_resu
         "detail": {"memo": ["Unknown argument."]},
     }
 
-    assert {"maxProperties": 0} in replies["tool"]["outputSchema"]["anyOf"]
+    assert "outputSchema" not in replies["tool"]
     assert not replies["settles"].get("isError")
     assert replies["settles"]["structuredContent"] == {}
     assert replies["remaining"] == {"INV-A": 60}
@@ -491,6 +490,114 @@ def test_invoicing_lists_a_field_its_validator_declares_only_to_mcp() -> None:
     assert replies["to_another_transport"] == ["number"]
 
 
+# Runs inside the invoicing project: the same three invoices, put to each demo token in
+# turn, and then to a caller the server cannot place (no token, in process). Each reply is
+# printed whole, so a refusal is read as the wire sends it.
+_INVOICING_PER_CALLER = _INVOICING_CLIENT + textwrap.dedent(
+    """
+    from invoices.filters import InvoiceFilterSet
+    from invoicing.urls import server
+
+    pk = Invoice.objects.get(number="INV-A").pk
+
+    def as_(token):
+        client.defaults["HTTP_AUTHORIZATION"] = f"Bearer {token}"
+
+    def seen_by(token):
+        as_(token)
+        listing = post("tools/list", {"_meta": META})
+        by_name = {tool["name"]: tool for tool in listing["tools"]}
+        def named(name, arguments):
+            return rpc("tools/call", {"name": name, "arguments": arguments, "_meta": META})
+        return {
+            "tools": sorted(by_name),
+            "list_arguments": sorted(by_name["invoices.list"]["inputSchema"]["properties"]),
+            "list": named("invoices.list", {}),
+            "filtered": named("invoices.list", {"min_amount": "60"}),
+            "ordered": named("invoices.list", {"ordering": ["-amount"]}),
+            "created_order": named("invoices.list", {"ordering": ["created"]}),
+            "find": named("invoices.find", {"number": "INV-A"}),
+            "outstanding": named("invoices.outstanding", {}),
+            "read": rpc("resources/read", {"uri": f"invoices://{pk}", "_meta": META}),
+            "receipt": rpc("resources/read", {"uri": f"invoices://{pk}/receipt", "_meta": META}),
+            "credit": named("invoices.apply_credit", {"number": "INV-A", "credit_cents": 10}),
+            "set_amount": named("invoices.set_amount", {"number": "INV-A", "amount_cents": 70}),
+        }
+
+    replies = {"clerk": seen_by("demo-clerk"), "intern": seen_by("demo-intern")}
+    found = server.call_tool("invoices.find", {"number": "INV-A"}, user=None)
+    replies["in_process"] = found.to_dict()
+    try:
+        server.call_tool("invoices.outstanding", {}, user=None)
+        replies["in_process_hidden"] = "answered"
+    except KeyError as unknown:
+        replies["in_process_hidden"] = str(unknown)
+    replies["in_process_listing"] = sorted(
+        tool["name"] for tool in server.list_tools(user=None)["tools"]
+    )
+    declared = getattr(InvoiceFilterSet, "filters_for_call", lambda *, call_context: ())
+    replies["no_entry_filters"] = sorted(declared(call_context={}))
+    print(json.dumps(replies))
+    """
+)
+
+
+def _rows(reply: dict) -> list[dict]:
+    return reply["result"]["structuredContent"]["items"]
+
+
+def test_invoicing_shows_each_caller_its_own_arguments_tools_and_fields() -> None:
+    """The clerk holds ``invoices:amounts``, the intern does not; so does a caller unplaced."""
+    replies = json.loads(_run_in_example("invoicing", _INVOICING_PER_CALLER))
+    clerk, intern = replies["clerk"], replies["intern"]
+    money_tools = {"invoices.outstanding", "invoices.apply_credit"}
+    amount_filters = {"min_amount", "max_amount", "ordering"}
+
+    assert money_tools <= set(clerk["tools"])
+    assert not money_tools & set(intern["tools"])
+    assert amount_filters <= set(clerk["list_arguments"])
+    assert not amount_filters & set(intern["list_arguments"])
+    assert {"sent", "created_after", "number"} <= set(intern["list_arguments"])
+
+    assert {row["amount_cents"] for row in _rows(clerk["list"])} == {100, 50}
+    assert all("amount_cents" not in row for row in _rows(intern["list"]))
+    assert {row["number"] for row in _rows(intern["list"])} == {"INV-A", "INV-B"}
+    assert [row["number"] for row in _rows(clerk["filtered"])] == ["INV-A"]
+    assert [row["number"] for row in _rows(clerk["ordered"])] == ["INV-A", "INV-B"]
+
+    for withheld in ("filtered", "ordered", "created_order"):
+        refused = intern[withheld]["result"]
+        assert refused["isError"] is True
+        assert "Unknown argument." in json.dumps(refused["content"])
+
+    assert clerk["find"]["result"]["structuredContent"]["amount_cents"] == 100
+    assert "amount_cents" not in intern["find"]["result"]["structuredContent"]
+
+    assert clerk["outstanding"]["result"]["structuredContent"]["amount_cents"] == 100
+    for hidden in ("outstanding", "credit"):
+        assert intern[hidden]["error"]["code"] == -32602
+        assert intern[hidden]["error"]["message"].startswith("Unknown tool")
+
+    [clerk_read] = clerk["read"]["result"]["contents"]
+    [intern_read] = intern["read"]["result"]["contents"]
+    assert json.loads(clerk_read["text"])["amount_cents"] == 100
+    assert "amount_cents" not in json.loads(intern_read["text"])
+    [clerk_receipt] = clerk["receipt"]["result"]["contents"]
+    [intern_receipt] = intern["receipt"]["result"]["contents"]
+    assert base64.b64decode(clerk_receipt["blob"]) == b"number,amount_cents\r\nINV-A,100\r\n"
+    assert base64.b64decode(intern_receipt["blob"]) == b"number\r\nINV-A\r\n"
+
+    assert clerk["credit"]["result"]["structuredContent"]["amount_cents"] == 90
+    assert clerk["set_amount"]["result"]["structuredContent"]["amount_cents"] == 70
+    assert "amount_cents" not in intern["set_amount"]["result"]["structuredContent"]
+
+    assert "amount_cents" not in replies["in_process"]["structuredContent"]
+    assert "invoices.outstanding" in replies["in_process_hidden"]
+    assert replies["in_process_hidden"] != "answered"
+    assert not money_tools & set(replies["in_process_listing"])
+    assert replies["no_entry_filters"] == ["created_after", "number", "sent"]
+
+
 # Runs inside the invoicing project with a client carrying no token of its
 # own, so each request names the token it sends: none, one the backend does
 # not know, one without the prompt's scope, and the clerk's. The status, the
@@ -562,8 +669,8 @@ _INVOICING_AUTH = textwrap.dedent(
         "unknown": prompt(HTTP_AUTHORIZATION="Bearer not-a-demo-token"),
         "intern": prompt(**INTERN),
         "intern_tool": send(
-            "tools/call", "invoices.outstanding",
-            {"name": "invoices.outstanding", "arguments": {}}, **INTERN,
+            "tools/call", "invoices.find",
+            {"name": "invoices.find", "arguments": {"number": "INV-A"}}, **INTERN,
         ),
         "intern_read": send(
             "resources/read", f"invoices://{pk}", {"uri": f"invoices://{pk}"}, **INTERN
@@ -600,7 +707,7 @@ def test_invoicing_authenticates_bearer_tokens_and_gates_its_prompt_on_a_scope()
             "resource": "http://localhost:8000/mcp/",
             "authorization_servers": [],
             "bearer_methods_supported": ["header"],
-            "scopes_supported": ["invoices:email"],
+            "scopes_supported": ["invoices:email", "invoices:amounts"],
         },
     }
 
@@ -625,12 +732,14 @@ def test_invoicing_authenticates_bearer_tokens_and_gates_its_prompt_on_a_scope()
     tool = replies["intern_tool"]
     assert (tool["status"], tool["challenge"]) == (200, None)
     assert "isError" not in tool["body"]["result"]
-    assert tool["body"]["result"]["structuredContent"] == {"amount_cents": 100, "currency": "EUR"}
+    found = tool["body"]["result"]["structuredContent"]
+    assert (found["number"], "amount_cents" in found) == ("INV-A", False)
     read = replies["intern_read"]
     assert (read["status"], read["challenge"]) == (200, None)
     [contents] = read["body"]["result"]["contents"]
     assert contents["uri"] == f"invoices://{replies['pk']}"
     assert json.loads(contents["text"])["number"] == "INV-A"
+    assert "amount_cents" not in json.loads(contents["text"])
 
     clerk = replies["clerk"]
     assert clerk["status"] == 200

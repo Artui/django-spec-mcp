@@ -1,8 +1,7 @@
 """The dataclasses ``invoices/mcp.py`` presents results through.
 
 A ``DataclassPresenter`` reads each declared field off a model row by
-attribute, and the tool's ``outputSchema`` is read off the same declaration,
-so neither knows anything about MCP.
+attribute, so it knows nothing about MCP.
 """
 
 from __future__ import annotations
