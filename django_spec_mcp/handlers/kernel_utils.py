@@ -45,7 +45,9 @@ from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.elicitation.types.resolved_input import ResolvedInput
 from django_spec_mcp.handlers.answer_kernel_refusal import answer_kernel_refusal
 from django_spec_mcp.handlers.answer_mapped_exception import answer_mapped_exception
+from django_spec_mcp.handlers.cut_result import cut_result
 from django_spec_mcp.handlers.exception_handler_for import exception_handler_for
+from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
 from django_spec_mcp.handlers.types.kernel_input_round import KernelInputRound
@@ -447,10 +449,13 @@ def present_tool_result(
     result: DispatchResult,
     page: KernelPageRequest | None,
     tools: ToolRegistry,
+    *,
+    caller_hooks: CallerHooks,
+    call_context: Mapping[str, Any],
 ) -> Any:
     """``result`` presented for an agent, as one page when the tool paginates."""
     if page is None:
-        presented = _present_for_agent(binding, result, tools)
+        presented = _present_for_agent(binding, result, tools, caller_hooks, call_context)
         if presented is None and _presents_a_list(binding):
             return []
         return presented
@@ -461,16 +466,23 @@ def present_tool_result(
         max_page_size=page.max_page_size,
         include_total=page.include_total,
     )
-    rows = _present_for_agent(binding, replace(result, value=output.items), tools)
+    rows = _present_for_agent(
+        binding, replace(result, value=output.items), tools, caller_hooks, call_context
+    )
     return output.envelope(rows)
 
 
 def _present_for_agent(
-    binding: KernelToolBinding, result: DispatchResult, tools: ToolRegistry
+    binding: KernelToolBinding,
+    result: DispatchResult,
+    tools: ToolRegistry,
+    caller_hooks: CallerHooks,
+    call_context: Mapping[str, Any],
 ) -> Any:
-    """``present_for_audience``, with each row's tool links added before the projection."""
+    """``present_for_audience`` with each row's tool links, then the server's ``result_cut``."""
     presented = with_tool_links(binding.spec, present(binding.spec, result), tools)
-    return project_payload(presented, binding.audience_projection)
+    projected = project_payload(presented, binding.audience_projection)
+    return cut_result(caller_hooks.result_cut, binding, projected, call_context)
 
 
 def _presents_a_list(binding: KernelToolBinding) -> bool:

@@ -26,6 +26,18 @@ carries; releases up to 0.54.0 are in
   a worker and in process. A hook that raises, or returns anything but a `Mapping`, fails
   the request with `ImproperlyConfigured`. A server given no hook builds the contexts it
   built before.
+- **`MCPServer(result_cut=)` decides which fields of a result one caller is sent.** Every
+  tool sent every field its spec presents, whoever asked. The hook takes the binding, a
+  copy of the presented payload and the `call_context`, and returns the payload to send.
+  It runs on every tool route (both views, in process, a task's worker) and on
+  `resources/read` of a spec, not on an interactive view. It sees a list tool's rows and
+  keeps their count, and a file unread. A link in a row's `affordances` loses `tool` and
+  `arguments` when the cut removed or changed a field it reads. A cut that raises, or
+  answers with another shape, fails the request with `ImproperlyConfigured`, sends no row
+  and closes the file. A stored task result keeps the cut of the run that made it until
+  `TASK_TTL_MS`, and error text is not cut. With a cut, only a tool registered with
+  `include_output_schema=True` advertises an `outputSchema`, since the schema requires
+  every field. A server given no cut sends the results and schemas it sent before.
 
 ### Changed
 

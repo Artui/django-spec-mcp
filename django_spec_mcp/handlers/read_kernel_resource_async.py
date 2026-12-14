@@ -13,6 +13,7 @@ from django_service_specs import (
 )
 
 from django_spec_mcp._compat.acall import acall
+from django_spec_mcp.handlers.cut_result import cut_result
 from django_spec_mcp.handlers.kernel_utils import (
     KernelAdmission,
     resource_read_result,
@@ -58,6 +59,9 @@ async def read_kernel_resource_async(
             payload = await apresent(binding.spec, result)
         except ServiceValidationError as exc:
             return resource_presentation_refusal(exc, binding, variables, context.config)
+        hook = context.caller_hooks.result_cut
+        if hook is not None:
+            payload = await acall(cut_result, hook, binding, payload, admission.call_context)
     if isinstance(payload, FileResult):
         return await acall(resource_read_result, binding, uri, result, payload, context)
     return resource_read_result(binding, uri, result, payload, context)

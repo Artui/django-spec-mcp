@@ -182,6 +182,30 @@ class MCPServer:
     the async transport, so it may query. One that raises, or returns anything but a
     ``Mapping``, fails the request with ``ImproperlyConfigured``.
 
+    What a caller may read of a result is ``result_cut=``, called with the tool's or the
+    resource's binding, the presented payload and the ``call_context`` the call ran under.
+    It returns the payload to send:
+
+        def cut(binding, payload, call_context):
+            if call_context.get("sees_customers"):
+                return payload
+            for row in payload if isinstance(payload, list) else [payload]:
+                row.pop("customer", None)
+            return payload
+
+        server = MCPServer(call_context_base=entries, result_cut=cut)
+
+    It is asked about every tool's result, over either transport, in process and in a
+    task's worker, and about every ``resources/read`` of a spec; not about an interactive
+    view, a ``None``, an error result or an exception's text. It is handed a copy it may
+    change: the list of rows, never the page around them, or one mapping; or the
+    ``FileResult`` itself, unread. The answer keeps that shape, every row in its place. A
+    link in a row's ``affordances`` loses ``tool`` and ``arguments`` when the cut removed
+    or changed a field it reads. One that raises, or returns another shape, fails the
+    request with ``ImproperlyConfigured`` and sends no row. It must be a plain ``def``. An
+    output schema requires every field, so with a cut only a tool registered with
+    ``include_output_schema=True`` advertises one, and the cut owes it those fields.
+
     What the server tells a model in its own words -- the handle description and
     line, a paged tool's scope sentence, the missing-argument message -- is
     ``conventions=``, an
@@ -231,6 +255,10 @@ class MCPServer:
         conventions: AgentConventions | None = None,
         exception_map: Mapping[type[Exception], ExceptionHandler] | None = None,
         call_context_base: Callable[[HttpRequest, TokenInfo], Mapping[str, Any]] | None = None,
+        result_cut: (
+            Callable[[KernelToolBinding | KernelResourceBinding, Any, Mapping[str, Any]], Any]
+            | None
+        ) = None,
         url_namespace: str = "mcp",
     ) -> None:
         # Identity is resolved once, here, so the instance is the single source of truth.
@@ -246,6 +274,8 @@ class MCPServer:
         self.title: str | None = self._server_info.title
         self.description: str | None = description
         self._config: MCPConfig = config if config is not None else build_mcp_config()
+        if result_cut is not None:
+            self._config = replace(self._config, include_output_schema=False)
         self._url_namespace: str = url_namespace
         self._tools: ToolRegistry = ToolRegistry(pool_seeds=pool_seeds)
         self._resources: ResourceRegistry = ResourceRegistry()
@@ -267,7 +297,9 @@ class MCPServer:
         self._exception_map: Mapping[type[Exception], ExceptionHandler] = MappingProxyType(
             _checked_exception_map(exception_map)
         )
-        self._caller_hooks: CallerHooks = CallerHooks(call_context_base=call_context_base)
+        self._caller_hooks: CallerHooks = CallerHooks(
+            call_context_base=call_context_base, result_cut=result_cut
+        )
         self._task_executor: TaskExecutor | None = task_executor
         self._task_store: TaskStore | None
         if not isinstance(task_store, UnsetType):

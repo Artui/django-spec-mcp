@@ -141,6 +141,11 @@ happens to live.
   request; on the event loop it is `acaller_context`. Call the builder bare only where
   there is no caller: at registration and for a listed tool's schema. `call_kernel_tool`
   has no `MCPCallContext`, so it asks `ask_call_context_base` itself.
+- `present` — every payload of a tool or a kernel resource, and `cut_result`
+  (`handlers/cut_result.py`) is asked about each before anything encodes, measures or
+  stores it: in `_present_for_agent` for a tool, in `read_kernel_resource*` for a read.
+  **A new path that presents a spec's result goes through it**, or it sends what the
+  server's `result_cut` withholds.
 - `check_seeds` and `check_server_arguments` — the registration checks: whether a
   spec can be called at all under the server's `pool_seeds`, and whether a tool's
   `server_arguments` can hold for its spec.

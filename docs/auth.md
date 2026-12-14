@@ -404,6 +404,12 @@ rather than a URI, so the spec's checks are asked on no arguments, and a check
 scoping by a URI variable refuses the completion, whether it answers no on the
 missing arguments or raises on them.
 
+### Field-level access
+
+A check admits a call or refuses it. When two admitted callers may read different fields
+of the same row, the server's [`result_cut=`](concepts.md#result-cut) takes out what this
+one may not, on every tool route and on a spec's `resources/read`.
+
 ### Filtering listings by permissions
 
 By default `tools/list`, `resources/list`, `resources/templates/list`,

@@ -215,6 +215,7 @@ base class to subclass:
 | Who the caller is | `auth_backend=` | `MCPServer` |
 | The names every spec on the mount may read | `pool_seeds=` | `MCPServer` |
 | What a filter set or a Validator reads about the caller | [`call_context_base=`](#call-context-base) | `MCPServer` |
+| Which fields of a result one caller is sent | [`result_cut=`](#result-cut) | `MCPServer` |
 | The sentences written for a model | `conventions=` | `MCPServer` |
 | How a tool answers a project's own exception | [`exception_map=`](#exception-map) | `MCPServer` |
 | A scalar setting, per server | `config=` | `MCPServer` |
@@ -435,6 +436,77 @@ any argument the spec does not declare.
   `-32603` on the wire, a `FAILED` task, an exception from `call_tool` and
   `acall_tool`. No [`exception_map=`](#exception-map) entry answers it, and the client is
   never told the cause.
+
+### What one caller may read of a result: `result_cut=` { #result-cut }
+
+A spec presents the same fields to everybody. When what a caller may read depends on who
+is asking, `result_cut=` takes the binding, the presented payload and the `call_context`
+the call ran under, and returns the payload to send:
+
+```python
+from django_spec_mcp import MCPServer
+
+
+def cut(binding, payload, call_context):
+    if call_context.get("sees_customers"):
+        return payload
+    for row in payload if isinstance(payload, list) else [payload]:
+        row.pop("customer", None)
+    return payload
+
+
+server = MCPServer(name="billing", call_context_base=caller_entries, result_cut=cut)
+```
+
+`caller_entries` is [the hook above](#call-context-base). A missing entry takes the field
+away, so a caller the project could not place reads less, not more.
+
+- **It is asked about every result of a spec.** Every tool on either view, a streamed
+  call included, `call_tool` and `acall_tool`, a task's worker, and a `resources/read` of
+  a spec, over the wire or through `aread_resource`. `binding` is a `KernelToolBinding`
+  or a `KernelResourceBinding`, whose `name` and `spec` say which.
+- **What is not a spec's result is not cut.** An [interactive view](#interactive-views-mcp-apps)
+  is not, and neither is what the project's own code words for the client: an error's
+  text, an [`exception_map=`](#exception-map) result, a progress message, a question to
+  the user. Write no withheld value in those. A `None`, a call that presented nothing, is
+  not asked about either.
+- **It sees rows, not the page.** A list tool's payload is the list of rows, whether it
+  paginates or not, after the [audience markings](recipes/agent-audience.md) and with the
+  [links](#the-next-tool-to-call-links-on-affordances) on them; `page`, `totalPages` and
+  `total` are out of its reach. Any other spec's is its one object, or the bare value a
+  spec with no presenter returned.
+- **It may change what it is handed.** The payload is a copy, so nothing a selector or a
+  cache still holds changes with it.
+- **The answer keeps the payload's shape**: a list for a list, every row in its place and
+  none left out, a mapping for a mapping, a file for a file. To withhold whole rows,
+  narrow the selector.
+- **A file is handed over unread**, as its `FileResult`. Return it, or another in its
+  place; both are closed.
+- **A link goes with the field it reads.** Its `arguments` repeat the row's values, so a
+  link reading a field the cut removed or changed loses `tool` and `arguments` and keeps
+  its `available`. A cut that copies `affordances` to a key of its own is sent as it wrote
+  it.
+- **`invalidates=` reads the cut result**, so a URI template naming a field the cut took
+  out is announced only when the caller's arguments fill it. Publish that one from the
+  service with `notify_resource_updated`.
+- **A failing cut sends no row.** One that raises, or returns another shape or a
+  coroutine, is an `ImproperlyConfigured` chained to its cause: a `-32603` on the wire, a
+  `FAILED` task, an exception in process. The client is told neither the cause nor a
+  value; the server's log has the cause. The service has already run, so what it wrote
+  stays written.
+- **A stored task result keeps the cut of the run that made it.** `tasks/get` serves what
+  the worker stored until `TASK_TTL_MS` (24 h by default), whatever the caller may read by
+  then.
+- **It is a plain `def`**, run in a thread on the async view, so it may query the
+  database.
+
+With a cut, a tool advertises an `outputSchema` only when it was registered with
+`include_output_schema=True`, whatever `INCLUDE_OUTPUT_SCHEMA` says, because the schema
+requires every field. Opt in the tools whose fields the cut always leaves in place.
+
+A cut takes a value out of the answer and nothing else. A caller who can filter or order
+by the field can still work it out, so withhold the filter too, with
+`filters_for_call`.
 
 ### Which parameters a client is asked for { #selector-requiredness }
 
@@ -2100,6 +2172,7 @@ the spec, or the registration distinguishes the two paths.
 | Rate limits run **once** per request | Consuming a quota is a side effect, so it is charged when the client asks and not again on replay. Charging both would halve every configured limit. An answer to a task that asked is a request too, and pays for its round, as an inline retry does. |
 | A tool error is `completed`, not `failed` | The spec is explicit. A `ServiceError` produces a well-formed result carrying `isError: true`, and that is a task that finished. `failed` means the task machinery broke. |
 | There is no `tasks/list` | Deliberate in the spec: without sessions there is nothing to scope a listing by. Ids are high-entropy and ownership is checked on top — an id belonging to someone else answers exactly as one that never existed. |
+| A stored result is not cut again | A server's [`result_cut=`](#result-cut) ran in the worker. `tasks/get` serves that result until `TASK_TTL_MS`, even to a caller who may read less by then. |
 | A queue that is down fails the *task* | The record is already durable when `enqueue` raises, so the handle comes back with `status: "failed"` and the reason in `statusMessage`. The client finds out through the channel it was already using. |
 | Redelivery runs the work once | Queues deliver at least once; a task is claimed as the worker starts. Best-effort, not a lock — an idempotent service is still the right thing to write. |
 
@@ -2824,7 +2897,8 @@ Two server-wide settings, both default `True`:
 
 Per-tool overrides mirror them: `include_structured_content` and
 `include_output_schema` on `register_tool`, or as a `register_tools` override. Each is tri-state — `None` (default) inherits the
-global, `True`/`False` force the behaviour regardless of the setting.
+global, `True`/`False` force the behaviour regardless of the setting. On a server with a
+[`result_cut=`](#result-cut), `INCLUDE_OUTPUT_SCHEMA` counts as `False`.
 
 Common patterns:
 

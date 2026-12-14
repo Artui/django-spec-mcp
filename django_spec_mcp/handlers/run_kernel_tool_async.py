@@ -84,6 +84,8 @@ async def run_kernel_tool_async(
         conventions=context.conventions,
         exception_map=context.exception_map,
         tools=context.tools,
+        caller_hooks=context.caller_hooks,
+        call_context=admission.call_context,
         span=otel_span,
     )
     if isinstance(payload, ToolResult):

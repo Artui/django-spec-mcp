@@ -47,7 +47,12 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 _VIEWS = pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])
 _GRANTED = {"grants": ("number",)}
-_NAMED_IN_HEADER = {"tools/call": "name", "resources/read": "uri", "tasks/update": "taskId"}
+_NAMED_IN_HEADER = {
+    "tools/call": "name",
+    "resources/read": "uri",
+    "tasks/get": "taskId",
+    "tasks/update": "taskId",
+}
 
 
 class _GrantsFilterSet(django_filters.FilterSet):

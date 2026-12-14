@@ -9,6 +9,7 @@ from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.handlers.answer_mapped_exception import answer_mapped_exception
 from django_spec_mcp.handlers.exception_handler_for import exception_handler_for
 from django_spec_mcp.handlers.kernel_utils import KernelPageRequest, present_tool_result
+from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
 from django_spec_mcp.handlers.utils import rendering_refusal_result
 from django_spec_mcp.protocol.types.tool_result import ToolResult
@@ -27,11 +28,15 @@ def present_kernel_result(
     conventions: AgentConventions,
     exception_map: Mapping[type[Exception], ExceptionHandler],
     tools: ToolRegistry,
+    caller_hooks: CallerHooks,
+    call_context: Mapping[str, Any],
     span: Any = None,
 ) -> Any:
     """``present_tool_result``, or the caller's ``validation_error`` when a shape is refused."""
     try:
-        return present_tool_result(binding, result, page, tools)
+        return present_tool_result(
+            binding, result, page, tools, caller_hooks=caller_hooks, call_context=call_context
+        )
     except Exception as exc:
         handler = exception_handler_for(exc, exception_map)
         if handler is not None:

@@ -106,6 +106,8 @@ def call_kernel_tool(
         conventions=conventions,
         exception_map=exception_map,
         tools=tools,
+        caller_hooks=caller_hooks,
+        call_context=admission.call_context,
     )
     if isinstance(payload, ToolResult):
         return payload
