@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from itertools import islice
+from time import monotonic
 from types import MappingProxyType
 from typing import Any
 
@@ -59,6 +61,8 @@ from django_spec_mcp.handlers.utils import (
     resource_ceiling,
     resource_not_found_code,
     resource_read_answer,
+    run_with_deadline,
+    time_left,
     validation_error_data,
 )
 from django_spec_mcp.handlers.with_tool_links import with_tool_links
@@ -208,6 +212,54 @@ def tool_named(name: str, context: MCPCallContext) -> KernelToolBinding | None:
     if name not in admitted:
         admitted[name] = admits_tool(gate, binding, asked_under)
     return binding if admitted[name] else None
+
+
+async def _asked_in_time(context: MCPCallContext, ask: Callable[..., Any], *args: Any) -> Any:
+    """``ask`` a hook in a thread, within what the server's deadline has left, and count it."""
+    started = monotonic()
+    try:
+        seconds = time_left(context.config.dispatch_timeout, context)
+        return await run_with_deadline(acall(ask, *args), seconds)
+    finally:
+        context.entries.spent += monotonic() - started
+
+
+async def base_in_time(context: MCPCallContext) -> bool:
+    """Ask ``call_context_base`` once, a late answer never kept; ``False`` past the deadline."""
+    hook = context.caller_hooks.call_context_base
+    slot = context.entries
+    if hook is not None and slot.answer is None:
+        request = carry_token(context.http_request, context.token)
+        try:
+            slot.answer = await _asked_in_time(
+                context, ask_call_context_base, hook, request, context.token
+            )
+        except asyncio.TimeoutError:  # noqa: UP041
+            return False
+    return True
+
+
+async def gate_in_time(params: Any, context: MCPCallContext) -> bool:
+    """Ask the gate about the tool ``params`` name; ``False`` when its base is past the deadline."""
+    gate = context.caller_hooks.tool_gate
+    name: Any = params.get("name")
+    if gate is None or not isinstance(name, str):
+        return True
+    if not await base_in_time(context):
+        return False
+    binding = context.tools.get(name)
+    admitted = context.entries.admitted
+    if binding is not None and name not in admitted:
+        asked_under = caller_context(context, name)
+        try:
+            admitted[name] = await _asked_in_time(context, admits_tool, gate, binding, asked_under)
+        except asyncio.TimeoutError:  # noqa: UP041
+            logger.exception(
+                "tool_gate outlasted the dispatch deadline, so tool %r is hidden from this caller",
+                name,
+            )
+            admitted[name] = False
+    return True
 
 
 def resolve_tool_call(
@@ -844,9 +896,11 @@ __all__ = [
     "ask_call_context_base",
     "bound_unpaginated_rows",
     "call_context",
+    "base_in_time",
     "caller_context",
     "carry_token",
     "copy_request",
+    "gate_in_time",
     "invalid_arguments_error",
     "not_found_result",
     "on_the_wire",

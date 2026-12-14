@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import asyncio
 import json
-from collections.abc import Callable
+import threading
+import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
 import pytest
-from asgiref.sync import async_to_sync
+from asgiref.sync import async_to_sync, sync_to_async
 from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.test import AsyncClient, Client, override_settings
 from django_service_specs import (
@@ -26,6 +29,7 @@ from django_service_specs import (
 from django_spec_mcp import MCPServer, TaskPolicy
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
+from django_spec_mcp.handlers import handle_tools_call_async as async_call
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
 from django_spec_mcp.types.tasks_extension_id import TASKS_EXTENSION_ID
 from tests.tasks.conftest import RecordingExecutor
@@ -77,6 +81,7 @@ class _World:
     server: MCPServer = field(init=False)
     ran: list[str] = field(default_factory=list)
     charged: list[str] = field(default_factory=list)
+    takes: float = 0.0
 
     def consume(self, request: Any, token: Any) -> int | None:
         self.charged.append("hidden")
@@ -84,6 +89,7 @@ class _World:
 
     def run(self) -> dict[str, str]:
         self.ran.append("hidden")
+        time.sleep(self.takes)
         return {"ran": "hidden"}
 
     def ask(self, *, confirmed: bool = False) -> dict[str, bool]:
@@ -120,6 +126,10 @@ def _hidden(world: _World, flavour: str) -> tuple[ServiceSpec, dict[str, Any]]:
         "always_listed": {"always_listed": True},
         "scoped": {"scopes": "never:granted"},
         "task": {"task_policy": TaskPolicy.REQUIRED},
+        "brisk": {"dispatch_timeout": 0.2},
+        "brisk_task": {"dispatch_timeout": 0.2, "task_policy": TaskPolicy.REQUIRED},
+        "patient": {"dispatch_timeout": 30.0},
+        "unbounded": {"dispatch_timeout": None},
     }
     return spec, {**knobs, **extra.get(flavour, {})}
 
@@ -206,9 +216,8 @@ class _Answer:
         return json.loads(frames[-1][len("data: ") :] if self.streaming else self.body)
 
 
-def _post(
-    world: _World, is_async: bool, method: str, params: dict[str, Any], **meta: Any
-) -> _Answer:
+def _request(method: str, params: dict[str, Any], **meta: Any) -> dict[str, Any]:
+    """What a client is handed to post ``method``."""
     body = {
         **params,
         "_meta": {
@@ -223,14 +232,19 @@ def _post(
     headers = {"Mcp-Protocol-Version": MODERN, "Mcp-Method": method}
     if method in _NAMED_IN_HEADER:
         headers["Mcp-Name"] = params[_NAMED_IN_HEADER[method]]
+    return {
+        "data": json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": body}),
+        "content_type": "application/json",
+        "headers": headers,
+    }
+
+
+def _post(
+    world: _World, is_async: bool, method: str, params: dict[str, Any], **meta: Any
+) -> _Answer:
     client: Any = AsyncClient() if is_async else Client()
     with override_settings(ROOT_URLCONF=urlconf_for(world.server, is_async=is_async)):
-        response = client.post(
-            "/mcp/",
-            data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": body}),
-            content_type="application/json",
-            headers=headers,
-        )
+        response = client.post("/mcp/", **_request(method, params, **meta))
         streamed = b""
         if is_async:
             response, streamed = async_to_sync(_drained)(response)
@@ -703,3 +717,282 @@ def test_with_no_gate_a_listing_is_public_and_an_unknown_name_asks_no_base(is_as
     for route in (_call, _streamed_call):
         assert route(world, is_async, "nothing").message["error"]["code"] == -32602
     assert "nothing" in str(_in_process_call(world, is_async, "nothing"))
+
+
+# ----- the dispatch deadline: awaited, so a hook abandoned in its thread holds up nothing -----
+
+
+class _Held:
+    """A hook that blocks until it is released, then answers ``answer``."""
+
+    def __init__(self, answer: Any) -> None:
+        self.answer = answer
+        self.asked = 0
+        self.waited = 0
+        self.release = threading.Event()
+
+    def __call__(self, *asked_with: Any) -> Any:
+        # The cap is what ends the wait, and so fails the test, where no deadline does.
+        if getattr(asked_with[0], "name", "hidden") == "hidden":
+            self.asked += 1
+            self.release.wait(2)
+            self.waited += 1
+        return self.answer
+
+
+@pytest.fixture
+def held() -> Iterator[Callable[[Any], _Held]]:
+    """Builds held hooks, every one of them released when the test is over."""
+    hooks: list[_Held] = []
+
+    def build(answer: Any) -> _Held:
+        hooks.append(_Held(answer))
+        return hooks[-1]
+
+    yield build
+    for hook in hooks:
+        hook.release.set()
+
+
+def _takes(seconds: float, answer: Any) -> Any:
+    def hook(*_: Any) -> Any:
+        time.sleep(seconds)
+        return answer
+
+    return hook
+
+
+async def _acall(world: _World, params: dict[str, Any], **meta: Any) -> _Answer:
+    params = {"name": "hidden", "arguments": {}, **params}
+    with override_settings(ROOT_URLCONF=urlconf_for(world.server, is_async=True)):
+        posted = AsyncClient().post("/mcp/", **_request("tools/call", params, **meta))
+        response, streamed = await _drained(posted)
+    content = streamed if response.streaming else response.content
+    return _Answer(response.status_code, dict(response.headers), response.streaming, content)
+
+
+async def _called(world: _World) -> Any:
+    return await _acall(world, {})
+
+
+async def _called_malformed(world: _World) -> Any:
+    return await _acall(world, {"arguments": 3})
+
+
+async def _called_streamed(world: _World) -> Any:
+    return await _acall(world, {}, progressToken="p")
+
+
+async def _thread_free() -> None:
+    """Waits out a hook an earlier call abandoned: one thread serves them all here."""
+    await sync_to_async(lambda: None)()
+
+
+async def _called_in_process(world: _World) -> Any:
+    await _thread_free()
+    return await world.server.acall_tool("hidden", {}, user=None)
+
+
+def _result(answer: Any) -> Any:
+    return answer.message.get("result") if isinstance(answer, _Answer) else answer
+
+
+def _error_type(answer: Any) -> str | None:
+    """What a failed tool result says went wrong, ``None`` for any other answer."""
+    result = _result(answer)
+    if not isinstance(result, dict) or not result.get("isError"):
+        return None
+    return json.loads(result["content"][0]["text"])["error"]["type"]
+
+
+_RUNS = [_called, _called_streamed, _called_in_process]
+
+
+@_named([*_RUNS, _called_malformed])
+async def test_a_base_past_the_deadline_times_out_alike_whatever_the_name_is(
+    route: Any, held: Any
+) -> None:
+    answers = []
+    for gate, flavour in [
+        (_Gate(), "open"),
+        (_Gate(), "brisk"),
+        (_Gate(), "unbounded"),
+        (_Gate(), "task"),
+        (_Gate(), "denies"),
+        (_Gate("hidden"), "open"),
+        (_Gate(), None),
+    ]:
+        base = held({})
+        world = _world(gate, flavour, base=base, dispatch_timeout=0.2)
+        answers.append(await route(world))
+        assert base.waited == 0, "the answer waited for the hook"
+        base.release.set()
+        assert (world.ran, world.charged, world.enqueued) == ([], [], [])
+        assert (base.asked, gate.asked) == (1, [])
+    slow_service = _world(None, "brisk")
+    slow_service.takes = 0.4
+    timed_out = await _called_in_process(slow_service)
+    assert _error_type(timed_out) == "timeout"
+    assert _result(answers[0])["content"] == timed_out["content"]
+    assert answers == [answers[0]] * len(answers)
+
+
+@_named(_RUNS)
+@pytest.mark.parametrize("flavour", ["open", "task", "patient"])
+async def test_with_no_gate_a_base_past_the_deadline_times_the_call_out(
+    flavour: str, route: Any, held: Any
+) -> None:
+    base = held({})
+    world = _world(None, flavour, base=base, dispatch_timeout=0.2)
+    assert _error_type(await route(world)) == "timeout"
+    assert (world.ran, world.enqueued, base.asked) == ([], [], 1)
+
+
+@_named([*_RUNS, _called_malformed])
+@pytest.mark.parametrize("flavour", ["open", "task", "patient", "brisk"])
+async def test_a_gate_past_the_deadline_hides_the_tool_and_logs(
+    flavour: str, route: Any, held: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    gate = held(True)
+    world = _world(gate, flavour, dispatch_timeout=0.2)
+    hidden = await route(world)
+    assert gate.waited == 0, "the answer waited for the hook"
+    assert (world.ran, world.charged, world.enqueued, gate.asked) == ([], [], [], 1)
+    records = [record for record in caplog.records if "tool_gate" in record.getMessage()]
+    assert len(records) == 1
+    record = records[0]
+    assert "deadline" in record.getMessage()
+    assert "'hidden'" in record.getMessage()
+    assert (record.levelname, record.exc_info is not None) == ("ERROR", True)
+    gate.release.set()
+    assert hidden == await route(_world(_Gate(), None))
+
+
+@_named(_RUNS)
+async def test_the_base_and_the_gate_share_one_deadline(route: Any) -> None:
+    world = _world(_takes(0.6, True), base=_takes(0.6, {}), dispatch_timeout=1.0)
+    assert await route(world) == await route(_world(_Gate(), None))
+    assert world.ran == []
+
+
+@_named(_RUNS)
+@pytest.mark.parametrize(
+    "hooks",
+    [{"gate": None, "base": _takes(0.6, {})}, {"gate": _takes(0.6, True)}],
+    ids=["base", "gate"],
+)
+async def test_a_dispatch_gets_what_the_hooks_left(hooks: dict[str, Any], route: Any) -> None:
+    world = _world(**hooks, dispatch_timeout=1.0)
+    world.takes = 0.6
+    assert _error_type(await route(world)) == "timeout"
+
+
+@_named(_RUNS)
+async def test_a_tools_own_deadline_used_up_by_the_hooks_starts_no_service(route: Any) -> None:
+    world = _world(_takes(0.4, True), "brisk", dispatch_timeout=30.0)
+    assert _error_type(await route(world)) == "timeout"
+    assert (world.ran, world.charged) == ([], [])
+
+
+@_named(_RUNS)
+async def test_a_hidden_tools_own_deadline_changes_no_answer(route: Any) -> None:
+    hidden = _world(_takes(0.4, False), "brisk", dispatch_timeout=30.0)
+    assert await route(hidden) == await route(_world(_Gate(), None))
+
+
+async def test_a_tools_own_deadline_used_up_still_makes_its_task() -> None:
+    world = _world(_takes(0.4, True), "brisk_task", dispatch_timeout=30.0)
+    assert _result(await _called(world))["resultType"] == "task"
+    assert len(world.enqueued) == 1
+
+
+@_named(_RUNS)
+@pytest.mark.parametrize(
+    ("flavour", "server_wide"), [("patient", 1.0), ("unbounded", 1.0), ("open", None)]
+)
+async def test_a_longer_deadline_or_none_is_the_one_the_dispatch_gets(
+    flavour: str, server_wide: float | None, route: Any
+) -> None:
+    world = _world(_takes(0.3, True), flavour, base=_takes(0.3, {}), dispatch_timeout=server_wide)
+    world.takes = 0.6
+    assert _result(await route(world))["structuredContent"] == {"ran": "hidden"}
+
+
+@pytest.mark.parametrize("raised", [TimeoutError, asyncio.TimeoutError])
+@_named([_called, _called_streamed])
+async def test_a_timeout_a_hook_raises_is_that_hooks_failure(
+    route: Any, raised: type[Exception], caplog: pytest.LogCaptureFixture
+) -> None:
+    def hook(*_: Any) -> Any:
+        raise raised("a query gave up")
+
+    failed = await route(_world(None, base=hook))
+    assert failed.message["error"]["code"] == -32603
+    assert await route(_world(hook)) == await route(_world(_Gate(), None))
+    assert "tool_gate failed, so tool 'hidden' is hidden" in caplog.text
+
+
+@pytest.mark.parametrize("late", ["base", "gate"])
+async def test_a_hook_that_answers_late_changes_no_answer(late: str, held: Any) -> None:
+    # One context asked twice is a streamed call: before its stream opens, then in its handler.
+    hook = held({} if late == "base" else True)
+    hooks = {"gate": _Gate(), "base": hook} if late == "base" else {"gate": hook}
+    world = _world(**hooks, flavour="unbounded", dispatch_timeout=0.2)
+    context = world.server._call_context(user=None, request=None, scopes=None)
+    params = {"name": "hidden", "arguments": {}}
+
+    await _thread_free()
+    first = await async_call.handle_tools_call_async(params, context)
+    hook.release.set()
+    await _thread_free()
+
+    assert await async_call.handle_tools_call_async(params, context) == first
+    assert (world.ran, hook.asked) == ([], 1)
+
+
+@pytest.mark.parametrize("name", [None, 7, ["hidden"]])
+async def test_a_name_that_is_no_string_asks_no_hook(name: Any, held: Any) -> None:
+    gate, base = _Gate(), held({})
+    world = _world(gate, base=base)
+    context = world.server._call_context(user=None, request=None, scopes=None)
+    refused = await async_call.handle_tools_call_async({"name": name}, context)
+    assert "'name' is required" in refused.message
+    assert (gate.asked, base.asked) == ([], 0)
+
+
+async def test_a_client_that_leaves_while_a_hook_runs_cancels_the_call(held: Any) -> None:
+    gate = held(True)
+    world = _world(gate)
+    call = asyncio.ensure_future(_called_in_process(world))
+    while not gate.asked:
+        await asyncio.sleep(0.01)
+    call.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await call
+    assert world.ran == []
+
+
+@_named(_RUNS)
+async def test_with_no_hooks_a_dispatch_gets_the_whole_deadline(
+    route: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given: list[float | None] = []
+    bounded = async_call.run_with_deadline
+
+    async def recorded(work: Any, seconds: float | None) -> Any:
+        given.append(seconds)
+        return await bounded(work, seconds)
+
+    monkeypatch.setattr(async_call, "run_with_deadline", recorded)
+    for flavour in ("open", "patient", "unbounded"):
+        await route(_world(None, flavour, dispatch_timeout=20.0))
+    assert given == [20.0, 30.0, None]
+
+
+async def test_only_a_tool_call_asks_the_gate_before_it_might_stream() -> None:
+    gate = _Gate()
+    world = _world(gate)
+    with override_settings(ROOT_URLCONF=urlconf_for(world.server, is_async=True)):
+        request = _request("completion/complete", {"name": "hidden"}, progressToken="p")
+        await AsyncClient().post("/mcp/", **request)
+    assert gate.asked == []

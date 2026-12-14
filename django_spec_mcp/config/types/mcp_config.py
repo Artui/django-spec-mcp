@@ -57,7 +57,9 @@ class MCPConfig:
     dispatch_timeout: float | None
     """Wall-clock ceiling, in seconds, on one dispatch. **Async transport only**,
     and it does **not** reclaim the worker — a thread in a driver's socket read
-    is not interruptible. ``None`` disables; per-binding overrides win."""
+    is not interruptible. On ``tools/call`` the ``call_context_base`` and ``tool_gate``
+    hooks share it, held to this value alone. ``None`` disables; per-binding overrides
+    win for the dispatch."""
 
     page_size: int
     """Maximum items per list-style call. Clients page with the opaque

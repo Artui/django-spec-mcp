@@ -429,6 +429,10 @@ any argument the spec does not declare.
   [`PER_CALLER_TOOL_SCHEMAS`](#per-caller-tool-schemas) off, no
   [`tool_gate=`](#tool-gate) and no tool declaring a condition does not ask it, and stays
   `public`.
+- **On an async `tools/call` it shares the dispatch deadline.** The time it takes comes out
+  of what the dispatch gets. Past [`DISPATCH_TIMEOUT`](reference/settings.md#outbound-bounds)
+  the call is answered with the `timeout` result a slow dispatch gets, the same for a name
+  nothing is registered under when the server has a [`tool_gate=`](#tool-gate).
 - **`token.raw` is `None` in a task's worker and in process.** A worker asks the hook
   again, with the user and scopes the task was created under and a request it made
   itself. `call_tool` hands a token holding the user alone, and `acall_tool`,
@@ -543,6 +547,11 @@ server = MCPServer(name="billing", call_context_base=caller_entries, tool_gate=g
   sees no tool. An outage behind the gate therefore looks like missing tools: watch the
   log. A failing `call_context_base=` is still an error, for a hidden and an unknown name
   alike.
+- **A gate slower than the deadline hides the tool too.** On an async `tools/call` the
+  gate gets what the [`call_context_base=`](#call-context-base) hook left of
+  [`DISPATCH_TIMEOUT`](reference/settings.md#outbound-bounds), not the tool's own
+  `dispatch_timeout=`. While it takes longer, a caller it would admit is told the tool is
+  unknown, and the log says the deadline is why.
 - **It is a plain `def`**, run in a thread on the async view, so it may query the
   database. In process, under an event loop, call the async twins: a query from
   `list_tools` or `call_tool` there raises, which hides the tool.

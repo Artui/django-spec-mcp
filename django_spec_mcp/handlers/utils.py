@@ -426,6 +426,11 @@ async def run_with_deadline(coro: Awaitable[Any], seconds: float | None) -> Any:
     return await asyncio.wait_for(coro, timeout=seconds)
 
 
+def time_left(deadline: float | None, context: MCPCallContext) -> float | None:
+    """What the hooks this request asked left of ``deadline``, ``None`` for no deadline."""
+    return None if deadline is None else deadline - context.entries.spent
+
+
 def span_attrs(binding_name: str, context: MCPCallContext) -> dict[str, Any]:
     """The span attributes every handler that opens a span sets, so they cannot drift apart."""
     attrs: dict[str, Any] = {
@@ -459,6 +464,7 @@ __all__ = [
     "run_with_deadline",
     "scope_verdict",
     "span_attrs",
+    "time_left",
     "validation_error_data",
     "validation_error_result",
 ]

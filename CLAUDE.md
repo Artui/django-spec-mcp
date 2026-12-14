@@ -138,7 +138,8 @@ happens to live.
   builder `call_context` in `handlers/kernel_utils.py`, stamped `MCP_TRANSPORT`. A context
   for a caller goes through `caller_context(context, action)`, which sits on it and lays
   the server's `call_context_base` entries under the stamp, asking that hook once per
-  request; on the event loop it is `acaller_context`. Call the builder bare only where
+  request; on the event loop it is `acaller_context`, and on an async `tools/call`
+  `base_in_time`, which holds the hook to the dispatch deadline. Call the builder bare only where
   there is no caller: at registration, and for a listed tool's schema unless
   `PER_CALLER_TOOL_SCHEMAS` is on, when `kernel_tool_entry` describes it under
   `caller_context`, as its call is judged, and the page is `private`. `call_kernel_tool`
@@ -150,6 +151,9 @@ happens to live.
   caller goes through it**; `context.tools.get` there tells a hidden tool from an unknown
   one. Three paths ask `admits_tool` themselves: `listable_tool_bindings`, a link's
   target in `_present_for_agent`, and `call_kernel_tool`, which has no `MCPCallContext`.
+  An async `tools/call` awaits `gate_in_time` first, so `tool_named` reads its verdict. A
+  hook past the deadline holds the request's one sync thread, so **nothing between it and
+  the answer may hop to a thread**, and what it answers late is never kept.
 - `present` — every payload of a tool or a kernel resource, and `cut_result`
   (`handlers/cut_result.py`) is asked about each before anything encodes, measures or
   stores it: in `_present_for_agent` for a tool, in `read_kernel_resource*` for a read.

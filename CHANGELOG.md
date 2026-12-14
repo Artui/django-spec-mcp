@@ -21,6 +21,9 @@ carries; releases up to 0.54.0 are in
   views and in process, tasks and their workers, resource reads, completions, resource
   watches, and the checks a listing asks. It is asked once per request, on first use, in a
   thread on the async view, and cannot replace `request`, `action` or the transport stamp.
+  On an async `tools/call` it shares the dispatch deadline: the time it takes comes out of
+  what the dispatch gets, and past `DISPATCH_TIMEOUT` the call gets the `timeout` result a
+  slow dispatch gets, the same for a hidden and an unknown name.
   Registration still describes a tool to no caller, and so do the schemas in `tools/list`
   unless `PER_CALLER_TOOL_SCHEMAS` is on, so read an entry with `.get` and let a missing
   one mean the narrow set; `token.raw` is `None` in a worker and in process. A hook that
@@ -33,9 +36,11 @@ carries; releases up to 0.54.0 are in
   `always_listed=True` included, and a call of it answers exactly as an unknown name does:
   on both views, with a `progressToken`, in process and in a task's worker, where the task
   ends `failed`. A link to it names no tool. One that raises, or returns anything but a
-  `bool`, hides the tool and logs why. It is asked about every tool on every listing, so
-  read an entry of `call_context_base=` rather than query. Every `tools/list` page of a
-  server with a gate is `private`. A server given no gate lists and answers as before.
+  `bool`, hides the tool and logs why, and so does one that takes an async `tools/call` past
+  `DISPATCH_TIMEOUT`, a deadline it shares with `call_context_base=` and the dispatch. It is
+  asked about every tool on every listing, so read an entry of `call_context_base=` rather
+  than query. Every `tools/list` page of a server with a gate is `private`. A server given
+  no gate lists and answers as before.
 - **`MCPServer(result_cut=)` decides which fields of a result one caller is sent.** Every
   tool sent every field its spec presents, whoever asked. The hook takes the binding, a
   copy of the presented payload and the `call_context`, and returns the payload to send.

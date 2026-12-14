@@ -33,12 +33,9 @@ def progress_token(params: Any) -> str | int | None:
     return token
 
 
-def can_report_progress(method: str, params: Any, context: MCPCallContext) -> bool:
-    """Whether this request's dispatch can actually emit progress."""
-    if method != "tools/call" or not isinstance(params, dict):
-        return False
-    binding = _tool_binding(params, context)
-    return binding is not None
+def can_report_progress(params: Any, context: MCPCallContext) -> bool:
+    """Whether this ``tools/call`` can emit progress; asks no hook once the gate has answered."""
+    return _tool_binding(params, context) is not None
 
 
 def preflight_admission(

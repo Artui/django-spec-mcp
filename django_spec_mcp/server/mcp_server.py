@@ -183,7 +183,9 @@ class MCPServer:
     in a worker and in an in-process call. ``request``, ``action`` and the transport stamp
     are the server's, whatever the hook returns. It must be a plain ``def``, run in a
     thread on the async transport, so it may query. One that raises, or returns anything
-    but a ``Mapping``, fails the request with ``ImproperlyConfigured``.
+    but a ``Mapping``, fails the request with ``ImproperlyConfigured``. One that outlasts
+    ``DISPATCH_TIMEOUT`` on an async ``tools/call`` gets the call the result a slow
+    dispatch gets; what time it took comes out of the dispatch's.
 
     Which tools a caller may know of is ``tool_gate=``, called with a tool's binding and
     the ``call_context`` a call of that tool runs under, whose ``action`` is its name:
@@ -197,7 +199,9 @@ class MCPServer:
     call of it is answered as one of a name nothing is registered under, over either
     transport, in process and in a task's worker. A link to it names no tool. It is asked
     about every tool on every listing, so read an entry rather than query. One that
-    raises, or returns anything but a ``bool``, hides the tool and logs why. It must be a
+    raises, or returns anything but a ``bool``, hides the tool and logs why, and so does
+    one slower than what is left of ``DISPATCH_TIMEOUT`` on an async ``tools/call``: until
+    it is quicker, a caller it would admit is told the tool is unknown. It must be a
     plain ``def``. With a gate every ``tools/list`` page is ``private``.
 
     What a caller may read of a result is ``result_cut=``, called with the tool's or the

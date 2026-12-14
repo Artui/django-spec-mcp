@@ -14,8 +14,10 @@ from django_spec_mcp.handlers.input_dispatch import (
 from django_spec_mcp.handlers.invalidation_dispatch import announce_invalidations_async
 from django_spec_mcp.handlers.kernel_utils import (
     KernelAdmission,
-    acaller_context,
     admit_kernel_tool_call,
+    base_in_time,
+    caller_context,
+    gate_in_time,
     resolve_tool_call,
     tool_call_context,
 )
@@ -34,6 +36,7 @@ from django_spec_mcp.handlers.utils import (
     resolve_bound,
     run_with_deadline,
     span_attrs,
+    time_left,
 )
 from django_spec_mcp.output.error_tool_result import build_error_tool_result
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
@@ -50,16 +53,16 @@ async def handle_tools_call_async(
     """Async sibling of ``handle_tools_call``."""
     if not isinstance(params, dict):
         return JsonRpcError(JsonRpcErrorCode.INVALID_PARAMS, "tools/call params must be an object")
-    target: Any
-    if context.caller_hooks.tool_gate is None:
-        target = resolve_tool_call(params, context)
-    else:
-        target = await acall(resolve_tool_call, params, context)
+    if not await gate_in_time(params, context):
+        return _timed_out(params["name"])
+    target = resolve_tool_call(params, context)
     if isinstance(target, JsonRpcError):
         return target
     binding, sent = target
+    if not await base_in_time(context):
+        return _timed_out(binding.name)
     arguments_raw = apply_tool_server_arguments(
-        binding, sent, dispatch_context=await acaller_context(context, binding.name)
+        binding, sent, dispatch_context=caller_context(context, binding.name)
     )
 
     as_task: dict[str, Any] | JsonRpcError | None = await sync_to_async(
@@ -71,15 +74,12 @@ async def handle_tools_call_async(
     try:
         dispatched, ran_with = await run_with_deadline(
             _dispatch_tool_call_async(binding, params, arguments_raw, context, admission),
-            resolve_bound(binding.dispatch_timeout, context.config.dispatch_timeout),
+            time_left(
+                resolve_bound(binding.dispatch_timeout, context.config.dispatch_timeout), context
+            ),
         )
     except asyncio.TimeoutError:  # noqa: UP041 — 3.10 keeps this distinct from builtins
-        return build_error_tool_result(
-            f"Tool {binding.name!r} exceeded this server's dispatch deadline and was "
-            "abandoned. It may still be running. Narrow the request — tighten a "
-            "filter, lower 'limit' — and try again.",
-            error_type="timeout",
-        ).to_dict()
+        return _timed_out(binding.name)
     bounded: dict[str, Any] | JsonRpcError = enforce_result_ceiling(
         dispatched,
         max_result_bytes=resolve_bound(binding.max_result_bytes, context.config.max_result_bytes),
@@ -87,6 +87,16 @@ async def handle_tools_call_async(
     )
     await announce_invalidations_async(binding, bounded, ran_with, context)
     return bounded
+
+
+def _timed_out(name: str) -> dict[str, Any]:
+    """The answer to a call past the deadline, read off nothing but the name the client sent."""
+    return build_error_tool_result(
+        f"Tool {name!r} exceeded this server's dispatch deadline and was "
+        "abandoned. It may still be running. Narrow the request — tighten a "
+        "filter, lower 'limit' — and try again.",
+        error_type="timeout",
+    ).to_dict()
 
 
 async def _dispatch_tool_call_async(
