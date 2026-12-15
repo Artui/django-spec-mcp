@@ -723,7 +723,9 @@ def test_with_no_gate_a_listing_is_public_and_an_unknown_name_asks_no_base(is_as
 
 
 class _Held:
-    """A hook that blocks until it is released, then answers ``answer``."""
+    """A hook that blocks until it is released, then answers ``answer``.
+
+    A deadline spent before its thread starts leaves ``asked`` 0, so a test bounds it by 1."""
 
     def __init__(self, answer: Any) -> None:
         self.answer = answer
@@ -828,7 +830,7 @@ async def test_a_base_past_the_deadline_times_out_alike_whatever_the_name_is(
         assert base.waited == 0, "the answer waited for the hook"
         base.release.set()
         assert (world.ran, world.charged, world.enqueued) == ([], [], [])
-        assert (base.asked, gate.asked) == (1, [])
+        assert (base.asked <= 1, gate.asked) == (True, [])
     slow_service = _world(None, "brisk")
     slow_service.takes = 0.4
     timed_out = await _called_in_process(slow_service)
@@ -845,7 +847,7 @@ async def test_with_no_gate_a_base_past_the_deadline_times_the_call_out(
     base = held({})
     world = _world(None, flavour, base=base, dispatch_timeout=0.2)
     assert _error_type(await route(world)) == "timeout"
-    assert (world.ran, world.enqueued, base.asked) == ([], [], 1)
+    assert (world.ran, world.enqueued, base.asked <= 1) == ([], [], True)
 
 
 @_named([*_RUNS, _called_malformed])
@@ -857,7 +859,7 @@ async def test_a_gate_past_the_deadline_hides_the_tool_and_logs(
     world = _world(gate, flavour, dispatch_timeout=0.2)
     hidden = await route(world)
     assert gate.waited == 0, "the answer waited for the hook"
-    assert (world.ran, world.charged, world.enqueued, gate.asked) == ([], [], [], 1)
+    assert (world.ran, world.charged, world.enqueued, gate.asked <= 1) == ([], [], [], True)
     records = [record for record in caplog.records if "tool_gate" in record.getMessage()]
     assert len(records) == 1
     record = records[0]
@@ -947,7 +949,7 @@ async def test_a_hook_that_answers_late_changes_no_answer(late: str, held: Any) 
     await _thread_free()
 
     assert await async_call.handle_tools_call_async(params, context) == first
-    assert (world.ran, hook.asked) == ([], 1)
+    assert (world.ran, hook.asked <= 1) == ([], True)
 
 
 @pytest.mark.parametrize("name", [None, 7, ["hidden"]])
