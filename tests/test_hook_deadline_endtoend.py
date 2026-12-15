@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from asgiref.sync import sync_to_async
+from django.core.handlers.asgi import ASGIHandler
 from django.test import AsyncClient, override_settings
 from django_service_specs import (
     AdditionalInputRequired,
@@ -172,8 +173,10 @@ class _World:
         self.charged += 1
         return None
 
-    async def asks(self, method: str, params: dict[str, Any], *, era: str = MODERN) -> _Answer:
-        """What ``method`` is answered: a JSON body, or a stream's first frame."""
+    def request(
+        self, method: str, params: dict[str, Any], *, era: str = MODERN
+    ) -> tuple[dict[str, str], str]:
+        """The headers and the JSON body of a call to ``method``."""
         headers = {"Mcp-Protocol-Version": era}
         if era == MODERN:
             capabilities = {"extensions": {TASKS_EXTENSION_ID: {}}, "elicitation": {}}
@@ -185,10 +188,15 @@ class _World:
             headers["Mcp-Method"] = method
             if method in _NAMED_IN_HEADER:
                 headers["Mcp-Name"] = params[_NAMED_IN_HEADER[method]]
+        return headers, json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+
+    async def asks(self, method: str, params: dict[str, Any], *, era: str = MODERN) -> _Answer:
+        """What ``method`` is answered: a JSON body, or a stream's first frame."""
+        headers, body = self.request(method, params, era=era)
         with override_settings(ROOT_URLCONF=urlconf_for(self.server, is_async=True)):
             response = await AsyncClient().post(
                 "/mcp/",
-                data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}),
+                data=body,
                 content_type="application/json",
                 headers=headers,
             )
@@ -436,6 +444,57 @@ async def test_an_expired_deadline_logs_one_record_naming_the_method(
     assert levels == [("ERROR", False) if gated else ("WARNING", True)]
     assert ("dispatch deadline" in json.dumps(answer.body)) is not gated
     assert not {"row://7", "nobody"} & set(logged[0].getMessage().split())
+
+
+@pytest.mark.parametrize("common", [False, True])
+async def test_a_late_hooks_answer_is_sent_at_once_unless_middleware_needs_the_thread(
+    common: bool, hook: Any
+) -> None:
+    held = hook({})
+    world = _World(held, config={"dispatch_timeout": 0.1})
+    headers, body = world.request("tools/list", {})
+    wire = [(k.lower().encode(), v.encode()) for k, v in {**headers, "Host": "testserver"}.items()]
+    scope = {
+        "type": "http",
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/mcp/",
+        "query_string": b"",
+        "headers": [(b"content-type", b"application/json"), *wire],
+        "server": ("testserver", 80),
+    }
+    delivered, sent, returned_at_send = asyncio.Event(), asyncio.Event(), []
+
+    async def receive() -> dict[str, Any]:
+        if not delivered.is_set():
+            delivered.set()
+            return {"type": "http.request", "body": body.encode(), "more_body": False}
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable")
+
+    async def send(event: dict[str, Any]) -> None:
+        if event["type"] == "http.response.start":
+            returned_at_send.append(held.returned)
+            sent.set()
+
+    middleware = ["django.middleware.common.CommonMiddleware"] if common else []
+    with override_settings(
+        ROOT_URLCONF=urlconf_for(world.server, is_async=True), MIDDLEWARE=middleware
+    ):
+        app = asyncio.ensure_future(ASGIHandler()(scope, receive, send))
+        try:
+            await asyncio.wait_for(sent.wait(), 1.0)
+            sent_while_held = True
+        except asyncio.TimeoutError:  # noqa: UP041
+            sent_while_held = False
+        held.release.set()
+        try:
+            await asyncio.wait_for(app, 3.0)
+        finally:
+            app.cancel()
+    assert sent_while_held is not common
+    assert returned_at_send == [1 if common else 0]
 
 
 # ----- and nothing else does -----
