@@ -30,6 +30,7 @@ from django_spec_mcp.handlers.tasks_utils import (
 from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
+from django_spec_mcp.handlers.utils import answer_in_time
 from django_spec_mcp.observability.get_logger import get_logger
 from django_spec_mcp.protocol.types.implementation import Implementation
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
@@ -365,7 +366,15 @@ class AsyncStreamableHttpView(View):
         )
         if requested.task_ids and not declares_tasks_extension(context):
             return modern_refusal(missing_capability_error(), message.id)
-        granted, topics = await acall(grant_subscription, requested, context)
+        if context.caller_hooks.call_context_base is None:
+            decided: Any = await acall(grant_subscription, requested, context)
+        else:
+            decided = await answer_in_time(
+                context, message.method, grant_subscription, requested, context
+            )
+        if isinstance(decided, JsonRpcError):
+            return modern_refusal(decided, message.id)
+        granted, topics = decided
         return build_subscription_stream(
             broker=broker,
             topics=topics,

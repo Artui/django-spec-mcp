@@ -30,8 +30,8 @@ LOGGING = {
 
 | Level | Events |
 |---|---|
-| `ERROR` | An exception a dispatch raised instead of returning, with its traceback and the request id. The client gets a generic `-32603` `Internal error`, so this record is the only place the exception's text goes |
-| `WARNING` | Session rejections, authentication failures, and every outbound bound that fires (result size, dispatch deadline, page clamp) |
+| `ERROR` | An exception a dispatch raised instead of returning, with its traceback and the request id. The client gets a generic `-32603` `Internal error`, so this record is the only place the exception's text goes. A `tool_gate` that outlasts the deadline on `tools/call` logs here, not as a warning, and hides the tool from that caller |
+| `WARNING` | Session rejections, authentication failures, and every outbound bound that fires (result size, row ceiling, dispatch deadline). A deadline's record names the method, once, and a registered tool's name on `tools/call`, never a caller's arguments |
 | `INFO` | `initialize`, and the protocol era each request selected |
 | `DEBUG` | Per-call dispatch timing and result size |
 

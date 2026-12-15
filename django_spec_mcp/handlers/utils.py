@@ -14,6 +14,7 @@ from django_service_specs import (
     apply_server_arguments,
 )
 
+from django_spec_mcp._compat.acall import acall
 from django_spec_mcp._compat.reject_awaitable import reject_awaitable
 from django_spec_mcp.auth.rate_limits.types.mcp_rate_limit import MCPRateLimit
 from django_spec_mcp.auth.types.token_info import TokenInfo
@@ -426,6 +427,35 @@ async def run_with_deadline(coro: Awaitable[Any], seconds: float | None) -> Any:
     return await asyncio.wait_for(coro, timeout=seconds)
 
 
+def past_deadline(method: str) -> JsonRpcError:
+    """What every method but ``tools/call`` answers past the dispatch deadline, logged once."""
+    logger.warning("%s exceeded the dispatch deadline and was abandoned", method)
+    return JsonRpcError(
+        JsonRpcErrorCode.SERVER_ERROR,
+        "The request exceeded this server's dispatch deadline and was abandoned.",
+    )
+
+
+async def answer_in_time(
+    context: MCPCallContext, method: str, ask: Callable[..., Any], *args: Any
+) -> Any:
+    """``ask`` in a thread, ``past_deadline`` past the deadline; its own timeout still raises."""
+
+    def kept() -> Any:
+        try:
+            return ask(*args)
+        except asyncio.TimeoutError as exc:  # noqa: UP041
+            return exc
+
+    try:
+        answer = await run_with_deadline(acall(kept), context.config.dispatch_timeout)
+    except asyncio.TimeoutError:  # noqa: UP041
+        return past_deadline(method)
+    if isinstance(answer, asyncio.TimeoutError):
+        raise answer
+    return answer
+
+
 def time_left(deadline: float | None, context: MCPCallContext) -> float | None:
     """What the hooks this request asked left of ``deadline``, ``None`` for no deadline."""
     return None if deadline is None else deadline - context.entries.spent
@@ -443,6 +473,7 @@ def span_attrs(binding_name: str, context: MCPCallContext) -> dict[str, Any]:
 
 
 __all__ = [
+    "answer_in_time",
     "catalog_cursor",
     "catalog_page",
     "apply_tool_server_arguments",
@@ -453,6 +484,7 @@ __all__ = [
     "judge_tool_permissions",
     "missing_arguments_message",
     "paged_scope",
+    "past_deadline",
     "prompt_get_answer",
     "rate_limited",
     "render_convention",

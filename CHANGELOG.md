@@ -11,6 +11,47 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+## [0.21.0] — 2026-12-15
+
+### Changed
+
+- **A slow `call_context_base=` or `tool_gate=` hook no longer holds a listing open.** On the
+  async transport only `tools/call` held them to `DISPATCH_TIMEOUT`, so a `tools/list` waited
+  for a slow hook without limit. On a server given the hook that the method asks, these now
+  answer past the setting with the JSON-RPC error `resources/read` gives (`-32000`):
+  - `tools/list`, for either hook, and `resources/list` and `resources/templates/list`, for
+    `call_context_base=`. The limit covers the whole request, slow permissions and conditions
+    included, and the answer is never the entries found so far.
+  - the opening of a `subscriptions/listen`, for `call_context_base=`. No stream opens. An open
+    stream still ends by `SUBSCRIPTION_MAX_SECONDS` alone.
+  - `tasks/update`, for either hook, whose limit covers the hooks alone. Nothing is written and
+    the task stays `input_required`, so the client can send the same answer again. A slow gate
+    is this error here and in `tools/list`, not a hidden tool.
+
+  When upgrading: if you give a server either hook and a listing takes longer than
+  `DISPATCH_TIMEOUT` (60 s by default), clients now get an error where they waited for a list.
+  Make the hook or the check quicker, or raise the setting. A server with neither hook answers
+  these methods as before, however slow a permission or a condition is, and so do the sync
+  view and the in-process calls.
+
+- **A request past `DISPATCH_TIMEOUT` is logged.** On the async transport an expired deadline
+  answered the client and logged nothing, though the observability page promises a `WARNING` for
+  every outbound bound that fires. Each expiry now logs one `WARNING` through the package's
+  logger, naming the method (and the tool, for a registered one, on `tools/call`) and nothing
+  the caller sent: `tools/list`, the listings, `subscriptions/listen`, `tasks/update`,
+  `resources/read`, `prompts/get`, `completion/complete` and `tools/call`, for a slow dispatch
+  or a slow `call_context_base=`. A slow `tool_gate=` on `tools/call` keeps its one `ERROR`
+  record. The answers on the wire do not change.
+
+### Documentation
+
+- **What `DISPATCH_TIMEOUT` covers, and when its answer arrives.** The docs promised an answer
+  at the limit. With middleware that runs a synchronous response step, Django's
+  `CommonMiddleware` for one, the answer waits until the slow work ends. The behaviour is not
+  new; [the performance page](https://artui.github.io/django-spec-mcp/performance/#when-the-timeout-answer-arrives)
+  has the measurement and the remedy, a timeout on the slow work itself: a database statement
+  timeout for a query, which does nothing for an HTTP call.
+
 ## [0.20.0] — 2026-12-15
 
 ### Added
@@ -1319,7 +1360,8 @@ carries; releases up to 0.54.0 are in
   running. The worker's run now enters below that decision. A client that did
   not declare the extension is still refused `-32021` by a `REQUIRED` tool.
 
-[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/Artui/django-spec-mcp/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/Artui/django-spec-mcp/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/Artui/django-spec-mcp/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/Artui/django-spec-mcp/compare/v0.17.0...v0.18.0

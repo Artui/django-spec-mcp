@@ -58,7 +58,8 @@ class MCPConfig:
     """Wall-clock ceiling, in seconds, on one dispatch. **Async transport only**,
     and it does **not** reclaim the worker — a thread in a driver's socket read
     is not interruptible. On ``tools/call`` the ``call_context_base`` and ``tool_gate``
-    hooks share it, held to this value alone. ``None`` disables; per-binding overrides
+    hooks share it, held to this value alone; the other methods that ask a hook are held to
+    it when one is set. ``None`` disables; per-binding overrides
     win for the dispatch."""
 
     page_size: int

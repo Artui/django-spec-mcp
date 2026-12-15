@@ -153,7 +153,10 @@ happens to live.
   target in `_present_for_agent`, and `call_kernel_tool`, which has no `MCPCallContext`.
   An async `tools/call` awaits `gate_in_time` first, so `tool_named` reads its verdict. A
   hook past the deadline holds the request's one sync thread, so **nothing between it and
-  the answer may hop to a thread**, and what it answers late is never kept.
+  the answer may hop to a thread**, and what it answers late is never kept. **Every other
+  async method that asks a hook goes through `answer_in_time`** (`handlers/utils.py`) when
+  that hook is set, and only then; past the deadline it answers `past_deadline()` for the
+  whole request. One that also writes, `tasks/update`, bounds the hooks alone.
 - `present` — every payload of a tool or a kernel resource, and `cut_result`
   (`handlers/cut_result.py`) is asked about each before anything encodes, measures or
   stores it: in `_present_for_agent` for a tool, in `read_kernel_resource*` for a read.
@@ -219,7 +222,7 @@ covered.
 | In-process `call_tool` (`call_kernel_tool.py`) | `dispatch` |
 | In-process `acall_tool` (`handle_tools_call_async.py` → `run_kernel_tool_async.py`) | `adispatch` |
 | A task's worker (`tasks/run_task.py`, re-entering `handle_tools_call` below the task decision) | `dispatch` |
-| An answer resuming a waiting task (`handle_tasks_update.py` → `admit_task_call.py`) | none: the checks task creation asks; the worker's re-run dispatches |
+| An answer resuming a waiting task (`handle_tasks_update*.py` → `admit_task_call.py`) | none: the checks task creation asks; the worker's re-run dispatches |
 | `resources/read` of a kernel resource (`read_kernel_resource*.py`) | `dispatch` / `adispatch` |
 | `resources/read` of a view (`handle_resources_read*.py`) | **direct** `run_selector` |
 | `prompts/get` (`handle_prompts_get*.py`) | **direct** call of `render` |

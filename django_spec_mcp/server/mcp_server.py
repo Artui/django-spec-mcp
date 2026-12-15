@@ -186,7 +186,11 @@ class MCPServer:
     thread on the async transport, so it may query. One that raises, or returns anything
     but a ``Mapping``, fails the request with ``ImproperlyConfigured``. One that outlasts
     ``DISPATCH_TIMEOUT`` on an async ``tools/call`` gets the call the result a slow
-    dispatch gets; what time it took comes out of the dispatch's.
+    dispatch gets; what time it took comes out of the dispatch's. On an async listing, a
+    ``tasks/update`` or the opening of a ``subscriptions/listen`` it gets the whole request
+    the JSON-RPC error a slow ``resources/read`` gets, with nothing written.
+    Middleware with a synchronous response step holds any of these answers back
+    [until the slow work ends][when-the-timeout-answer-arrives].
 
     Which tools a caller may know of is ``tool_gate=``, called with a tool's binding and
     the ``call_context`` a call of that tool runs under, whose ``action`` is its name:
@@ -202,8 +206,9 @@ class MCPServer:
     about every tool on every listing, so read an entry rather than query. One that
     raises, or returns anything but a ``bool``, hides the tool and logs why, and so does
     one slower than what is left of ``DISPATCH_TIMEOUT`` on an async ``tools/call``: until
-    it is quicker, a caller it would admit is told the tool is unknown. It must be a
-    plain ``def``. With a gate every ``tools/list`` page is ``private``.
+    it is quicker, a caller it would admit is told the tool is unknown. On an async
+    ``tools/list`` or ``tasks/update`` it hides nothing and the whole request is an error.
+    It must be a plain ``def``. With a gate every ``tools/list`` page is ``private``.
 
     What a caller may read of a result is ``result_cut=``, called with the tool's or the
     resource's binding, the presented payload and the ``call_context`` the call ran under.
