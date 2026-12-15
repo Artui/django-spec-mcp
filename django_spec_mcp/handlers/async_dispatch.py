@@ -16,7 +16,7 @@ from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.utils import answer_in_time, past_deadline, run_with_deadline
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 
-_RESOURCE_LISTINGS = frozenset({"resources/list", "resources/templates/list"})
+_RESOURCE_LISTINGS: frozenset[str] = frozenset({"resources/list", "resources/templates/list"})
 
 
 async def adispatch(

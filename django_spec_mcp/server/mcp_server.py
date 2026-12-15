@@ -189,6 +189,8 @@ class MCPServer:
     dispatch gets; what time it took comes out of the dispatch's. On an async listing, a
     ``tasks/update`` or the opening of a ``subscriptions/listen`` it gets the whole request
     the JSON-RPC error a slow ``resources/read`` gets, with nothing written.
+    Middleware with a synchronous response step holds any of these answers back
+    [until the slow work ends][when-the-timeout-answer-arrives].
 
     Which tools a caller may know of is ``tool_gate=``, called with a tool's binding and
     the ``call_context`` a call of that tool runs under, whose ``action`` is its name:
