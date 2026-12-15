@@ -30,6 +30,7 @@ from django_service_specs import (
     UnknownArguments,
     UnsetType,
     check_seeds,
+    filter_set_parameters,
     kernel_spec,
     server_owned_keys,
     spec_description,
@@ -58,6 +59,7 @@ from django_spec_mcp.handlers.offered_tools import (
     declares_operation_conditions,
     unavailable_tools,
 )
+from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
 from django_spec_mcp.handlers.unmappable_exceptions import UNMAPPABLE_EXCEPTIONS
@@ -161,6 +163,74 @@ class MCPServer:
     client argument cannot occupy it, and a spec read or a URI-template
     variable naming it is refused at registration.
 
+    What a callable handed only the ``call_context`` may know about the caller -- a
+    FilterSet's ``filters_for_call``, a Validator's ``parameters`` -- is
+    ``call_context_base=``, called with the request and the caller's
+    [`TokenInfo`][django_spec_mcp.auth.types.token_info.TokenInfo]. It returns the
+    entries every ``call_context`` built for that caller starts from:
+
+        server = MCPServer(
+            call_context_base=lambda request, token: {
+                "sees_customers": token.has_scope("invoices:customers"),
+            },
+        )
+
+    It is asked once per request, on first use, and once more in a task's worker. Read
+    an entry with ``.get``, and let a missing one mean the narrow set: registration
+    describes a tool to no caller, and so do the schemas in ``tools/list`` unless the
+    ``PER_CALLER_TOOL_SCHEMAS`` setting is on. With it each ``inputSchema`` is described
+    under the ``call_context`` the caller's own call runs under, every page is
+    ``private``, and a description that raises fails that page. ``token.raw`` is ``None``
+    in a worker and in an in-process call. ``request``, ``action`` and the transport stamp
+    are the server's, whatever the hook returns. It must be a plain ``def``, run in a
+    thread on the async transport, so it may query. One that raises, or returns anything
+    but a ``Mapping``, fails the request with ``ImproperlyConfigured``. One that outlasts
+    ``DISPATCH_TIMEOUT`` on an async ``tools/call`` gets the call the result a slow
+    dispatch gets; what time it took comes out of the dispatch's.
+
+    Which tools a caller may know of is ``tool_gate=``, called with a tool's binding and
+    the ``call_context`` a call of that tool runs under, whose ``action`` is its name:
+
+        def gate(binding, call_context):
+            return binding.name != "invoices.void" or call_context.get("is_manager", False)
+
+        server = MCPServer(call_context_base=entries, tool_gate=gate)
+
+    A tool it answers ``False`` for is in no listing, ``always_listed=True`` or not, and a
+    call of it is answered as one of a name nothing is registered under, over either
+    transport, in process and in a task's worker. A link to it names no tool. It is asked
+    about every tool on every listing, so read an entry rather than query. One that
+    raises, or returns anything but a ``bool``, hides the tool and logs why, and so does
+    one slower than what is left of ``DISPATCH_TIMEOUT`` on an async ``tools/call``: until
+    it is quicker, a caller it would admit is told the tool is unknown. It must be a
+    plain ``def``. With a gate every ``tools/list`` page is ``private``.
+
+    What a caller may read of a result is ``result_cut=``, called with the tool's or the
+    resource's binding, the presented payload and the ``call_context`` the call ran under.
+    It returns the payload to send:
+
+        def cut(binding, payload, call_context):
+            if call_context.get("sees_customers"):
+                return payload
+            for row in payload if isinstance(payload, list) else [payload]:
+                row.pop("customer", None)
+            return payload
+
+        server = MCPServer(call_context_base=entries, result_cut=cut)
+
+    It is asked about every tool's result, over either transport, in process and in a
+    task's worker, and about every ``resources/read`` of a spec; not about an interactive
+    view, a ``None``, an error result, an exception's text, a completion's values or a
+    prompt's text: a completer and a prompt's render are handed the request, not the
+    ``call_context``, and narrow by it themselves. It is handed a copy it may
+    change: the list of rows, never the page around them, or one mapping; or the
+    ``FileResult`` itself, unread. The answer keeps that shape, every row in its place. A
+    link in a row's ``affordances`` loses ``tool`` and ``arguments`` when the cut removed
+    or changed a field it reads. One that raises, or returns another shape, fails the
+    request with ``ImproperlyConfigured`` and sends no row. It must be a plain ``def``. An
+    output schema requires every field, so with a cut only a tool registered with
+    ``include_output_schema=True`` advertises one, and the cut owes it those fields.
+
     What the server tells a model in its own words -- the handle description and
     line, a paged tool's scope sentence, the missing-argument message -- is
     ``conventions=``, an
@@ -209,6 +279,12 @@ class MCPServer:
         pool_seeds: PoolSeeds = DEFAULT_POOL_SEEDS,
         conventions: AgentConventions | None = None,
         exception_map: Mapping[type[Exception], ExceptionHandler] | None = None,
+        call_context_base: Callable[[HttpRequest, TokenInfo], Mapping[str, Any]] | None = None,
+        tool_gate: Callable[[KernelToolBinding, Mapping[str, Any]], bool] | None = None,
+        result_cut: (
+            Callable[[KernelToolBinding | KernelResourceBinding, Any, Mapping[str, Any]], Any]
+            | None
+        ) = None,
         url_namespace: str = "mcp",
     ) -> None:
         # Identity is resolved once, here, so the instance is the single source of truth.
@@ -224,6 +300,8 @@ class MCPServer:
         self.title: str | None = self._server_info.title
         self.description: str | None = description
         self._config: MCPConfig = config if config is not None else build_mcp_config()
+        if result_cut is not None:
+            self._config = replace(self._config, include_output_schema=False)
         self._url_namespace: str = url_namespace
         self._tools: ToolRegistry = ToolRegistry(pool_seeds=pool_seeds)
         self._resources: ResourceRegistry = ResourceRegistry()
@@ -244,6 +322,9 @@ class MCPServer:
         )
         self._exception_map: Mapping[type[Exception], ExceptionHandler] = MappingProxyType(
             _checked_exception_map(exception_map)
+        )
+        self._caller_hooks: CallerHooks = CallerHooks(
+            call_context_base=call_context_base, tool_gate=tool_gate, result_cut=result_cut
         )
         self._task_executor: TaskExecutor | None = task_executor
         self._task_store: TaskStore | None
@@ -275,6 +356,7 @@ class MCPServer:
         include_output_schema: bool | None = None,
         task_policy: TaskPolicy = TaskPolicy.FORBIDDEN,
         invalidates: tuple[str, ...] | list[str] = (),
+        invalidates_may_reveal_cut_fields: bool = False,
         paginate: bool = False,
         max_page_size: int | None | UnsetType = UNSET,
         include_total: bool | UnsetType = UNSET,
@@ -308,6 +390,14 @@ class MCPServer:
         ``hasNext`` on each page of a ``paginate=True`` tool, and into its
         ``outputSchema``; ``UNSET`` defers to ``INCLUDE_TOTAL``. Given on any other
         tool, it is refused.
+
+        ``invalidates_may_reveal_cut_fields=True`` renders this tool's ``invalidates``
+        addresses from the result before the server's ``result_cut``. By default an address
+        naming a field the cut took out is announced only when the caller's arguments fill
+        it. Opted in, it is announced with the field's own value, and a caller who may
+        not read the field learns that value by watching the address it guessed and calling
+        the tool. The answer is cut either way, and a server with no ``result_cut``
+        announces the same addresses. Refused on a tool with no ``invalidates``.
 
         A ``LIST`` selector tool registered without ``paginate=True`` warns
         ``UnboundedListWarning``, and ``REQUIRE_LIST_PAGINATION`` refuses it. A
@@ -379,6 +469,7 @@ class MCPServer:
             include_output_schema=include_output_schema,
             task_policy=task_policy,
             invalidates=invalidates,
+            invalidates_may_reveal_cut_fields=invalidates_may_reveal_cut_fields,
             paginate=paginate,
             max_page_size=max_page_size,
             include_total=include_total,
@@ -412,6 +503,7 @@ class MCPServer:
         include_output_schema: bool | None = None,
         task_policy: TaskPolicy = TaskPolicy.FORBIDDEN,
         invalidates: tuple[str, ...] | list[str] = (),
+        invalidates_may_reveal_cut_fields: bool = False,
         paginate: bool = False,
         max_page_size: int | None | UnsetType = UNSET,
         include_total: bool | UnsetType = UNSET,
@@ -451,6 +543,7 @@ class MCPServer:
             include_output_schema=include_output_schema,
             task_policy=task_policy,
             invalidates=tuple(invalidates),
+            invalidates_may_reveal_cut_fields=invalidates_may_reveal_cut_fields,
             paginate=paginate,
             max_page_size=max_page_size,
             include_total=include_total,
@@ -584,13 +677,11 @@ class MCPServer:
         spec sets or deletes changes the copy alone. With no ``request``, a
         minimal ``POST`` ``HttpRequest`` bearing ``user`` is synthesised.
 
-        Raises ``KeyError`` when no tool is registered under ``name``.
+        Raises ``KeyError`` when no tool is registered under ``name``, and the same one
+        when the server's ``tool_gate`` hides it from ``user``.
         """
-        binding = self._tools.get(name)
-        if binding is None:
-            raise KeyError(f"No tool registered under {name!r}.")
         return call_kernel_tool(
-            binding,
+            name,
             arguments or {},
             user=user,
             request=request,
@@ -599,6 +690,7 @@ class MCPServer:
             pool_seeds=self._pool_seeds,
             request_classes=self._request_classes,
             exception_map=self._exception_map,
+            caller_hooks=self._caller_hooks,
             tools=self._tools,
         )
 
@@ -625,6 +717,7 @@ class MCPServer:
         ``scopes`` are the caller's granted scopes; pass them so a tool
         registered with ``scopes=`` is visible under
         ``FILTER_LISTINGS_BY_PERMISSIONS`` exactly as it would be on the wire.
+        A tool the server's ``tool_gate`` hides from ``user`` is never listed.
         A tool whose operation-scope ``affordances`` condition is unmet for
         ``user`` right now is left out, as on the wire, unless
         ``include_unavailable=True``, which lists every tool the caller may see
@@ -657,8 +750,9 @@ class MCPServer:
         """Async ``list_tools`` — safe to call from an event loop.
 
         Listing itself is pure Python, but the per-caller permission filter
-        (``FILTER_LISTINGS_BY_PERMISSIONS``) and a tool's operation-scope
-        ``affordances`` condition may each run a DB-backed check, which raises
+        (``FILTER_LISTINGS_BY_PERMISSIONS``), a tool's operation-scope
+        ``affordances`` condition and, under ``PER_CALLER_TOOL_SCHEMAS``, a FilterSet's
+        or a Validator's declaration may each run a DB-backed check, which raises
         ``SynchronousOnlyOperation`` when reached synchronously from within an
         event loop. The whole sync handler therefore runs in Django's
         thread-sensitive executor.
@@ -681,9 +775,10 @@ class MCPServer:
         Maps each omitted tool's name to the operation-scope ``Affordance`` whose
         condition is unmet: its ``code`` and its ``reason``, the sentence written
         for people and models alike. The answer comes from the same pass ``tools/list`` makes,
-        over the same tools the caller may see (``FILTER_LISTINGS_BY_PERMISSIONS``
-        included), so a name is here exactly when the listing omits it, and a
-        tool hidden from this caller is never named with its reason.
+        over the same tools the caller may see (the server's ``tool_gate`` and
+        ``FILTER_LISTINGS_BY_PERMISSIONS`` included), so a name is here exactly when
+        the listing omits it, and a tool hidden from this caller is never named with its
+        reason.
 
         For an in-process consumer that lists once with
         ``include_unavailable=True`` and asks this each step: it offers its model
@@ -712,8 +807,11 @@ class MCPServer:
         tools declares an operation-scope condition answers ``{}`` without the
         hop: that is decided from the declarations alone, and a consumer asking
         on every model step should not pay a thread switch per step to learn it.
+        With a ``tool_gate`` it always hops: skipping the pass for some tools alone
+        would tell a hidden tool's condition from none.
         """
-        if not declares_operation_conditions(self._tools.all()):
+        declared = declares_operation_conditions(self._tools.all())
+        if self._caller_hooks.tool_gate is None and not declared:
             return {}
         return await sync_to_async(self.unavailable_tools, thread_sensitive=True)(
             user=user, request=request, scopes=scopes
@@ -859,6 +957,7 @@ class MCPServer:
             pool_seeds=self._pool_seeds,
             conventions=self._conventions,
             exception_map=self._exception_map,
+            caller_hooks=self._caller_hooks,
             enforce_rate_limits=enforce_rate_limits,
             in_task_worker=in_task_worker,
         )
@@ -1416,6 +1515,7 @@ class MCPServer:
             pool_seeds=self._pool_seeds,
             conventions=self._conventions,
             exception_map=self._exception_map,
+            caller_hooks=self._caller_hooks,
             server_info=self._server_info,
             instructions=self.description,
             config=self._config,
@@ -1567,13 +1667,16 @@ def _as_called(
 def _demanding(
     spec: KernelServiceSpec | KernelSelectorSpec, bound: frozenset[str]
 ) -> KernelServiceSpec | KernelSelectorSpec:
-    """``spec`` with each of its own reads named in ``bound`` required, and declaring no default."""
-    if not bound & spec.reads.names():
+    """``spec`` with each read in ``bound`` required, less those a ``FilterSet`` filter answers."""
+    filter_set = spec.filter_set if isinstance(spec, KernelSelectorSpec) else None
+    answered = filter_set_parameters(filter_set).names() if filter_set is not None else set()
+    marked = bound & spec.reads.names() - set(answered)
+    if not marked:
         return spec
     return spec.derive(
         reads=Parameters.of(
             *(
-                replace(read, required=True, default=UNSET) if read.name in bound else read
+                replace(read, required=True, default=UNSET) if read.name in marked else read
                 for read in spec.reads
             )
         )

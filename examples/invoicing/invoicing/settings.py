@@ -51,4 +51,7 @@ DEFAULT_AUTO_FIELD: str = "django.db.models.BigAutoField"
 SPEC_MCP: dict[str, object] = {
     # Allow any origin in dev. Production deployments must lock this down.
     "ALLOWED_ORIGINS": ["*"],
+    # Each caller's ``tools/list`` shows the arguments its own call takes: the
+    # intern is not offered the amount filters it would be refused.
+    "PER_CALLER_TOOL_SCHEMAS": True,
 }

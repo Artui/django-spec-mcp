@@ -10,8 +10,8 @@ from django_spec_mcp._compat.utils import arun_selector_sync_safe
 from django_spec_mcp.handlers.judge_binding import judge_binding
 from django_spec_mcp.handlers.kernel_utils import (
     KernelAdmission,
+    acaller_context,
     admit_kernel_read,
-    call_context,
     carry_token,
 )
 from django_spec_mcp.handlers.read_kernel_resource_async import read_kernel_resource_async
@@ -72,7 +72,7 @@ async def handle_resources_read_async(
         seeded = seeded_pool(
             user=context.token.user,
             seeds=context.pool_seeds,
-            call_context=call_context(request, binding.name),
+            call_context=await acaller_context(context, binding.name),
         )
         seeded.setdefault("request", request)
         pool: dict[str, Any] = {**vars_, **seeded}

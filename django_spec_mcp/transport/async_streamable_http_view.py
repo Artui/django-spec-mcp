@@ -22,11 +22,12 @@ from django_spec_mcp.auth.types.auth_backend import MCPAuthBackend
 from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.handlers.async_dispatch import adispatch
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
-from django_spec_mcp.handlers.kernel_utils import KernelAdmission
+from django_spec_mcp.handlers.kernel_utils import KernelAdmission, base_in_time, gate_in_time
 from django_spec_mcp.handlers.tasks_utils import (
     declares_tasks_extension,
     missing_capability_error,
 )
+from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
 from django_spec_mcp.observability.get_logger import get_logger
@@ -135,6 +136,7 @@ class AsyncStreamableHttpView(View):
     pool_seeds: PoolSeeds = DEFAULT_POOL_SEEDS
     conventions: AgentConventions = AgentConventions()
     exception_map: Mapping[type[Exception], ExceptionHandler] = MappingProxyType({})
+    caller_hooks: CallerHooks = CallerHooks()
 
     @classonlymethod
     def as_view(cls, **initkwargs: Any) -> Callable[..., Any]:
@@ -373,13 +375,17 @@ class AsyncStreamableHttpView(View):
         )
 
     async def _maybe_stream(self, message: Any, context: MCPCallContext) -> HttpResponseBase | None:
-        """Answer with an SSE stream when the client asked to hear about progress."""
+        """A progress stream if asked for; a hook past the deadline still holds the one thread."""
         params: dict[str, Any] | None = params_dict(message.params)
         token: str | int | None = progress_token(params)
-        if token is None:
+        if token is None or message.method != "tools/call":
             return None
 
-        if not await acall(can_report_progress, message.method, params, context):
+        if (
+            not await gate_in_time(params, context)
+            or not can_report_progress(params, context)
+            or not await base_in_time(context)
+        ):
             return None
 
         outcome: JsonRpcError | KernelAdmission | None = await acall(
@@ -429,6 +435,7 @@ class AsyncStreamableHttpView(View):
             pool_seeds=self.pool_seeds,
             conventions=self.conventions,
             exception_map=self.exception_map,
+            caller_hooks=self.caller_hooks,
         )
 
     def _method_not_allowed(self) -> HttpResponse:

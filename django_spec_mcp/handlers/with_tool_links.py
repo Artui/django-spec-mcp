@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from django_service_specs import (
@@ -13,24 +13,31 @@ from django_service_specs import (
 
 from django_spec_mcp.observability import get_logger
 from django_spec_mcp.registry.tool_registry import ToolRegistry
+from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 
 logger = get_logger(__name__)
 
 
-def with_tool_links(spec: ServiceSpec | SelectorSpec, presented: Any, tools: ToolRegistry) -> Any:
-    """``presented`` with each available link's ``tool`` and ``arguments`` in its entry."""
+def with_tool_links(
+    spec: ServiceSpec | SelectorSpec,
+    presented: Any,
+    tools: ToolRegistry,
+    shown: Callable[[KernelToolBinding], bool],
+) -> Any:
+    """``presented`` with ``tool`` and ``arguments`` on each available link to a ``shown`` tool."""
     if not link_bindings(spec):
         return presented
     named: dict[str, tuple[str, frozenset[str]] | None] = {}
     if isinstance(presented, list | tuple):
-        return [_linked(spec, row, tools, named) for row in presented]
-    return _linked(spec, presented, tools, named)
+        return [_linked(spec, row, tools, shown, named) for row in presented]
+    return _linked(spec, presented, tools, shown, named)
 
 
 def _linked(
     spec: ServiceSpec | SelectorSpec,
     row: Any,
     tools: ToolRegistry,
+    shown: Callable[[KernelToolBinding], bool],
     named: dict[str, tuple[str, frozenset[str]] | None],
 ) -> Any:
     if not isinstance(row, Mapping) or AFFORDANCES_KEY not in row:
@@ -40,7 +47,7 @@ def _linked(
         if not link["available"]:
             continue
         if name not in named:
-            named[name] = _tool_of(link["spec"], name, tools)
+            named[name] = _tool_of(link["spec"], name, tools, shown)
         target = named[name]
         if target is None:
             continue
@@ -50,13 +57,19 @@ def _linked(
     return {**row, AFFORDANCES_KEY: entries}
 
 
-def _tool_of(target: Any, name: str, tools: ToolRegistry) -> tuple[str, frozenset[str]] | None:
+def _tool_of(
+    target: Any, name: str, tools: ToolRegistry, shown: Callable[[KernelToolBinding], bool]
+) -> tuple[str, frozenset[str]] | None:
     try:
         binding = tools.binding_of(target)
     except ValueError as exc:
         logger.warning("Affordance %r links to no one tool, so it names none: %s", name, exc)
         return None
-    return None if binding is None else (binding.name, binding.server_arguments.names())
+    if binding is None:
+        return None
+    if not shown(binding):
+        return None
+    return binding.name, binding.server_arguments.names()
 
 
 __all__ = ["with_tool_links"]

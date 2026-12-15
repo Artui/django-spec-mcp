@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from itertools import islice
+from time import monotonic
 from types import MappingProxyType
 from typing import Any
 
@@ -38,11 +40,16 @@ from django_service_specs import (
     spec_output_schema,
 )
 
+from django_spec_mcp._compat.acall import acall
+from django_spec_mcp._compat.reject_awaitable import reject_awaitable
+from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.elicitation.types.resolved_input import ResolvedInput
 from django_spec_mcp.handlers.answer_kernel_refusal import answer_kernel_refusal
 from django_spec_mcp.handlers.answer_mapped_exception import answer_mapped_exception
+from django_spec_mcp.handlers.cut_result import cut_result
 from django_spec_mcp.handlers.exception_handler_for import exception_handler_for
+from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
 from django_spec_mcp.handlers.types.kernel_input_round import KernelInputRound
@@ -54,6 +61,8 @@ from django_spec_mcp.handlers.utils import (
     resource_ceiling,
     resource_not_found_code,
     resource_read_answer,
+    run_with_deadline,
+    time_left,
     validation_error_data,
 )
 from django_spec_mcp.handlers.with_tool_links import with_tool_links
@@ -94,6 +103,10 @@ _PRESENTED_BY: str = "the spec's presenter (or its selector, when it declares no
 _DENIALS: tuple[type[DispatchError], ...] = (NotPermitted, PrincipalUnavailable)
 
 
+# Sent to a task's client as its ``status_message``, so it carries nothing of the cause.
+_BASE_FAULT: str = "The server's call_context_base failed, or returned something not a Mapping."
+
+
 @dataclass(frozen=True)
 class KernelAdmission:
     """A kernel call its spec's class-level checks admitted, as ``dispatch`` is to run it."""
@@ -114,14 +127,162 @@ class KernelPageRequest:
     include_total: bool = False
 
 
-def call_context(request: Any, action: str) -> dict[str, Any]:
-    """The ``call_context`` one kernel dispatch receives."""
-    return build_call_context(MCP_TRANSPORT, request=request, action=action)
+def call_context(
+    request: Any, action: str, *, base: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """The ``call_context`` one kernel dispatch receives, over the caller's ``base`` entries."""
+    return build_call_context(MCP_TRANSPORT, base=base, request=request, action=action)
+
+
+def ask_call_context_base(
+    hook: Callable[[Any, TokenInfo], Any] | None, request: Any, token: TokenInfo
+) -> dict[str, Any] | None:
+    """What a server's ``call_context_base`` answers for a caller, a failure of it a fault."""
+    if hook is None:
+        return None
+    try:
+        answer = reject_awaitable(
+            hook(request, token),
+            call="call_context_base",
+            remedy="Make it a plain 'def'; the async transport runs it in a thread.",
+            hazard="its entries would be missing from every call_context.",
+        )
+        if not isinstance(answer, Mapping):
+            raise TypeError(f"It returned {type(answer).__name__}, not a Mapping.")
+        return dict(answer)
+    except Exception as exc:
+        raise ImproperlyConfigured(_BASE_FAULT) from exc
+
+
+def caller_context(context: MCPCallContext, action: str) -> dict[str, Any]:
+    """The ``call_context`` ``action`` is asked and run under for this request's caller."""
+    request = carry_token(context.http_request, context.token)
+    slot = context.entries
+    if slot.answer is None:
+        hook = context.caller_hooks.call_context_base
+        slot.answer = ask_call_context_base(hook, request, context.token)
+    return call_context(request, action, base=slot.answer)
+
+
+async def acaller_context(context: MCPCallContext, action: str) -> dict[str, Any]:
+    """``caller_context`` from an event loop, in a thread when there is a hook to ask."""
+    if context.caller_hooks.call_context_base is None:
+        return caller_context(context, action)
+    return await acall(caller_context, context, action)
 
 
 def tool_call_context(binding: Any, context: MCPCallContext) -> dict[str, Any]:
     """The ``call_context`` a ``tools/call`` over the wire runs ``binding`` under."""
-    return call_context(carry_token(context.http_request, context.token), binding.name)
+    return caller_context(context, binding.name)
+
+
+def admits_tool(
+    hook: Callable[[KernelToolBinding, Mapping[str, Any]], Any] | None,
+    binding: KernelToolBinding,
+    asked_under: Mapping[str, Any],
+) -> bool:
+    """Whether a server's ``tool_gate`` shows a caller ``binding``; one that fails hides it."""
+    if hook is None:
+        return True
+    try:
+        answer = reject_awaitable(
+            hook(binding, asked_under),
+            call="tool_gate",
+            remedy="Make it a plain 'def'; the async transport runs it in a thread.",
+            hazard="read as a truth value, it would show every caller the tool.",
+        )
+        if not isinstance(answer, bool):
+            raise TypeError(f"tool_gate returned {type(answer).__name__}, not a bool.")
+    except Exception:
+        logger.exception("tool_gate failed, so tool %r is hidden from this caller", binding.name)
+        return False
+    return answer
+
+
+def tool_named(name: str, context: MCPCallContext) -> KernelToolBinding | None:
+    """The tool ``name`` is to this caller: ``None`` for one the gate hides as for an unknown."""
+    gate = context.caller_hooks.tool_gate
+    if gate is None:
+        return context.tools.get(name)
+    asked_under = caller_context(context, name)
+    binding = context.tools.get(name)
+    if binding is None:
+        return None
+    admitted = context.entries.admitted
+    if name not in admitted:
+        admitted[name] = admits_tool(gate, binding, asked_under)
+    return binding if admitted[name] else None
+
+
+async def _asked_in_time(context: MCPCallContext, ask: Callable[..., Any], *args: Any) -> Any:
+    """``ask`` a hook in a thread, within what the server's deadline has left, and count it."""
+    started = monotonic()
+    try:
+        seconds = time_left(context.config.dispatch_timeout, context)
+        return await run_with_deadline(acall(ask, *args), seconds)
+    finally:
+        context.entries.spent += monotonic() - started
+
+
+async def base_in_time(context: MCPCallContext) -> bool:
+    """Ask ``call_context_base`` once, a late answer never kept; ``False`` past the deadline."""
+    hook = context.caller_hooks.call_context_base
+    slot = context.entries
+    if hook is not None and slot.answer is None:
+        request = carry_token(context.http_request, context.token)
+        try:
+            slot.answer = await _asked_in_time(
+                context, ask_call_context_base, hook, request, context.token
+            )
+        except asyncio.TimeoutError:  # noqa: UP041
+            return False
+    return True
+
+
+async def gate_in_time(params: Any, context: MCPCallContext) -> bool:
+    """Ask the gate about the tool ``params`` name; ``False`` when its base is past the deadline."""
+    gate = context.caller_hooks.tool_gate
+    name: Any = params.get("name")
+    if gate is None or not isinstance(name, str):
+        return True
+    if not await base_in_time(context):
+        return False
+    binding = context.tools.get(name)
+    admitted = context.entries.admitted
+    if binding is not None and name not in admitted:
+        asked_under = caller_context(context, name)
+        try:
+            admitted[name] = await _asked_in_time(context, admits_tool, gate, binding, asked_under)
+        except asyncio.TimeoutError:  # noqa: UP041
+            logger.exception(
+                "tool_gate outlasted the dispatch deadline, so tool %r is hidden from this caller",
+                name,
+            )
+            admitted[name] = False
+    return True
+
+
+def resolve_tool_call(
+    params: dict[str, Any], context: MCPCallContext
+) -> tuple[KernelToolBinding, dict[str, Any]] | JsonRpcError:
+    """The ``tools/call`` request both transports start from: the binding it names."""
+    tool_name: Any = params.get("name")
+    if not isinstance(tool_name, str):
+        return JsonRpcError(
+            JsonRpcErrorCode.INVALID_PARAMS, "'name' is required and must be a string"
+        )
+
+    binding = tool_named(tool_name, context)
+    if binding is None:
+        return JsonRpcError(JsonRpcErrorCode.INVALID_PARAMS, f"Unknown tool: {tool_name!r}")
+
+    arguments_raw: Any = params.get("arguments")
+    if arguments_raw is None:
+        arguments_raw = {}
+    if not isinstance(arguments_raw, dict):
+        return JsonRpcError(JsonRpcErrorCode.INVALID_PARAMS, "'arguments' must be an object")
+
+    return binding, arguments_raw
 
 
 def principal_of(user: Any) -> Any:
@@ -356,8 +517,7 @@ def admit_kernel_read(
     binding: KernelResourceBinding, variables: dict[str, str], context: MCPCallContext
 ) -> KernelAdmission | JsonRpcError:
     """``admit_kernel_call`` for a ``resources/read``, a denial as its answer."""
-    request = carry_token(context.http_request, context.token)
-    dispatched = call_context(request, binding.name)
+    dispatched = caller_context(context, binding.name)
     arguments: dict[str, Any]
     try:
         arguments = coerce_flat(binding.spec.parameters(call_context=dispatched), variables)
@@ -402,10 +562,16 @@ def present_tool_result(
     result: DispatchResult,
     page: KernelPageRequest | None,
     tools: ToolRegistry,
+    *,
+    caller_hooks: CallerHooks,
+    call_context: Mapping[str, Any],
+    show_uncut: Callable[[Any], None] | None = None,
 ) -> Any:
     """``result`` presented for an agent, as one page when the tool paginates."""
     if page is None:
-        presented = _present_for_agent(binding, result, tools)
+        presented = _present_for_agent(
+            binding, result, tools, caller_hooks, call_context, show_uncut
+        )
         if presented is None and _presents_a_list(binding):
             return []
         return presented
@@ -416,16 +582,32 @@ def present_tool_result(
         max_page_size=page.max_page_size,
         include_total=page.include_total,
     )
-    rows = _present_for_agent(binding, replace(result, value=output.items), tools)
+    rows = _present_for_agent(
+        binding, replace(result, value=output.items), tools, caller_hooks, call_context
+    )
     return output.envelope(rows)
 
 
 def _present_for_agent(
-    binding: KernelToolBinding, result: DispatchResult, tools: ToolRegistry
+    binding: KernelToolBinding,
+    result: DispatchResult,
+    tools: ToolRegistry,
+    caller_hooks: CallerHooks,
+    call_context: Mapping[str, Any],
+    show_uncut: Callable[[Any], None] | None = None,
 ) -> Any:
-    """``present_for_audience``, with each row's tool links added before the projection."""
-    presented = with_tool_links(binding.spec, present(binding.spec, result), tools)
-    return project_payload(presented, binding.audience_projection)
+    """``present_for_audience`` with tool links, cut; ``show_uncut`` is handed it whole after."""
+
+    def shown(target: KernelToolBinding) -> bool:
+        under = build_call_context(MCP_TRANSPORT, base=call_context, action=target.name)
+        return admits_tool(caller_hooks.tool_gate, target, under)
+
+    presented = with_tool_links(binding.spec, present(binding.spec, result), tools, shown)
+    projected = project_payload(presented, binding.audience_projection)
+    left = cut_result(caller_hooks.result_cut, binding, projected, call_context)
+    if show_uncut is not None:
+        show_uncut(projected)
+    return left
 
 
 def _presents_a_list(binding: KernelToolBinding) -> bool:
@@ -712,14 +894,20 @@ __all__ = [
     "tool_refusal_scene",
     "KernelAdmission",
     "KernelPageRequest",
+    "acaller_context",
     "admit_kernel_call",
     "admit_kernel_read",
     "admit_kernel_tool_call",
+    "admits_tool",
     "admits_without_arguments",
+    "ask_call_context_base",
     "bound_unpaginated_rows",
     "call_context",
+    "base_in_time",
+    "caller_context",
     "carry_token",
     "copy_request",
+    "gate_in_time",
     "invalid_arguments_error",
     "not_found_result",
     "on_the_wire",
@@ -727,9 +915,11 @@ __all__ = [
     "principal_of",
     "present_tool_result",
     "resource_read_result",
+    "resolve_tool_call",
     "resource_refusal",
     "seat",
     "tool_call_context",
+    "tool_named",
     "tool_result",
     "unguarded_grant",
 ]

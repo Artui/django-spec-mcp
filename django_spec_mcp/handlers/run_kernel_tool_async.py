@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from django_service_specs import DispatchError, FileResult, ServiceError, adispatch
@@ -33,6 +34,7 @@ async def run_kernel_tool_async(
     prior: ResolvedInput,
     context: MCPCallContext,
     otel_span: Any,
+    show_uncut: Callable[[Any], None],
 ) -> dict[str, Any] | JsonRpcError:
     """Async sibling of ``run_kernel_tool``, through ``adispatch``."""
     dispatched, page = page_request(binding, arguments, context.config)
@@ -84,7 +86,10 @@ async def run_kernel_tool_async(
         conventions=context.conventions,
         exception_map=context.exception_map,
         tools=context.tools,
+        caller_hooks=context.caller_hooks,
+        call_context=admission.call_context,
         span=otel_span,
+        show_uncut=show_uncut,
     )
     if isinstance(payload, ToolResult):
         return payload.to_dict()

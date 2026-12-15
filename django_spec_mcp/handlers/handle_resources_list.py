@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from django_spec_mcp.handlers.is_binding_listable import is_binding_listable
+from django_spec_mcp.handlers.kernel_utils import caller_context
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.utils import catalog_cursor, catalog_page
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
@@ -30,6 +31,7 @@ def handle_resources_list(
                 context.token,
                 config=context.config,
                 pool_seeds=context.pool_seeds,
+                asked_under=caller_context(context, b.name),
             )
         ]
 

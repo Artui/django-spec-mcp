@@ -11,7 +11,7 @@ from django_service_specs import (
     unmet_operation_affordance,
 )
 
-from django_spec_mcp.handlers.kernel_utils import call_context, carry_token, principal_of
+from django_spec_mcp.handlers.kernel_utils import caller_context, principal_of
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 
@@ -54,7 +54,7 @@ def _answer(
 
 def _kernel_unmet(binding: KernelToolBinding, context: MCPCallContext) -> Affordance | None:
     """The first unmet operation condition of a kernel tool, asked as its call asks it."""
-    tool_context = call_context(carry_token(context.http_request, context.token), binding.name)
+    tool_context = caller_context(context, binding.name)
     pool = seeded_pool(
         user=principal_of(context.token.user),
         seeds=context.pool_seeds,

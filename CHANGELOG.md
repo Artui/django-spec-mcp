@@ -11,6 +11,110 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+## [0.20.0] — 2026-12-15
+
+### Added
+
+- **`MCPServer(call_context_base=)` puts a project's own entries in the `call_context`.** A
+  `FilterSet`'s `filters_for_call` and a Validator's `parameters` are handed the
+  `call_context` and nothing else, so neither could tell one caller from another by
+  anything the project knows. The hook takes the request and the caller's `TokenInfo` and
+  returns a `Mapping`, the base of every context built for that caller: tool calls on both
+  views and in process, tasks and their workers, resource reads, completions, resource
+  watches, and the checks a listing asks. It is asked once per request, on first use, in a
+  thread on the async view, and cannot replace `request`, `action` or the transport stamp.
+  On an async `tools/call` it shares the dispatch deadline: the time it takes comes out of
+  what the dispatch gets, and past `DISPATCH_TIMEOUT` the call gets the `timeout` result a
+  slow dispatch gets, the same for a hidden name and, when the server has a `tool_gate=`, an
+  unknown one; with no gate an unknown name is answered as unknown without asking the hook.
+  Registration still describes a tool to no caller, and so do the schemas in `tools/list`
+  unless `PER_CALLER_TOOL_SCHEMAS` is on, so read an entry with `.get` and let a missing
+  one mean the narrow set; `token.raw` is `None` in a worker and in process. A hook that
+  raises, or returns anything but a `Mapping`, fails the request with
+  `ImproperlyConfigured`. A server given no hook builds the contexts it built before.
+- **`MCPServer(tool_gate=)` decides which tools one caller may know of.** A permission
+  refuses a call and so confirms the tool exists, and `always_listed` or an unfiltered
+  listing named it anyway. The gate takes a tool's binding and the `call_context`, whose
+  `action` is that tool's name, and returns a `bool`. A tool it refuses is in no listing,
+  `always_listed=True` included, and a call of it answers exactly as an unknown name does:
+  on both views, with a `progressToken`, in process and in a task's worker, where the task
+  ends `failed`. A link to it names no tool. One that raises, or returns anything but a
+  `bool`, hides the tool and logs why, and so does one that takes an async `tools/call` past
+  `DISPATCH_TIMEOUT`, a deadline it shares with `call_context_base=` and the dispatch. It is
+  asked about every tool on every listing, so read an entry of `call_context_base=` rather
+  than query. Every `tools/list` page of a server with a gate is `private`. A server given
+  no gate lists and answers as before.
+- **`MCPServer(result_cut=)` decides which fields of a result one caller is sent.** Every
+  tool sent every field its spec presents, whoever asked. The hook takes the binding, a
+  copy of the presented payload and the `call_context`, and returns the payload to send.
+  It runs on every tool route (both views, in process, a task's worker) and on
+  `resources/read` of a spec, not on an interactive view. It sees a list tool's rows and
+  keeps their count, and a file unread. A link in a row's `affordances` loses `tool` and
+  `arguments` when the cut removed or changed a field it reads. A cut that raises, or
+  answers with another shape, fails the request with `ImproperlyConfigured`, sends no row
+  and closes the file. A stored task result keeps the cut of the run that made it until
+  `TASK_TTL_MS`, and error text is not cut. With a cut, only a tool registered with
+  `include_output_schema=True` advertises an `outputSchema`, since the schema requires
+  every field. A server given no cut sends the results and schemas it sent before.
+- **`register_tool(..., invalidates_may_reveal_cut_fields=True)` announces an address the cut
+  took a field from.** `invalidates=` is rendered from the result as sent, so under a
+  `result_cut` an address naming a withheld field is not announced and whoever watches it
+  stays stale. That is still the default. A tool that opts in renders its addresses from the
+  result before the cut, on both views, with a `progressToken`, in a task's worker and
+  through `acall_tool`. Its answer, its errors and its stored task result are cut as before,
+  but **a restricted caller can read the withheld value off the notification**, by watching
+  addresses it guesses and calling the tool. A fixed address such as `customers://` needs no
+  opt-in and reveals nothing. Refused on a tool with no `invalidates=`, and refused unless a
+  real `bool`, so a string `"false"` cannot opt in.
+- **`SPEC_MCP["PER_CALLER_TOOL_SCHEMAS"]` lists each caller the arguments its own calls
+  take.** `tools/list` describes every `inputSchema` to no caller, so a filter or a field
+  declared to some callers only was either never offered or offered to all and refused to
+  most. With the setting on, also `build_mcp_config(per_caller_tool_schemas=)`, each tool
+  is described under the `call_context` that caller's call of it runs under, on both views,
+  `list_tools` and `alist_tools`. An argument missing from the schema a caller was listed
+  is refused on its call, unless the tool ignores unknown ones. Every page is then `private`, the opt-in exception to 0.11.0's
+  rule that a listing is the same for everyone. A `FilterSet` or Validator that raises for
+  one caller fails the whole page for that caller. The `outputSchema` does not vary.
+  Registration describes a tool to no caller either way. Off, the default, a listing is
+  what it was, `cacheScope` included.
+
+### Changed
+
+- **Requires `django-service-specs>=0.41.0`.** Building a spec now emits that release's
+  `UntypedProviderOverwriteWarning` when an untyped `kwargs` provider sits beside an
+  optional read or a filter, so a suite that turns warnings into errors fails on one.
+  Annotate the provider's return as a `TypedDict`, take the read by name, or ignore the
+  category.
+
+### Fixed
+
+- **A filter that `filters_for_call` withholds is refused.** This package's 0.19.0 allowed
+  and locked `django-service-specs` 0.40.0, which never asks a `FilterSet`'s
+  `filters_for_call`, so a filter a project withheld from MCP was listed, accepted and
+  run, with no warning. A call sending
+  one now answers `Unknown argument`, and the filter is missing from the tool's
+  `inputSchema`.
+- **A tool can fix the value of a `FilterSet`'s filter.** `ServerArguments(values={"status":
+  "open"})` on a LIST tool whose `filter_set` declares `status` was refused with
+  `Parameters ['status'] are declared by two sources`, in 0.19.0 and before. The server marks
+  each bound read required, and the marked copy of a filter no longer matched the one the
+  kernel builds from the `FilterSet`, so the kernel added the filter a second time. A filter
+  is now left as built: the tool registers, the filter is missing from its `inputSchema`,
+  every call is filtered by the bound value and a caller's own value for it does not win.
+  A range filter is bound by the names the kernel reads it under, `<name>_min` and
+  `<name>_max`.
+  The same holds for a resource's `uri_template` variable named like a filter. A read the
+  author declared is marked and checked as before.
+
+### Documentation
+
+- **The invoicing example shows what one caller may know of and read.** Its clerk's token
+  carries `invoices:amounts` and the intern's does not: `call_context_base=` turns that into
+  one entry, a `FilterSet`'s `filters_for_call` withholds the amount filters,
+  `tool_gate=` hides the money tools, `result_cut=` takes `amount_cents` out of rows and
+  the receipt file, and `PER_CALLER_TOOL_SCHEMAS` lists each caller its own arguments.
+  Its tools no longer advertise an `outputSchema`, which a cut withholds.
+
 ## [0.19.0] — 2026-12-01
 
 ### Added
@@ -1215,7 +1319,8 @@ carries; releases up to 0.54.0 are in
   running. The worker's run now enters below that decision. A client that did
   not declare the extension is still refused `-32021` by a `REQUIRED` tool.
 
-[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/Artui/django-spec-mcp/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/Artui/django-spec-mcp/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/Artui/django-spec-mcp/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/Artui/django-spec-mcp/compare/v0.16.0...v0.17.0

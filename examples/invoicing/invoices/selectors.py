@@ -48,8 +48,7 @@ def find_invoice(*, number: str) -> QuerySet[Invoice]:
     """Backs ``invoices.find``, a RETRIEVE that may find nothing.
 
     Registered with ``allow_none=True``, so a number with no invoice is a
-    successful call whose ``structuredContent`` is ``{}``, and the tool's
-    ``outputSchema`` admits that beside a full row.
+    successful call whose ``structuredContent`` is ``{}``.
     """
     return Invoice.objects.filter(number=number)
 

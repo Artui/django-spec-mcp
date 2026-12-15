@@ -135,7 +135,33 @@ happens to live.
   here stays local: `admits_without_arguments` keeps its early return and its
   `except` clauses, so a call is refused exactly when the listing hides the tool.
 - `build_call_context` — every `call_context` this package builds, through the one
-  builder `call_context` in `handlers/kernel_utils.py`, stamped `MCP_TRANSPORT`.
+  builder `call_context` in `handlers/kernel_utils.py`, stamped `MCP_TRANSPORT`. A context
+  for a caller goes through `caller_context(context, action)`, which sits on it and lays
+  the server's `call_context_base` entries under the stamp, asking that hook once per
+  request; on the event loop it is `acaller_context`, and on an async `tools/call`
+  `base_in_time`, which holds the hook to the dispatch deadline. Call the builder bare only where
+  there is no caller: at registration, and for a listed tool's schema unless
+  `PER_CALLER_TOOL_SCHEMAS` is on, when `kernel_tool_entry` describes it under
+  `caller_context`, as its call is judged, and the page is `private`. `call_kernel_tool`
+  has no `MCPCallContext`, so it asks `ask_call_context_base` itself.
+- `tool_named` (`handlers/kernel_utils.py`) — every lookup of a tool by a name a caller
+  sent or a task holds, asking the server's `tool_gate` through `admits_tool`: `None`
+  for a hidden tool as for an unknown name, so both take the same branch. With a gate it
+  asks the base first, outside the gate's catch. **A new path that names a tool to a
+  caller goes through it**; `context.tools.get` there tells a hidden tool from an unknown
+  one. Three paths ask `admits_tool` themselves: `listable_tool_bindings`, a link's
+  target in `_present_for_agent`, and `call_kernel_tool`, which has no `MCPCallContext`.
+  An async `tools/call` awaits `gate_in_time` first, so `tool_named` reads its verdict. A
+  hook past the deadline holds the request's one sync thread, so **nothing between it and
+  the answer may hop to a thread**, and what it answers late is never kept.
+- `present` — every payload of a tool or a kernel resource, and `cut_result`
+  (`handlers/cut_result.py`) is asked about each before anything encodes, measures or
+  stores it: in `_present_for_agent` for a tool, in `read_kernel_resource*` for a read.
+  **A new path that presents a spec's result goes through it**, or it sends what the
+  server's `result_cut` withholds. One reader gets the uncut payload: `render_uncut`
+  (`handlers/invalidation_dispatch.py`), for a tool registered with
+  `invalidates_may_reveal_cut_fields=True`. It keeps the rendered `invalidates=` addresses in a
+  list one call owns, and nothing else of the payload leaves it.
 - `check_seeds` and `check_server_arguments` — the registration checks: whether a
   spec can be called at all under the server's `pool_seeds`, and whether a tool's
   `server_arguments` can hold for its spec.
@@ -210,7 +236,7 @@ The direct paths are direct for structural reasons, not by neglect:
   `KernelResourceBinding` (an MCP Apps UI resource, or one built by hand over a
   plain callable) holds a bare selector, not a spec, so there is nothing to
   dispatch. It reads on the kernel's leaves: `seeded_pool` under
-  `call_context(carry_token(...), binding.name)` with `setdefault("request",
+  `caller_context(context, binding.name)` with `setdefault("request",
   request)` on the seeded pool, spread after the URI-template variables (so no
   variable shadows a seed or the request), `resolve_callable_kwargs`,
   `run_selector` (`arun_selector_sync_safe` on the async transport), then

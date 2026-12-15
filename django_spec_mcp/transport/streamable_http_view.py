@@ -20,6 +20,7 @@ from django_spec_mcp.auth.principal_for_token import principal_for_token
 from django_spec_mcp.auth.types.auth_backend import MCPAuthBackend
 from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.handlers.dispatch import dispatch
+from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
 from django_spec_mcp.observability.get_logger import get_logger
@@ -133,6 +134,7 @@ class StreamableHttpView(View):
     pool_seeds: PoolSeeds = DEFAULT_POOL_SEEDS
     conventions: AgentConventions = AgentConventions()
     exception_map: Mapping[type[Exception], ExceptionHandler] = MappingProxyType({})
+    caller_hooks: CallerHooks = CallerHooks()
 
     @classonlymethod
     def as_view(cls, **initkwargs: Any) -> Callable[..., Any]:
@@ -314,6 +316,7 @@ class StreamableHttpView(View):
             pool_seeds=self.pool_seeds,
             conventions=self.conventions,
             exception_map=self.exception_map,
+            caller_hooks=self.caller_hooks,
         )
 
     def _method_not_allowed(self) -> HttpResponse:

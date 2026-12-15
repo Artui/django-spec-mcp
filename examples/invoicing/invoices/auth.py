@@ -23,11 +23,15 @@ from django_spec_mcp.auth.types.protected_resource_metadata import ProtectedReso
 # told this resource is.
 RESOURCE_URL = "http://localhost:8000/mcp/"
 
+# What a caller holding it may see of the money: ``invoices/mcp.py`` turns it into
+# the one entry the filters, the tool gate and the result cut read.
+AMOUNTS_SCOPE = "invoices:amounts"
+
 # The demo's whole "authorization server": token to the scopes it carries.
 # ``invoices:email`` is what the ``compose_invoice_email`` prompt asks for, so
 # the clerk may render it and the intern is refused with a 403 naming it.
 DEMO_TOKENS: dict[str, tuple[str, ...]] = {
-    "demo-clerk": ("invoices:email",),
+    "demo-clerk": ("invoices:email", AMOUNTS_SCOPE),
     "demo-intern": (),
 }
 
@@ -52,7 +56,7 @@ class DemoTokenBackend:
         return ProtectedResourceMetadata(
             resource=RESOURCE_URL,
             authorization_servers=[],
-            scopes_supported=["invoices:email"],
+            scopes_supported=["invoices:email", AMOUNTS_SCOPE],
         )
 
     def www_authenticate_challenge(

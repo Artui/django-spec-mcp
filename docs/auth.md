@@ -294,6 +294,11 @@ class HasClaim(PermissionCheck):
         return token is not None and self.claim in (token.raw or {})
 ```
 
+What the project works out about the caller beyond the token, a role it looks up say,
+is computed once per request in [`call_context_base=`](concepts.md#call-context-base)
+and read as an entry of the same `call_context`, by a check, a filter set or a Validator
+alike. A check reads it with `.get` and refuses when it is missing.
+
 A check may ask for the call's `arguments` the same way, and for a registered
 pool seed by its name, handed the value the run receives. A check is **synchronous**: one declaring an `async def`
 method is refused with `ImproperlyConfigured` when the spec is built, because an
@@ -399,6 +404,19 @@ rather than a URI, so the spec's checks are asked on no arguments, and a check
 scoping by a URI variable refuses the completion, whether it answers no on the
 missing arguments or raises on them.
 
+### Tools a caller may not know of
+
+A refused call answers `-32006`, which says the tool is there. Where its name is already
+too much, the server's [`tool_gate=`](concepts.md#tool-gate) takes the tool out of every
+listing for that caller and answers a call of it as an unknown name, before any check here
+is asked.
+
+### Field-level access
+
+A check admits a call or refuses it. When two admitted callers may read different fields
+of the same row, the server's [`result_cut=`](concepts.md#result-cut) takes out what this
+one may not, on every tool route and on a spec's `resources/read`.
+
 ### Filtering listings by permissions
 
 By default `tools/list`, `resources/list`, `resources/templates/list`,
@@ -428,8 +446,10 @@ A spec's check whose decision depends on the call arguments cannot answer at lis
 and will conservatively deny: when asking it raises, that binding alone is
 hidden and the rest of the listing is unaffected. Mark such a binding with
 `always_listed=True` to keep it visible as a discovery aid; the check still
-gates the actual invocation. An `ImproperlyConfigured` raised by a check is not
-a refusal: it is raised and fails the listing, because the call raises it too.
+gates the actual invocation, and a server's
+[`tool_gate=`](concepts.md#tool-gate) still hides it. An `ImproperlyConfigured` raised by
+a check is not a refusal: it is raised and fails the listing, because the call raises it
+too.
 
 ## Audience binding (RFC 8707)
 

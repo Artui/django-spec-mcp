@@ -10,6 +10,7 @@ from django_service_specs import DEFAULT_POOL_SEEDS, PoolSeeds, ProgressReporter
 from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.config.types.mcp_config import MCPConfig
+from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
 from django_spec_mcp.protocol.types.implementation import Implementation
 from django_spec_mcp.registry.prompt_registry import PromptRegistry
@@ -19,6 +20,17 @@ from django_spec_mcp.schema.types.agent_conventions import AgentConventions
 from django_spec_mcp.subscriptions.types.subscription_broker import SubscriptionBroker
 from django_spec_mcp.tasks.types.task_executor import TaskExecutor
 from django_spec_mcp.tasks.types.task_store import TaskStore
+
+
+class _EntriesSlot:
+    """What the hooks did for one request: ``call_context_base``'s entries (``None`` until asked),
+    ``tool_gate``'s verdict on each tool looked up by name, and the seconds both took of an async
+    ``tools/call``'s deadline, all of it once one outlasted it."""
+
+    def __init__(self) -> None:
+        self.answer: dict[str, Any] | None = None
+        self.admitted: dict[str, bool] = {}
+        self.spent: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -135,6 +147,12 @@ class MCPCallContext:
     """The owning server's ``exception_map=``: how a tool answers a project's own
     exception. Read only on a ``tools/call``, whose answer is a tool result. Empty for a
     context built without a server, which is what a server given none does."""
+
+    caller_hooks: CallerHooks = CallerHooks()
+    """The owning server's per-caller hooks, none for a context built without a server."""
+
+    entries: _EntriesSlot = field(default_factory=_EntriesSlot)
+    """What the hooks answered, kept; ``replace`` shares it, so a request asks once."""
 
 
 __all__ = ["MCPCallContext"]

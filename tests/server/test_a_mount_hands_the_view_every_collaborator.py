@@ -37,6 +37,7 @@ def test_a_mount_hands_the_view_every_collaborator(is_async: bool) -> None:
         "pool_seeds": server._pool_seeds,
         "conventions": server._conventions,
         "exception_map": server._exception_map,
+        "caller_hooks": server._caller_hooks,
         "server_info": server._server_info,
         "config": server._config,
     }

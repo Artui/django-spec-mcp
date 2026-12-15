@@ -49,7 +49,8 @@ def kernel_tool_input_schema(
     ``call_context`` is the dict a Validator declaring one is asked under, and the
     caller builds it. ``None``, the default, reads the declaration made to no call
     (``test_with_no_context_the_schema_is_the_declaration_made_to_no_call``);
-    ``kernel_tool_entry`` hands the stamp a listing describes under.
+    ``kernel_tool_entry`` hands the stamp a listing describes under, or with
+    ``PER_CALLER_TOOL_SCHEMAS`` on the context the caller's own call runs under.
     """
     schema = spec_caller_input_schema(
         binding.spec,

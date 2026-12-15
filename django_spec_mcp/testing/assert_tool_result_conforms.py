@@ -113,7 +113,9 @@ def assert_tool_result_conforms(tool: Mapping[str, Any], result: Mapping[str, An
             f"Tool {name!r} advertises no 'outputSchema', so there is nothing to "
             "conform to and this assertion would pass for any result at all. "
             "Either the binding sets include_output_schema=False (or "
-            "SPEC_MCP['INCLUDE_OUTPUT_SCHEMA'] is False), or its spec "
+            "SPEC_MCP['INCLUDE_OUTPUT_SCHEMA'] is False), or the server has a "
+            "result_cut and the tool was not registered with "
+            "include_output_schema=True, or its spec "
             "declares no output for a schema to be derived from."
         )
     if "structuredContent" not in result:

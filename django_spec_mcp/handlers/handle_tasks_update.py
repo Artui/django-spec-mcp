@@ -5,6 +5,7 @@ from typing import Any
 
 from django_spec_mcp._compat.tracing import span
 from django_spec_mcp.handlers.admit_task_call import admit_task_call
+from django_spec_mcp.handlers.kernel_utils import tool_named
 from django_spec_mcp.handlers.tasks_utils import (
     declares_tasks_extension,
     missing_capability_error,
@@ -82,7 +83,7 @@ def _resume(
     context: MCPCallContext,
 ) -> dict[str, Any] | JsonRpcError:
     """Merge the answer into the task's arguments and queue it again."""
-    binding: Any = context.tools.get(record.tool_name)
+    binding: Any = tool_named(record.tool_name, context)
     arguments: dict[str, Any] = record.arguments
     if binding is not None:
         answer: Any = next(iter(answered.values()), None)

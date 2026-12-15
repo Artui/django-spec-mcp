@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 from django_spec_mcp._compat.tracing import span
@@ -7,8 +8,15 @@ from django_spec_mcp.elicitation.types.resolved_input import ResolvedInput
 from django_spec_mcp.handlers.input_dispatch import (
     refusal_result,
 )
-from django_spec_mcp.handlers.invalidation_dispatch import announce_invalidations
-from django_spec_mcp.handlers.kernel_utils import admit_kernel_tool_call, tool_call_context
+from django_spec_mcp.handlers.invalidation_dispatch import (
+    announce_invalidations,
+    render_uncut,
+)
+from django_spec_mcp.handlers.kernel_utils import (
+    admit_kernel_tool_call,
+    resolve_tool_call,
+    tool_call_context,
+)
 from django_spec_mcp.handlers.resolve_call_input import resolve_call_input
 from django_spec_mcp.handlers.run_kernel_tool import run_kernel_tool
 from django_spec_mcp.handlers.task_dispatch import maybe_create_task
@@ -22,7 +30,6 @@ from django_spec_mcp.handlers.utils import (
     judge_tool_permissions,
     rate_limited,
     resolve_bound,
-    resolve_tool_call,
     span_attrs,
 )
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
@@ -51,13 +58,14 @@ def handle_tools_call(
     if as_task is not None:
         return as_task
 
-    dispatched, ran_with = _dispatch_tool_call(binding, params, arguments_raw, context)
+    uncut: list[tuple[str, ...]] = []
+    dispatched, ran_with = _dispatch_tool_call(binding, params, arguments_raw, context, uncut)
     result: dict[str, Any] | JsonRpcError = enforce_result_ceiling(
         dispatched,
         max_result_bytes=resolve_bound(binding.max_result_bytes, context.config.max_result_bytes),
         label=f"Tool {binding.name!r}",
     )
-    announce_invalidations(binding, result, ran_with, context)
+    announce_invalidations(binding, result, ran_with, context, uncut)
     return result
 
 
@@ -66,6 +74,7 @@ def _dispatch_tool_call(
     params: dict[str, Any],
     arguments_raw: dict[str, Any],
     context: MCPCallContext,
+    uncut: list[tuple[str, ...]],
 ) -> tuple[dict[str, Any] | JsonRpcError, dict[str, Any]]:
     """Dispatch a resolved binding; return the raw result and its arguments."""
     with span(
@@ -96,7 +105,16 @@ def _dispatch_tool_call(
             return refusal_result(prior.refused_with), arguments_raw
 
         return (
-            run_kernel_tool(binding, params, arguments_raw, admission, prior, context, otel_span),
+            run_kernel_tool(
+                binding,
+                params,
+                arguments_raw,
+                admission,
+                prior,
+                context,
+                otel_span,
+                partial(render_uncut, binding, arguments_raw, context, uncut),
+            ),
             arguments_raw,
         )
 

@@ -57,7 +57,9 @@ class MCPConfig:
     dispatch_timeout: float | None
     """Wall-clock ceiling, in seconds, on one dispatch. **Async transport only**,
     and it does **not** reclaim the worker — a thread in a driver's socket read
-    is not interruptible. ``None`` disables; per-binding overrides win."""
+    is not interruptible. On ``tools/call`` the ``call_context_base`` and ``tool_gate``
+    hooks share it, held to this value alone. ``None`` disables; per-binding overrides
+    win for the dispatch."""
 
     page_size: int
     """Maximum items per list-style call. Clients page with the opaque
@@ -149,6 +151,12 @@ class MCPConfig:
     """Whether a tool registered with no description takes its spec's docstring,
     through the kernel's ``spec_description``. An explicit description wins. Off by
     default: a docstring is written for the next developer, not for a model."""
+
+    per_caller_tool_schemas: bool = False
+    """Whether ``tools/list`` describes each ``inputSchema`` under the ``call_context``
+    this caller's call of the tool runs under, which makes every page ``private``. Off by
+    default: the schemas are then the same for everyone, and an argument declared to some
+    callers only is described as to no caller."""
 
     @property
     def modern_protocol_versions(self) -> tuple[str, ...]:

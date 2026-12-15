@@ -12,11 +12,15 @@ could be served by any other transport the kernel has.
 
 from __future__ import annotations
 
+import csv
+import io
+
 from django_service_specs import (
     DEFAULT_POOL_SEEDS,
     DataclassPresenter,
     DataclassValidator,
     FilePresenter,
+    FileResult,
     FormValidator,
     Parameter,
     Parameters,
@@ -38,7 +42,7 @@ from django_spec_mcp import (
 )
 from django_spec_mcp.output import build_error_tool_result
 from django_spec_mcp.protocol import ToolResult
-from invoices.auth import DemoTokenBackend
+from invoices.auth import AMOUNTS_SCOPE, DemoTokenBackend
 from invoices.filters import InvoiceFilterSet
 from invoices.forms import InvoiceForm
 from invoices.models import Invoice
@@ -89,6 +93,43 @@ def _invoice_already_sent(exc: Exception) -> ToolResult:
     return build_error_tool_result(str(exc), error_type="invoice_already_sent")
 
 
+# ----- What each caller may know of, and read ----------------------------------
+# The clerk's token carries ``invoices:amounts`` and the intern's does not. The
+# hook turns the token into one entry, and everything else reads it with
+# ``.get``: registration and an in-process call carry none, and read as narrow.
+
+# Both hand an amount over: the total, and a credit that deletes the invoice
+# when it covers the amount, which a caller could probe for it.
+MONEY_TOOLS = frozenset({"invoices.outstanding", "invoices.apply_credit"})
+
+
+def caller_entries(request, token):
+    return {"sees_amounts": token.has_scope(AMOUNTS_SCOPE)}
+
+
+def gate(binding, call_context):
+    return binding.name not in MONEY_TOOLS or call_context.get("sees_amounts", False)
+
+
+def cut(binding, payload, call_context):
+    if call_context.get("sees_amounts"):
+        return payload
+    if isinstance(payload, FileResult):
+        return _receipt_without_amounts(payload)
+    # A list tool's payload is its rows; any other is one row (or ``{}``).
+    for row in payload if isinstance(payload, list) else [payload]:
+        row.pop("amount_cents", None)
+    return payload
+
+
+def _receipt_without_amounts(receipt: FileResult) -> FileResult:
+    rows = list(csv.reader(io.StringIO(receipt.read().decode())))
+    keep = [at for at, column in enumerate(rows[0]) if column != "amount_cents"]
+    out = io.StringIO()
+    csv.writer(out).writerows([[row[at] for at in keep] for row in rows])
+    return FileResult(out.getvalue().encode(), receipt.filename, receipt.content_type)
+
+
 def build_server() -> MCPServer:
     """Construct and populate the example MCP server."""
     server = MCPServer(
@@ -124,6 +165,11 @@ def build_server() -> MCPServer:
         # ``InvoiceAlreadySent`` would be a ``-32603``, which tells a model nothing it
         # can act on; with one it is a tool result the model can read.
         exception_map={InvoiceAlreadySent: _invoice_already_sent},
+        # Who may see the money: the token's scope becomes one entry the
+        # filters, the gate and the cut read (invoices/filters.py).
+        call_context_base=caller_entries,
+        tool_gate=gate,
+        result_cut=cut,
     )
 
     # ----- Service tools (mutations) -----
@@ -157,8 +203,7 @@ def build_server() -> MCPServer:
             # advertises the lookup's ``number`` beside ``amount_cents``.
             instance_selector_spec=BY_NUMBER,
             reads=Parameters([Parameter("amount_cents", "integer", required=True, minimum=0)]),
-            # No output re-read: the service's own return is presented, so
-            # its ``outputSchema`` keeps a strict ``required``.
+            # No output re-read: the service's own return is presented.
             presenter=INVOICE,
             # Setting an amount twice is setting it once, so the tool lists
             # ``idempotentHint: true`` and a client may retry it freely.
@@ -182,8 +227,7 @@ def build_server() -> MCPServer:
             reads=Parameters([Parameter("credit_cents", "integer", required=True)]),
             # Nothing is re-read: the service's own return is presented, and a
             # credit that settles the invoice returns ``None``.
-            # ``allow_none=True`` says so, and the ``outputSchema`` admits the
-            # ``{}`` that call is served as.
+            # ``allow_none=True`` says so, and that call is served as ``{}``.
             presenter=INVOICE,
             allow_none=True,
             permissions=OPEN,
@@ -262,7 +306,7 @@ def build_server() -> MCPServer:
             reads=Parameters([Parameter("number", "string", required=True)]),
             presenter=INVOICE,
             # A miss is an answer, not an error: the call succeeds with
-            # ``structuredContent: {}``, which the ``outputSchema`` admits.
+            # ``structuredContent: {}``.
             allow_none=True,
             permissions=OPEN,
         ),
