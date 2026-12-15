@@ -163,8 +163,10 @@ With middleware that runs a synchronous response step, Django's `CommonMiddlewar
 for one, the answer waits until the slow work ends. That step needs the request's
 one synchronous thread, which the slow work still holds. Measured on 0.19.0 with a service
 taking 1.5 s and a limit of 0.2 s, the timeout answer arrived after 0.2 s with no
-middleware, and after 1.5 s with `CommonMiddleware` alone. It is the same for every
-answer in the table above.
+middleware, and after 1.5 s with `CommonMiddleware` alone. Only work that holds that
+thread delays the answer: an `async def` prompt awaiting 1.5 s was answered after
+0.2 s with `CommonMiddleware`, the same prompt as a plain `def` after 1.5 s. So it is the
+same for every answer in the table above whose slow work is synchronous.
 
 So where such middleware is installed, the limits that bring the answer sooner are
 the slow work's own: a statement timeout for a query, and a timeout on the client
