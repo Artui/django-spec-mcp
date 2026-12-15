@@ -5,7 +5,7 @@ import json
 import threading
 import time
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import pytest
@@ -28,7 +28,9 @@ from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.subscriptions.in_memory_subscription_broker import InMemorySubscriptionBroker
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
+from django_spec_mcp.tasks.transition_task import transition_task
 from django_spec_mcp.tasks.types.task_record import TaskRecord
+from django_spec_mcp.types.task_status import TaskStatus
 from django_spec_mcp.types.tasks_extension_id import TASKS_EXTENSION_ID
 from tests.tasks.conftest import RecordingExecutor
 from tests.testapp.urlconf_for import urlconf_for
@@ -197,7 +199,7 @@ class _World:
         return record
 
     async def answers(self, record: TaskRecord, *, key: str | None = None) -> _Answer:
-        (asked,) = record.task.input_requests or ()
+        asked = next(iter(record.task.input_requests or ()))
         answer = {"action": "accept", "content": {"confirmed": True}}
         params = {"taskId": record.task_id, "inputResponses": {key or asked: answer}}
         return await self.asks("tasks/update", params)
@@ -305,6 +307,65 @@ async def test_an_answers_hooks_share_one_deadline() -> None:
     waiting = await world.asks_a_question()
     takes[0] = 0.6
     assert (await world.answers(waiting)).body.get("error") == _PAST_THE_DEADLINE
+
+
+def _lands_after_the_read(
+    world: _World, monkeypatch: pytest.MonkeyPatch, change: Callable[[TaskRecord], None]
+) -> None:
+    """Runs ``change`` once, right after the first read of a task, before any hook is asked."""
+    real, fired = world.store.get, []
+
+    def get(task_id: str) -> TaskRecord | None:
+        record = real(task_id)
+        if record is not None and not fired:
+            fired.append(task_id)
+            change(record)
+        return record
+
+    monkeypatch.setattr(world.store, "get", get)
+
+
+@pytest.mark.parametrize("resumes", [False, True])
+async def test_a_cancel_between_the_hops_of_an_answer_is_not_overwritten(
+    resumes: bool, hook: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = hook({}, holds=False)
+    world = _World(base)
+    waiting = await world.asks_a_question()
+    (asked,) = waiting.task.input_requests or ()
+    if not resumes:
+        world.store.save(waiting.with_task(input_requests={asked: {"k": 1}, "other": {"k": 1}}))
+    enqueued, hooked = list(world.executor.enqueued), base.asked
+
+    def cancel(record: TaskRecord) -> None:
+        transition_task(world.store, record.task_id, status=TaskStatus.CANCELLED)
+
+    waiting = world.stored(waiting.task_id)
+    _lands_after_the_read(world, monkeypatch, cancel)
+    answer = await world.answers(waiting, key=asked)
+    assert world.stored(waiting.task_id).task.status is TaskStatus.CANCELLED
+    assert (list(world.executor.enqueued), base.asked) == (enqueued, hooked + resumes)
+    assert answer.body.get("error", {}).get("code") == -32602
+
+
+async def test_a_second_answer_between_the_hops_of_an_answer_is_not_overwritten(
+    hook: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world = _World(hook({}, holds=False))
+    waiting = await world.asks_a_question()
+    (asked,) = waiting.task.input_requests or ()
+    both = {asked: {"k": 1}, "other": {"k": 1}}
+    world.store.save(waiting.with_task(input_requests=both))
+
+    def second(record: TaskRecord) -> None:
+        left = {asked: both[asked]}
+        answered = replace(record, input_responses={"other": {}})
+        world.store.save(answered.with_task(input_requests=left))
+
+    waiting = world.stored(waiting.task_id)
+    _lands_after_the_read(world, monkeypatch, second)
+    await world.answers(waiting, key=asked)
+    assert set(world.stored(waiting.task_id).input_responses) == {asked, "other"}
 
 
 # ----- and nothing else does -----

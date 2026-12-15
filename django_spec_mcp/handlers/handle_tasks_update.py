@@ -6,7 +6,7 @@ from typing import Any
 from django_spec_mcp._compat.tracing import span
 from django_spec_mcp.handlers.admit_task_call import admit_task_call
 from django_spec_mcp.handlers.kernel_utils import tool_named
-from django_spec_mcp.handlers.tasks_utils import TaskAnswer, read_task_answer
+from django_spec_mcp.handlers.tasks_utils import read_task_answer
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.utils import span_attrs
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
@@ -23,11 +23,9 @@ from django_spec_mcp.types.task_status import TaskStatus
 def handle_tasks_update(
     params: dict[str, Any] | None,
     context: MCPCallContext,
-    *,
-    read: TaskAnswer | None = None,
 ) -> dict[str, Any] | JsonRpcError:
-    """Deliver the client's answers to a task, ``read`` being them already read and judged."""
-    answer = read_task_answer(params, context) if read is None else read
+    """Deliver the client's answers to a task, reading it again as it writes."""
+    answer = read_task_answer(params, context)
     if isinstance(answer, JsonRpcError):
         return answer
     if answer.resumes:

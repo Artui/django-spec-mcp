@@ -22,7 +22,7 @@ async def handle_tasks_update_async(
         late = await answer_in_time(context, _ask_hooks, read.record.tool_name, context)
         if late is not None:
             return late
-    return await acall(handle_tasks_update, params, context, read=read)
+    return await acall(handle_tasks_update, params, context)
 
 
 def _ask_hooks(name: str, context: MCPCallContext) -> None:
