@@ -369,7 +369,9 @@ class AsyncStreamableHttpView(View):
         if context.caller_hooks.call_context_base is None:
             decided: Any = await acall(grant_subscription, requested, context)
         else:
-            decided = await answer_in_time(context, grant_subscription, requested, context)
+            decided = await answer_in_time(
+                context, message.method, grant_subscription, requested, context
+            )
         if isinstance(decided, JsonRpcError):
             return modern_refusal(decided, message.id)
         granted, topics = decided

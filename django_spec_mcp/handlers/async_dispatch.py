@@ -28,29 +28,30 @@ async def adispatch(
     if method == "tools/call":
         return await handle_tools_call_async(params, context)
     if method == "resources/read":
-        return await _with_deadline(handle_resources_read_async(params, context), context)
+        return await _with_deadline(handle_resources_read_async(params, context), context, method)
     if method == "prompts/get":
-        return await _with_deadline(handle_prompts_get_async(params, context), context)
+        return await _with_deadline(handle_prompts_get_async(params, context), context, method)
     if method == "completion/complete":
         return await _with_deadline(
             sync_to_async(handle_completion_complete, thread_sensitive=True)(params, context),
             context,
+            method,
         )
     hooks = context.caller_hooks
     based, gated = hooks.call_context_base is not None, hooks.tool_gate is not None
     if method == "tasks/update" and (based or gated):
         return await handle_tasks_update_async(params, context)
     if (method == "tools/list" and (based or gated)) or (method in _RESOURCE_LISTINGS and based):
-        return await answer_in_time(context, dispatch, method, params, context)
+        return await answer_in_time(context, method, dispatch, method, params, context)
     return await sync_to_async(dispatch, thread_sensitive=True)(method, params, context)
 
 
-async def _with_deadline(coro: Awaitable[Any], context: MCPCallContext) -> Any:
+async def _with_deadline(coro: Awaitable[Any], context: MCPCallContext, method: str) -> Any:
     """Apply the server's dispatch deadline, rendering expiry as a JSON-RPC error."""
     try:
         return await run_with_deadline(coro, context.config.dispatch_timeout)
     except asyncio.TimeoutError:  # noqa: UP041 — 3.10 keeps this distinct from builtins
-        return past_deadline()
+        return past_deadline(method)
 
 
 __all__ = ["adispatch"]

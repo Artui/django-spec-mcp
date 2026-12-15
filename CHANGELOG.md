@@ -32,6 +32,15 @@ carries; releases up to 0.54.0 are in
   these methods as before, however slow a permission or a condition is, and so do the sync
   view and the in-process calls.
 
+- **A request past `DISPATCH_TIMEOUT` is logged.** On the async transport an expired deadline
+  answered the client and logged nothing, though the observability page promises a `WARNING` for
+  every outbound bound that fires. Each expiry now logs one `WARNING` through the package's
+  logger, naming the method (and the tool, for a registered one, on `tools/call`) and nothing
+  the caller sent: `tools/list`, the listings, `subscriptions/listen`, `tasks/update`,
+  `resources/read`, `prompts/get`, `completion/complete` and `tools/call`, for a slow dispatch
+  or a slow `call_context_base=`. A slow `tool_gate=` on `tools/call` keeps its one `ERROR`
+  record. The answers on the wire do not change.
+
 ### Documentation
 
 - **What `DISPATCH_TIMEOUT` covers, and when its answer arrives.** The docs promised an answer

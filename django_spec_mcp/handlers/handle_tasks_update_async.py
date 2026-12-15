@@ -19,7 +19,9 @@ async def handle_tasks_update_async(
     if isinstance(read, JsonRpcError):
         return read
     if read.resumes:
-        late = await answer_in_time(context, _ask_hooks, read.record.tool_name, context)
+        late = await answer_in_time(
+            context, "tasks/update", _ask_hooks, read.record.tool_name, context
+        )
         if late is not None:
             return late
     return await acall(handle_tasks_update, params, context)

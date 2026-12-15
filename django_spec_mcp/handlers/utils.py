@@ -427,15 +427,18 @@ async def run_with_deadline(coro: Awaitable[Any], seconds: float | None) -> Any:
     return await asyncio.wait_for(coro, timeout=seconds)
 
 
-def past_deadline() -> JsonRpcError:
-    """The error every method but ``tools/call`` answers past the server's dispatch deadline."""
+def past_deadline(method: str) -> JsonRpcError:
+    """What every method but ``tools/call`` answers past the dispatch deadline, logged once."""
+    logger.warning("%s exceeded the dispatch deadline and was abandoned", method)
     return JsonRpcError(
         JsonRpcErrorCode.SERVER_ERROR,
         "The request exceeded this server's dispatch deadline and was abandoned.",
     )
 
 
-async def answer_in_time(context: MCPCallContext, ask: Callable[..., Any], *args: Any) -> Any:
+async def answer_in_time(
+    context: MCPCallContext, method: str, ask: Callable[..., Any], *args: Any
+) -> Any:
     """``ask`` in a thread, ``past_deadline`` past the deadline; its own timeout still raises."""
 
     def kept() -> Any:
@@ -447,7 +450,7 @@ async def answer_in_time(context: MCPCallContext, ask: Callable[..., Any], *args
     try:
         answer = await run_with_deadline(acall(kept), context.config.dispatch_timeout)
     except asyncio.TimeoutError:  # noqa: UP041
-        return past_deadline()
+        return past_deadline(method)
     if isinstance(answer, asyncio.TimeoutError):
         raise answer
     return answer

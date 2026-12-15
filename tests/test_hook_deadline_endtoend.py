@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -26,6 +27,7 @@ from django_service_specs import (
 from django_spec_mcp import MCPServer, TaskPolicy
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
+from django_spec_mcp.protocol.types.prompt_argument import PromptArgument
 from django_spec_mcp.subscriptions.in_memory_subscription_broker import InMemorySubscriptionBroker
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
 from django_spec_mcp.tasks.transition_task import transition_task
@@ -43,7 +45,12 @@ _PAST_THE_DEADLINE = {
     "code": -32000,
     "message": "The request exceeded this server's dispatch deadline and was abandoned.",
 }
-_NAMED_IN_HEADER = {"tools/call": "name", "resources/read": "uri", "tasks/update": "taskId"}
+_NAMED_IN_HEADER = {
+    "tools/call": "name",
+    "resources/read": "uri",
+    "tasks/update": "taskId",
+    "prompts/get": "name",
+}
 _LISTENING = {"notifications": {"resourceSubscriptions": ["row://7"]}}
 
 
@@ -140,7 +147,13 @@ class _World:
         every = SelectorSpec(kind=SelectorKind.RETRIEVE, selector=lambda: {}, permissions=checks)
         server.register_resource(every, name="all", uri_template="rows://all")
         server.register_resource(row, name="one", uri_template="row://{pk}")
-        server.register_prompt(name="p", render=lambda: "hi", permissions=checks)
+        server.register_prompt(
+            name="p",
+            render=lambda x="": "hi",
+            arguments=[PromptArgument(name="x")],
+            permissions=checks,
+            completions={"x": lambda: []},
+        )
 
     def register_tool(self, **knobs: Any) -> None:
         spec = ServiceSpec(
@@ -149,9 +162,8 @@ class _World:
             permissions=[_Check(self.first)],
             affordances=[Affordance(code="c", reason="C.", when=lambda: self.condition() or True)],
         )
-        self.server.register_tool(
-            spec, name="tool", task_policy=TaskPolicy.REQUIRED, rate_limits=[self], **knobs
-        )
+        knobs = {"task_policy": TaskPolicy.REQUIRED, **knobs}
+        self.server.register_tool(spec, name="tool", rate_limits=[self], **knobs)
 
     def remove_tool(self) -> None:
         del self.server.tools._bindings["tool"]
@@ -366,6 +378,64 @@ async def test_a_second_answer_between_the_hops_of_an_answer_is_not_overwritten(
     _lands_after_the_read(world, monkeypatch, second)
     await world.answers(waiting, key=asked)
     assert set(world.stored(waiting.task_id).input_responses) == {asked, "other"}
+
+
+_COMPLETING = {"ref": {"type": "ref/prompt", "name": "p"}, "argument": {"name": "x", "value": ""}}
+_CALLING = {"name": "tool", "arguments": {"confirmed": True}}
+_EXPIRING = [
+    ("tools/list", {}, {"base": True}),
+    ("tools/list", {}, {"gate": True}),
+    ("resources/list", {}, {"base": True}),
+    ("resources/templates/list", {}, {"base": True}),
+    ("subscriptions/listen", _LISTENING, {"base": True}),
+    ("tasks/update", {}, {"base": True}),
+    ("tasks/update", {}, {"gate": True}),
+    ("resources/read", {"uri": "row://7"}, {"first": True}),
+    ("prompts/get", {"name": "p"}, {"first": True}),
+    ("completion/complete", _COMPLETING, {"first": True}),
+    ("tools/call", _CALLING, {"first": True}),
+    ("tools/call", _CALLING, {"base": True}),
+    ("tools/call", _CALLING, {"base": True, "gate": False}),
+    ("tools/call", {"name": "nobody"}, {"base": True, "gate": False}),
+    ("tools/call", _CALLING, {"gate": True}),
+]
+
+
+@pytest.mark.parametrize(("method", "params", "late"), _EXPIRING)
+async def test_an_expired_deadline_logs_one_record_naming_the_method(
+    method: str,
+    params: dict[str, Any],
+    late: dict[str, bool],
+    hook: Any,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    answers = {"base": {}, "gate": True, "first": None}
+    hooks = {name: hook(answers[name], holds=False) for name in late}
+    world = _World(
+        **{k: v for k, v in hooks.items() if k != "first"},
+        first=hooks.get("first") or (lambda: None),
+    )
+    if method == "tools/call":
+        world.remove_tool()
+        world.register_tool(task_policy=TaskPolicy.FORBIDDEN)
+    waiting = await world.asks_a_question() if method == "tasks/update" else None
+    for name, holds in late.items():
+        hooks[name].holds = holds
+    caplog.set_level(logging.WARNING, logger="django_spec_mcp")
+    if waiting is not None:
+        answer = await world.answers(waiting)
+    else:
+        answer = await world.asks(method, params)
+    for each in hooks.values():
+        each.release.set()
+    await _thread_free()
+
+    gated = method == "tools/call" and late == {"gate": True}
+    logged = [r for r in caplog.records if r.name.startswith("django_spec_mcp")]
+    levels = [(r.levelname, method in r.getMessage()) for r in logged]
+    assert levels == [("ERROR", False) if gated else ("WARNING", True)]
+    assert ("dispatch deadline" in json.dumps(answer.body)) is not gated
+    assert not {"row://7", "nobody"} & set(logged[0].getMessage().split())
 
 
 # ----- and nothing else does -----
