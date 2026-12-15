@@ -40,7 +40,9 @@ declares `permissions=[Unrestricted()]` too, each check asked
 not something to deploy: `demo-clerk` carries `invoices:email` and
 `invoices:amounts`, and `demo-intern` carries no scope. Only the clerk may
 render the prompt and see an amount: the intern is refused the prompt, and is
-never sent a money tool, an amount filter or an `amount_cents`. A real backend
+never sent a money tool, an amount filter or an `amount_cents`. The prompt is gated on
+`invoices:email` alone, so a token with that scope and without `invoices:amounts` would
+read an amount in it; the two demo tokens never differ that way. A real backend
 verifies the tokens its authorization server issues, as `docs/auth.md` walks through.
 
 **What the intern may still do with an amount.** It may write one: `invoices.create`,

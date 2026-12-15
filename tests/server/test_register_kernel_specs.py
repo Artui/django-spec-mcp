@@ -101,6 +101,23 @@ def test_revealing_cut_fields_is_refused_where_no_address_is_announced(spec: Any
     assert server.register_tool(spec, name="t", invalidates_may_reveal_cut_fields=False)
 
 
+@pytest.mark.parametrize("value", ["false", 1, None], ids=["string", "int", "none"])
+def test_revealing_cut_fields_takes_a_real_bool(value: Any) -> None:
+    knobs = {"invalidates": ("invoices://{number}",), "invalidates_may_reveal_cut_fields": value}
+    with pytest.raises(ImproperlyConfigured, match="'t'.*invalidates_may_reveal_cut_fields.*bool"):
+        _server().register_tool(_service(), name="t", **knobs)
+    registry = SpecRegistry([RegisteredSpec(name="t", spec=_service())])
+    with pytest.raises(ImproperlyConfigured, match="'t'.*invalidates_may_reveal_cut_fields.*bool"):
+        _server().register_tools(registry, overrides={"t": knobs})
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_revealing_cut_fields_accepts_each_bool(value: bool) -> None:
+    knobs = {"invalidates": ("invoices://{number}",), "invalidates_may_reveal_cut_fields": value}
+    binding = _server().register_tool(_service(), name="t", **knobs)
+    assert binding.invalidates_may_reveal_cut_fields is value
+
+
 @pytest.mark.parametrize("knob", [{"paginate": True}, {"max_page_size": 5}])
 def test_a_retrieve_tool_refuses_each_page_knob(knob: dict[str, Any]) -> None:
     with pytest.raises(ImproperlyConfigured, match="a RETRIEVE answers one row"):

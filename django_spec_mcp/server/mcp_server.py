@@ -30,6 +30,7 @@ from django_service_specs import (
     UnknownArguments,
     UnsetType,
     check_seeds,
+    filter_set_parameters,
     kernel_spec,
     server_owned_keys,
     spec_description,
@@ -1668,7 +1669,8 @@ def _demanding(
 ) -> KernelServiceSpec | KernelSelectorSpec:
     """``spec`` with each read in ``bound`` required, less those a ``FilterSet`` filter answers."""
     filter_set = spec.filter_set if isinstance(spec, KernelSelectorSpec) else None
-    marked = bound & spec.reads.names() - set(getattr(filter_set, "base_filters", ()))
+    answered = filter_set_parameters(filter_set).names() if filter_set is not None else set()
+    marked = bound & spec.reads.names() - set(answered)
     if not marked:
         return spec
     return spec.derive(

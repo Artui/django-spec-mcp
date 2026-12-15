@@ -5,11 +5,13 @@ from typing import Any
 import django_filters
 import pytest
 from asgiref.sync import sync_to_async
+from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpRequest
 from django_service_specs import (
     DataclassPresenter,
     SelectorKind,
     SelectorSpec,
+    ServerArguments,
     Unrestricted,
     call_transport,
 )
@@ -38,7 +40,7 @@ class _WithholdingFilterSet(django_filters.FilterSet):
         return names
 
 
-def _server() -> MCPServer:
+def _server(server_arguments: ServerArguments | None = None) -> MCPServer:
     server = make_server(session_store=None)
     server.register_tool(
         SelectorSpec(
@@ -50,12 +52,15 @@ def _server() -> MCPServer:
         ),
         name="invoices.list",
         paginate=True,
+        server_arguments=server_arguments,
     )
     return server
 
 
-async def _call(route: str, arguments: dict[str, Any]) -> Any:
-    server = _server()
+async def _call(
+    route: str, arguments: dict[str, Any], server_arguments: ServerArguments | None = None
+) -> Any:
+    server = _server(server_arguments)
     context = MCPCallContext(
         http_request=HttpRequest(),
         token=TokenInfo(user=None),
@@ -86,3 +91,15 @@ def test_a_withheld_filter_is_missing_from_the_listed_schema() -> None:
     properties = listed["tools"][0]["inputSchema"]["properties"]
     assert "sent" in properties
     assert "number" not in properties
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("route", ["sync", "async"])
+async def test_a_bound_filter_withheld_from_a_caller_fails_closed(route: str) -> None:
+    await sync_to_async(Invoice.objects.create)(number="A-1")
+    bound = ServerArguments(values={"number": "A-1"})
+
+    answered: list[Any] = []
+    with pytest.raises(ImproperlyConfigured, match="Unknown argument"):
+        answered.append(await _call(route, {}, bound))
+    assert answered == []

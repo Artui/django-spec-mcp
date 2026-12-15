@@ -179,7 +179,8 @@ transport what it means on any other:
   guard.
 - **Registration refuses what a tool cannot mean**: `paginate=` /
   `max_page_size=` on a service tool or a `RETRIEVE`, `invalidates=` on a
-  selector tool, `invalidates_may_reveal_cut_fields=` without `invalidates=`, and
+  selector tool, `invalidates_may_reveal_cut_fields=` without `invalidates=` or given anything but a
+  `bool`, and
   `UnknownArguments.PASSTHROUGH`. `task_policy=` is taken by
   either kind of tool, as [Opting a tool in](#opting-a-tool-in) describes.
 
@@ -915,6 +916,10 @@ server.register_tool(
   mistake rather than the caller's invalid argument. Registration checks them
   against the declaration made to no call, so a name a Validator declares only to
   a call is refused there: declare it to no call too.
+
+A `FilterSet` filter can be bound too, and if `filters_for_call` withholds it from one caller,
+that call raises `ImproperlyConfigured` (`Unknown argument`) rather than answering an
+unfiltered list.
 
 The values are **static** for the life of the binding. A value computed per
 request - the project the signed-in user belongs to - is not something

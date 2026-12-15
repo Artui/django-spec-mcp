@@ -232,7 +232,6 @@ _INVOICING_LOOKUP_EMPTY_IDEMPOTENT_SEEDS = _INVOICING_CLIENT + textwrap.dedent(
 
 
 def test_invoicing_demonstrates_lookup_empty_result_idempotency_and_seeds() -> None:
-    """Six behaviours the example registers, asserted as a client sees them."""
     replies = json.loads(_run_in_example("invoicing", _INVOICING_LOOKUP_EMPTY_IDEMPOTENT_SEEDS))
     tools = replies["tools"]
 
@@ -266,8 +265,7 @@ def test_invoicing_demonstrates_lookup_empty_result_idempotency_and_seeds() -> N
 
     assert replies["find_miss"]["structuredContent"] == {}
     assert not replies["find_miss"].get("isError")
-    # The server's result cut takes a field out of rows, so no tool of it advertises an
-    # ``outputSchema`` that requires every field.
+    # A result cut takes fields out of rows, so no cut tool advertises an ``outputSchema``.
     assert "outputSchema" not in tools["invoices.find"]
     assert "outputSchema" not in set_amount
 

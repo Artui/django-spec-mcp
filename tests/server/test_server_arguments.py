@@ -447,6 +447,40 @@ def test_a_filter_the_author_relabelled_is_bound_like_any_other() -> None:
     assert _numbers(_call_tool(server, "rows", {}, is_async=False)) == ["a"]
 
 
+class _AmountFilterSet(django_filters.FilterSet):
+    amount = django_filters.RangeFilter(field_name="amount_cents")
+
+    class Meta:
+        model = Invoice
+        fields = ["amount"]
+
+
+def _amounts(result: Any) -> list[int]:
+    assert not result.get("isError"), result
+    return [row["amount_cents"] for row in result["structuredContent"]["items"]]
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])
+def test_a_range_filters_bounds_are_bound_like_any_other(is_async: bool) -> None:
+    for cents in (3, 5, 9):
+        Invoice.objects.create(number="n", amount_cents=cents)
+    server = make_server()
+    server.register_tool(
+        _invoice_list(filter_set=_AmountFilterSet),
+        name="rows",
+        description="d",
+        paginate=True,
+        server_arguments=_bind(amount_min=5),
+    )
+
+    assert "amount_min" not in _schema(server, "rows").get("properties", {})
+    assert "amount_max" in _schema(server, "rows").get("properties", {})
+    assert _amounts(_call_tool(server, "rows", {}, is_async=is_async)) == [5, 9]
+    assert _amounts(_call_tool(server, "rows", {"amount_min": 0}, is_async=is_async)) == [5, 9]
+    assert _amounts(_call_tool(server, "rows", {"amount_max": 5}, is_async=is_async)) == [5]
+
+
 @pytest.mark.django_db(transaction=True)
 def test_a_resource_template_variable_named_like_a_filter_is_filled_from_the_uri() -> None:
     for number in ("a", "b"):

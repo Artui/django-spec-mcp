@@ -23,7 +23,8 @@ carries; releases up to 0.54.0 are in
   thread on the async view, and cannot replace `request`, `action` or the transport stamp.
   On an async `tools/call` it shares the dispatch deadline: the time it takes comes out of
   what the dispatch gets, and past `DISPATCH_TIMEOUT` the call gets the `timeout` result a
-  slow dispatch gets, the same for a hidden and an unknown name.
+  slow dispatch gets, the same for a hidden name and, when the server has a `tool_gate=`, an
+  unknown one; with no gate an unknown name is answered as unknown without asking the hook.
   Registration still describes a tool to no caller, and so do the schemas in `tools/list`
   unless `PER_CALLER_TOOL_SCHEMAS` is on, so read an entry with `.get` and let a missing
   one mean the narrow set; `token.raw` is `None` in a worker and in process. A hook that
@@ -61,7 +62,8 @@ carries; releases up to 0.54.0 are in
   through `acall_tool`. Its answer, its errors and its stored task result are cut as before,
   but **a restricted caller can read the withheld value off the notification**, by watching
   addresses it guesses and calling the tool. A fixed address such as `customers://` needs no
-  opt-in and reveals nothing. Refused on a tool with no `invalidates=`.
+  opt-in and reveals nothing. Refused on a tool with no `invalidates=`, and refused unless a
+  real `bool`, so a string `"false"` cannot opt in.
 - **`SPEC_MCP["PER_CALLER_TOOL_SCHEMAS"]` lists each caller the arguments its own calls
   take.** `tools/list` describes every `inputSchema` to no caller, so a filter or a field
   declared to some callers only was either never offered or offered to all and refused to
@@ -97,6 +99,8 @@ carries; releases up to 0.54.0 are in
   kernel builds from the `FilterSet`, so the kernel added the filter a second time. A filter
   is now left as built: the tool registers, the filter is missing from its `inputSchema`,
   every call is filtered by the bound value and a caller's own value for it does not win.
+  A range filter is bound by the names the kernel reads it under, `<name>_min` and
+  `<name>_max`.
   The same holds for a resource's `uri_template` variable named like a filter. A read the
   author declared is marked and checked as before.
 

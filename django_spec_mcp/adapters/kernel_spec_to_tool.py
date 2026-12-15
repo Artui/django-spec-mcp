@@ -143,7 +143,12 @@ def _refuse_total_off_a_page(name: str, paginate: bool, include_total: bool | Un
 
 
 def _refuse_reveal_of_no_address(name: str, invalidates: tuple[str, ...], reveals: bool) -> None:
-    """Refuse ``invalidates_may_reveal_cut_fields`` with no address to render."""
+    """Refuse ``invalidates_may_reveal_cut_fields`` that is no bool or has no address."""
+    if not isinstance(reveals, bool):
+        raise ImproperlyConfigured(
+            f"Tool {name!r}: invalidates_may_reveal_cut_fields must be a bool, not "
+            f"{reveals!r}; only True opts in to revealing a cut field's value."
+        )
     if reveals and not invalidates:
         raise ImproperlyConfigured(
             f"Tool {name!r}: invalidates_may_reveal_cut_fields belongs to a service tool "
