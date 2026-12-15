@@ -9,13 +9,20 @@
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![License](https://img.shields.io/pypi/l/django-spec-mcp.svg)](LICENSE)
 
-Serve [`django-service-specs`](https://github.com/Artui/django-service-specs)
-services and selectors as a [Model Context Protocol](https://modelcontextprotocol.io)
-(MCP) server, conforming to MCP **2026-07-28** and **2025-11-25** (Streamable HTTP).
+Run an MCP server inside your Django project.
 
-Coming from `djangorestframework-mcp-server` (drf-mcp)? Read
-[Moving from drf-mcp](docs/moving-from-drf-mcp.md) before the first deploy:
-the settings key, the stored names and the registration calls all change.
+You declare an operation once: its inputs, who may run it, and what it returns. This package
+serves it to AI agents as a [Model Context Protocol](https://modelcontextprotocol.io) (MCP)
+tool, and the same declaration can also be served as a REST endpoint, a page, a command or a
+background task. The permission check belongs to the operation, so it applies whichever way the
+call arrives.
+
+**Is this for you?** If you only want to expose models or existing DRF views to an agent,
+[django-mcp-server](https://github.com/omarbenhamid/django-mcp-server) is quicker. Use this
+when your business logic lives in functions, and the same rules must hold for people and agents.
+
+Streamable HTTP, MCP **2026-07-28** and **2025-11-25**, on WSGI or ASGI. Alpha: the API may
+change between minor releases.
 
 ## Idea
 
@@ -92,6 +99,40 @@ See the [quickstart](docs/quickstart.md) for the full end-to-end recipe.
   metadata mounted alongside. `server.well_known_urls()` also serves that document
   at RFC 9728's location, from the project's root URLconf.
 
+Coming from `djangorestframework-mcp-server` (drf-mcp)? Read
+[Moving from drf-mcp](docs/moving-from-drf-mcp.md) before the first deploy:
+the settings key, the stored names and the registration calls all change.
+
+## Install
+
+```bash
+pip install django-spec-mcp                              # base install
+pip install "django-spec-mcp[redis]"                     # +Redis SSE broker for multi-worker ASGI
+pip install "django-spec-mcp[otel]"                      # +OpenTelemetry instrumentation
+pip install "django-spec-mcp[redis,otel]"                # everything
+```
+
+…or with `uv`:
+
+```bash
+uv add django-spec-mcp                                   # base install
+uv add "django-spec-mcp[redis]"                          # +Redis SSE broker for multi-worker ASGI
+uv add "django-spec-mcp[otel]"                           # +OpenTelemetry instrumentation
+uv add "django-spec-mcp[redis,otel]"                     # everything
+```
+
+## Try it
+
+Install [mcp-inspector](https://github.com/modelcontextprotocol/inspector) and
+point it at your dev server:
+
+```bash
+npx @modelcontextprotocol/inspector --url http://localhost:8000/mcp/
+```
+
+Inspector lists tools, fills in arguments from the generated JSON Schema, and
+walks the OAuth auth flow against your configured Authorization Server.
+
 ## What ships
 
 - **Tools** — `tools/list`, `tools/call` for `register_tool`, over a kernel
@@ -153,36 +194,6 @@ See the [quickstart](docs/quickstart.md) for the full end-to-end recipe.
   session; `2025-11-25` and earlier negotiate once through `initialize`. Both
   are served concurrently on one endpoint, because a legacy client has no
   fall-forward mechanism.
-
-## Install
-
-```bash
-pip install django-spec-mcp                              # base install
-pip install "django-spec-mcp[redis]"                     # +Redis SSE broker for multi-worker ASGI
-pip install "django-spec-mcp[otel]"                      # +OpenTelemetry instrumentation
-pip install "django-spec-mcp[redis,otel]"                # everything
-```
-
-…or with `uv`:
-
-```bash
-uv add django-spec-mcp                                   # base install
-uv add "django-spec-mcp[redis]"                          # +Redis SSE broker for multi-worker ASGI
-uv add "django-spec-mcp[otel]"                           # +OpenTelemetry instrumentation
-uv add "django-spec-mcp[redis,otel]"                     # everything
-```
-
-## Try it
-
-Install [mcp-inspector](https://github.com/modelcontextprotocol/inspector) and
-point it at your dev server:
-
-```bash
-npx @modelcontextprotocol/inspector --url http://localhost:8000/mcp/
-```
-
-Inspector lists tools, fills in arguments from the generated JSON Schema, and
-walks the OAuth auth flow against your configured Authorization Server.
 
 ## Documentation
 

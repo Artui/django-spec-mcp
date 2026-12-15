@@ -11,6 +11,10 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Documentation
+
+- **The README opens with what the package does and who should use something else.** The feature list follows the quick start.
+
 ## [0.21.0] — 2026-12-15
 
 ### Changed
