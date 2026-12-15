@@ -532,6 +532,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#tools-a-caller-may-not-know-of" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tools a caller may not know of
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#field-level-access" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Field-level access
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#filtering-listings-by-permissions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1603,6 +1625,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#tools-a-caller-may-not-know-of" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tools a caller may not know of
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#field-level-access" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Field-level access
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#filtering-listings-by-permissions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1987,6 +2031,10 @@ what an in-process call means, and never tells one apart by <code>request is Non
 </span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>        <span class="n">token</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="s2">&quot;mcp_token&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
 </span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a>        <span class="k">return</span> <span class="n">token</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">claim</span> <span class="ow">in</span> <span class="p">(</span><span class="n">token</span><span class="o">.</span><span class="n">raw</span> <span class="ow">or</span> <span class="p">{})</span>
 </span></code></pre></div>
+<p>What the project works out about the caller beyond the token, a role it looks up say,
+is computed once per request in <a href="../concepts/#call-context-base"><code>call_context_base=</code></a>
+and read as an entry of the same <code>call_context</code>, by a check, a filter set or a Validator
+alike. A check reads it with <code>.get</code> and refuses when it is missing.</p>
 <p>A check may ask for the call's <code>arguments</code> the same way, and for a registered
 pool seed by its name, handed the value the run receives. A check is <strong>synchronous</strong>: one declaring an <code>async def</code>
 method is refused with <code>ImproperlyConfigured</code> when the spec is built, because an
@@ -2077,6 +2125,15 @@ URI names. <code>completion/complete</code> on a resource template names the tem
 rather than a URI, so the spec's checks are asked on no arguments, and a check
 scoping by a URI variable refuses the completion, whether it answers no on the
 missing arguments or raises on them.</p>
+<h3 id="tools-a-caller-may-not-know-of">Tools a caller may not know of<a class="headerlink" href="#tools-a-caller-may-not-know-of" title="Permanent link">&para;</a></h3>
+<p>A refused call answers <code>-32006</code>, which says the tool is there. Where its name is already
+too much, the server's <a href="../concepts/#tool-gate"><code>tool_gate=</code></a> takes the tool out of every
+listing for that caller and answers a call of it as an unknown name, before any check here
+is asked.</p>
+<h3 id="field-level-access">Field-level access<a class="headerlink" href="#field-level-access" title="Permanent link">&para;</a></h3>
+<p>A check admits a call or refuses it. When two admitted callers may read different fields
+of the same row, the server's <a href="../concepts/#result-cut"><code>result_cut=</code></a> takes out what this
+one may not, on every tool route and on a spec's <code>resources/read</code>.</p>
 <h3 id="filtering-listings-by-permissions">Filtering listings by permissions<a class="headerlink" href="#filtering-listings-by-permissions" title="Permanent link">&para;</a></h3>
 <p>By default <code>tools/list</code>, <code>resources/list</code>, <code>resources/templates/list</code>,
 and <code>prompts/list</code> return every registered binding regardless of whether
@@ -2103,8 +2160,10 @@ spec declaring <code>permissions=None</code> is listed only where its call is gr
 and will conservatively deny: when asking it raises, that binding alone is
 hidden and the rest of the listing is unaffected. Mark such a binding with
 <code>always_listed=True</code> to keep it visible as a discovery aid; the check still
-gates the actual invocation. An <code>ImproperlyConfigured</code> raised by a check is not
-a refusal: it is raised and fails the listing, because the call raises it too.</p>
+gates the actual invocation, and a server's
+<a href="../concepts/#tool-gate"><code>tool_gate=</code></a> still hides it. An <code>ImproperlyConfigured</code> raised by
+a check is not a refusal: it is raised and fails the listing, because the call raises it
+too.</p>
 <h2 id="audience-binding-rfc-8707">Audience binding (RFC 8707)<a class="headerlink" href="#audience-binding-rfc-8707" title="Permanent link">&para;</a></h2>
 <p>The audience check is <strong>the backend's job</strong>, because only the backend knows where
 the audience lives (a JWT <code>aud</code> claim, an introspection response, a column on the

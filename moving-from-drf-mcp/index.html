@@ -1674,8 +1674,9 @@ holds no session to lose.</p>
 that are gone: <code>UnknownArguments</code> (import it from the kernel), and
 <code>ArgumentBinding</code>, <code>OutputFormat</code> and <code>ToolKind</code>, which the sections below
 cover.
-<code>django-service-specs</code> <strong>0.40.0</strong> is the kernel release the package
-requires. From 0.40.0 a paginated list tool splits off the kernel's <code>PAGING_ARGUMENTS</code>
+<code>django-service-specs</code> <strong>0.41.0</strong> is the kernel release the package
+requires. From 0.41.0 a <code>FilterSet</code>'s <code>filters_for_call</code> decides which filters a call may
+send, so one it withholds is neither listed nor accepted. From 0.40.0 a paginated list tool splits off the kernel's <code>PAGING_ARGUMENTS</code>
 and refuses a read named like one, and a <code>SpecSource</code> registers as a tool. From 0.39.0 a choice in tool output is its stored value, with its display
 the <code>title</code> of that value's <code>oneOf</code> entry in the output schema. From 0.37.0 <code>paginate_output</code> and <code>spec_output_schema</code> take <code>include_total</code>,
 from 0.35.0 a typed <code>kwargs</code> key named like a Validator field is a

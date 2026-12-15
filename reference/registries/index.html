@@ -1260,6 +1260,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#django_spec_mcp.registry.types.kernel_tool_binding.KernelToolBinding.invalidates_may_reveal_cut_fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        invalidates_may_reveal_cut_fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#django_spec_mcp.registry.types.kernel_tool_binding.KernelToolBinding.paginate" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2488,6 +2499,17 @@
     <span class="md-ellipsis">
       
         invalidates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#django_spec_mcp.registry.types.kernel_tool_binding.KernelToolBinding.invalidates_may_reveal_cut_fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        invalidates_may_reveal_cut_fields
       
     </span>
   </a>
@@ -3733,6 +3755,34 @@ exact: a prefix rule would match <code>invoices://1</code> against
 <p>Only calls that go through this server fire it. A management command, a
 Celery job or an admin edit changes the same rows and publishes nothing;
 <code>MCPServer.notify_resource_updated</code> covers those.</p>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h3 id="django_spec_mcp.registry.types.kernel_tool_binding.KernelToolBinding.invalidates_may_reveal_cut_fields" class="doc doc-heading">
+            <span class="doc doc-object-name doc-attribute-name">invalidates_may_reveal_cut_fields</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-class-attribute"><code>class-attribute</code></small>
+      <small class="doc doc-label doc-label-instance-attribute"><code>instance-attribute</code></small>
+  </span>
+
+<a href="#django_spec_mcp.registry.types.kernel_tool_binding.KernelToolBinding.invalidates_may_reveal_cut_fields" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">invalidates_may_reveal_cut_fields</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Whether the <code>invalidates</code> addresses are rendered from the result before the
+server's <code>result_cut</code>, so that <strong>one may reveal a field the cut withheld</strong> to
+whoever watches it. Off, they are rendered from the result as sent. The caller's
+own answer is cut either way.</p>
 
     </div>
 
@@ -6110,7 +6160,8 @@ the kernel's schema, so one spec asks the same of a caller on both. A
 <p><code>call_context</code> is the dict a Validator declaring one is asked under, and the
 caller builds it. <code>None</code>, the default, reads the declaration made to no call
 (<code>test_with_no_context_the_schema_is_the_declaration_made_to_no_call</code>);
-<code>kernel_tool_entry</code> hands the stamp a listing describes under.</p>
+<code>kernel_tool_entry</code> hands the stamp a listing describes under, or with
+<code>PER_CALLER_TOOL_SCHEMAS</code> on the context the caller's own call runs under.</p>
 
 
     </div>

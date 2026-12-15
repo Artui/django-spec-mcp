@@ -1550,7 +1550,9 @@ object.</p>
 <h2 id="protocol">Protocol<a class="headerlink" href="#protocol" title="Permanent link">&para;</a></h2>
 <p>The companion <code>cacheScope</code> is <strong>derived, not configured</strong>: a listing filtered by
 <code>FILTER_LISTINGS_BY_PERMISSIONS</code> is <code>private</code>, and so is a <code>tools/list</code> that asked
-a tool's operation-scope affordance, since that answer is this caller's; any other
+a tool's operation-scope affordance, since that answer is this caller's, and every
+<code>tools/list</code> of a server with a <a href="../../concepts/#tool-gate"><code>tool_gate=</code></a> or with
+<code>PER_CALLER_TOOL_SCHEMAS</code> on; any other
 listing is <code>public</code>, and a resource body is always <code>private</code>. <code>public</code> licenses a shared proxy to serve
 one response across authorization contexts, which is not a preference — getting
 it wrong is a cross-tenant disclosure with a cache in front of it.</p>
@@ -1719,6 +1721,11 @@ derivation follows it to <code>private</code>.</p>
 <td>Every <code>paginate=True</code> tool's page carries <code>total</code>, the rows matched across every page, after <code>hasNext</code>, and its <code>outputSchema</code> requires it. The count is the one the page already takes for <code>totalPages</code>, so it costs no query. A tool's <code>include_total=</code> at registration wins. Off, the page envelope and its schema are unchanged; see <a href="../../concepts/#a-paged-list-can-report-its-count">A paged list can report its count</a>.</td>
 </tr>
 <tr>
+<td><code>PER_CALLER_TOOL_SCHEMAS</code></td>
+<td><code>False</code></td>
+<td>Describe each tool's <code>inputSchema</code> in <code>tools/list</code> under the <code>call_context</code> this caller's call of it runs under, so a filter or a field declared to some callers only is listed to them and to nobody else. Every <code>tools/list</code> page is then <code>private</code>. Off, the schemas are described to no caller and are the same for everyone, and an argument declared per caller is accepted on the call without being listed. <code>build_mcp_config(per_caller_tool_schemas=)</code> sets it per server. See <a href="../../concepts/#per-caller-tool-schemas">Listing each caller its own arguments</a>.</td>
+</tr>
+<tr>
 <td><code>PAGE_SIZE</code></td>
 <td><code>100</code></td>
 <td>Maximum items returned by one <strong>listing</strong> call (<code>tools/list</code>, <code>resources/list</code>, <code>resources/templates/list</code>, <code>prompts/list</code>). Clients page with the opaque <code>cursor</code> echoed in the response.</td>
@@ -1763,7 +1770,7 @@ See <a href="../../performance/#what-the-package-bounds">What the package bounds
 <tr>
 <td><code>DISPATCH_TIMEOUT</code></td>
 <td><code>60.0</code></td>
-<td>Wall-clock ceiling, in seconds, on one dispatch. <strong>ASGI only</strong> — a sync WSGI view has no in-process way to bound its own dispatch. It does <strong>not</strong> reclaim the worker: a thread parked in a database driver's socket read is not interruptible by asyncio cancellation, so the query runs on. What it buys is a <em>terminal protocol event</em> instead of an open request that never resolves. Pair it with a database statement timeout.</td>
+<td>Wall-clock ceiling, in seconds, on one dispatch. <strong>ASGI only</strong> — a sync WSGI view has no in-process way to bound its own dispatch. It does <strong>not</strong> reclaim the worker: a thread parked in a database driver's socket read is not interruptible by asyncio cancellation, so the query runs on. What it buys is a <em>terminal protocol event</em> instead of an open request that never resolves. On async <code>tools/call</code> the server's <a href="../../concepts/#call-context-base"><code>call_context_base=</code></a> and <a href="../../concepts/#tool-gate"><code>tool_gate=</code></a> hooks run first and share the deadline: each is held to what is left of this setting, whatever the tool's own <code>dispatch_timeout=</code>, and the dispatch gets its deadline less the time they took. A <code>call_context_base</code> past it is answered with the same <code>isError</code> result as a slow dispatch, a hidden name and, when the server has a <code>tool_gate=</code>, an unknown one alike (with none, an unknown name is answered as unknown without asking the hook); with middleware such as <code>CommonMiddleware</code> that answer may arrive only <a href="../../concepts/#call-context-base">once the slow work ends</a>; a <code>tool_gate</code> past it hides the tool and is logged. Pair it with a database statement timeout.</td>
 </tr>
 <tr>
 <td><code>REQUIRE_LIST_PAGINATION</code></td>

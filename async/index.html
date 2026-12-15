@@ -1658,6 +1658,12 @@ awaited directly without the thread hop:</p>
 <p>The <code>acall</code> helper detects coroutine-functions at runtime via
 <code>inspect.iscoroutinefunction</code> and routes accordingly — no marker interface
 required.</p>
+<p>The server's <a href="../concepts/#call-context-base"><code>call_context_base=</code></a>,
+<a href="../concepts/#tool-gate"><code>tool_gate=</code></a> and <a href="../concepts/#result-cut"><code>result_cut=</code></a> hooks
+are the exception: each is a plain <code>def</code> on both transports, run in a thread here, so it
+may query the database. <code>call_tool</code>, a task's worker and the sync view could not await an
+<code>async def</code> one, so as a gate it hides every tool and as either of the others it fails the
+request.</p>
 <div class="admonition danger">
 <p class="admonition-title">The bridging runs one way only</p>
 <p>Sync collaborators work under <code>async_urls</code>. An <strong>async</strong> collaborator does
