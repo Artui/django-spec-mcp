@@ -11,6 +11,8 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+## [0.20.0] — 2026-12-15
+
 ### Added
 
 - **`MCPServer(call_context_base=)` puts a project's own entries in the `call_context`.** A
@@ -1317,7 +1319,8 @@ carries; releases up to 0.54.0 are in
   running. The worker's run now enters below that decision. A client that did
   not declare the extension is still refused `-32021` by a `REQUIRED` tool.
 
-[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/Artui/django-spec-mcp/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/Artui/django-spec-mcp/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/Artui/django-spec-mcp/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/Artui/django-spec-mcp/compare/v0.16.0...v0.17.0
