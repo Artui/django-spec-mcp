@@ -1625,7 +1625,9 @@ bearer-token transport with no CSRF token and no login page to redirect to:</p>
   an unauthenticated call gets a JSON <code>401</code> with a <code>WWW-Authenticate</code>
   challenge rather than a <code>302</code>.</li>
 </ul>
-<p>Everything else in <code>MIDDLEWARE</code> applies normally.</p>
+<p>Everything else in <code>MIDDLEWARE</code> applies normally. One with a synchronous response
+step, Django's <code>CommonMiddleware</code> for one, holds a <code>DISPATCH_TIMEOUT</code> answer back
+<a href="../performance/#when-the-timeout-answer-arrives">until the slow work ends</a>.</p>
 <h2 id="sync-collaborators-are-bridged-automatically">Sync collaborators are bridged automatically<a class="headerlink" href="#sync-collaborators-are-bridged-automatically" title="Permanent link">&para;</a></h2>
 <p><code>AsyncStreamableHttpView</code>, the plain async Django view <code>async_urls</code> mounts,
 accepts the same auth backend and session store as the sync view. Sync methods on those collaborators are wrapped in

@@ -1704,11 +1704,11 @@ other library:</p>
 <tbody>
 <tr>
 <td><code>ERROR</code></td>
-<td>An exception a dispatch raised instead of returning, with its traceback and the request id. The client gets a generic <code>-32603</code> <code>Internal error</code>, so this record is the only place the exception's text goes</td>
+<td>An exception a dispatch raised instead of returning, with its traceback and the request id. The client gets a generic <code>-32603</code> <code>Internal error</code>, so this record is the only place the exception's text goes. A <code>tool_gate</code> that outlasts the deadline on <code>tools/call</code> logs here, not as a warning, and hides the tool from that caller</td>
 </tr>
 <tr>
 <td><code>WARNING</code></td>
-<td>Session rejections, authentication failures, and every outbound bound that fires (result size, dispatch deadline, page clamp)</td>
+<td>Session rejections, authentication failures, and every outbound bound that fires (result size, row ceiling, dispatch deadline). A deadline's record names the method, once, and a registered tool's name on <code>tools/call</code>, never a caller's arguments</td>
 </tr>
 <tr>
 <td><code>INFO</code></td>

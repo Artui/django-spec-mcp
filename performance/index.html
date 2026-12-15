@@ -628,6 +628,28 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#what-the-deadline-covers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the deadline covers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-the-timeout-answer-arrives" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the timeout answer arrives
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#what-is-not-bounded" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1497,6 +1519,28 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#what-the-deadline-covers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the deadline covers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-the-timeout-answer-arrives" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the timeout answer arrives
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#what-is-not-bounded" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1674,7 +1718,7 @@ per tool at registration:</p>
 <td>Duration</td>
 <td><code>DISPATCH_TIMEOUT</code> (60 s)</td>
 <td><code>dispatch_timeout=</code></td>
-<td><code>isError</code> result; ASGI only</td>
+<td>ASGI only. A tool call: <code>isError</code> result, or the <code>Unknown tool</code> error when <code>tool_gate=</code> is what is slow, since a slow gate hides the tool. <a href="#what-the-deadline-covers">The other methods it bounds</a>: a JSON-RPC error, <code>-32000</code></td>
 </tr>
 </tbody>
 </table>
@@ -1691,9 +1735,10 @@ structured field lose nothing.</p>
 <p><strong>A deadline does not reclaim the worker.</strong> <code>DISPATCH_TIMEOUT</code> cancels the
 asyncio task, but a thread parked in <code>psycopg</code>'s socket read — which is where
 every ORM-backed spec spends its time — is not interruptible by asyncio, so the
-thread stays hot until the <em>query</em> ends. The deadline buys the client a terminal
-answer instead of an open request; it does not free the connection. Set a
-database-level statement timeout for that half:</p>
+thread stays hot until the <em>query</em> ends. The deadline buys the client an answer
+instead of an open request, though with some middleware
+<a href="#when-the-timeout-answer-arrives">only once the slow work ends</a>; it does not free
+the connection. Set a database-level statement timeout for that half:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">DATABASES</span> <span class="o">=</span> <span class="p">{</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="s2">&quot;default&quot;</span><span class="p">:</span> <span class="p">{</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>        <span class="c1"># …</span>
@@ -1701,6 +1746,8 @@ database-level statement timeout for that half:</p>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="p">}</span>
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">}</span>
 </span></code></pre></div>
+<p>That stops slow queries and nothing else. Other slow work, such as an HTTP call,
+needs a timeout of its own.</p>
 <p><strong>Truncation is never the answer.</strong> Over a ceiling, a call fails with an error
 the model can act on ("narrow the filter, lower <code>limit</code>") rather than returning
 a shortened payload. A clipped list looks complete to a model, which then
@@ -1714,6 +1761,63 @@ its name, type and size, the ceiling that fired, and that it was described
 rather than sent. To send one large file without raising the ceiling for every
 answer, raise it for that binding: <code>max_result_bytes=</code> on <code>register_tool</code> for a
 tool, and on <code>register_resource</code> for a resource.</p>
+<h3 id="what-the-deadline-covers">What the deadline covers<a class="headerlink" href="#what-the-deadline-covers" title="Permanent link">&para;</a></h3>
+<p>On the async transport, <code>DISPATCH_TIMEOUT</code> bounds these methods:</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>What it bounds</th>
+<th>Past it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tools/call</code></td>
+<td>The dispatch, and the <a href="../concepts/#call-context-base"><code>call_context_base=</code></a> and <a href="../concepts/#tool-gate"><code>tool_gate=</code></a> hooks before it</td>
+<td><code>isError</code> result; a slow gate hides the tool</td>
+</tr>
+<tr>
+<td><code>resources/read</code>, <code>prompts/get</code>, <code>completion/complete</code></td>
+<td>The whole request</td>
+<td>JSON-RPC error <code>-32000</code></td>
+</tr>
+<tr>
+<td><code>tools/list</code></td>
+<td>The whole request, on a server with either hook</td>
+<td>The same error, never the tools found so far</td>
+</tr>
+<tr>
+<td><code>resources/list</code>, <code>resources/templates/list</code></td>
+<td>The whole request, on a server with <code>call_context_base=</code></td>
+<td>The same error</td>
+</tr>
+<tr>
+<td><code>subscriptions/listen</code></td>
+<td>The checks before the stream opens, on a server with <code>call_context_base=</code>, never the stream's own life</td>
+<td>The same error, and no stream</td>
+</tr>
+<tr>
+<td><code>tasks/update</code></td>
+<td>The two hooks alone</td>
+<td>The same error. Nothing is written and the task still waits, so the client can send the answer again</td>
+</tr>
+</tbody>
+</table>
+<p>Where a row names a hook, a server without it waits for a slow permission or
+condition as long as it takes, and so does every method not listed.</p>
+<h3 id="when-the-timeout-answer-arrives">When the timeout answer arrives<a class="headerlink" href="#when-the-timeout-answer-arrives" title="Permanent link">&para;</a></h3>
+<p>With middleware that runs a synchronous response step, Django's <code>CommonMiddleware</code>
+for one, the answer waits until the slow work ends. That step needs the request's
+one synchronous thread, which the slow work still holds. Measured on 0.19.0 with a service
+taking 1.5 s and a limit of 0.2 s, the timeout answer arrived after 0.2 s with no
+middleware, and after 1.5 s with <code>CommonMiddleware</code> alone. Only work that holds that
+thread delays the answer: an <code>async def</code> prompt awaiting 1.5 s was answered after
+0.2 s with <code>CommonMiddleware</code>, the same prompt as a plain <code>def</code> after 1.5 s. So it is the
+same for every answer in the table above whose slow work is synchronous.</p>
+<p>So where such middleware is installed, the limits that bring the answer sooner are
+the slow work's own: a statement timeout for a query, and a timeout on the client
+for an HTTP call.</p>
 <h3 id="what-is-not-bounded">What is <em>not</em> bounded<a class="headerlink" href="#what-is-not-bounded" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Query cost.</strong> Nothing here stops a selector from issuing an expensive join;

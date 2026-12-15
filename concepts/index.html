@@ -3432,8 +3432,13 @@ any argument the spec does not declare.</p>
   of what the dispatch gets. Past <a href="../reference/settings/#outbound-bounds"><code>DISPATCH_TIMEOUT</code></a>
   the call is answered with the <code>timeout</code> result a slow dispatch gets, the same for a name
   nothing is registered under when the server has a <a href="#tool-gate"><code>tool_gate=</code></a>.
-  With middleware such as Django's <code>CommonMiddleware</code> installed, that answer may arrive only
-  once the slow work ends, whether the hook or the dispatch is the slow one.</li>
+  With middleware such as Django's <code>CommonMiddleware</code> installed, that answer arrives only
+  <a href="../performance/#when-the-timeout-answer-arrives">once the slow work ends</a>.</li>
+<li><strong>Elsewhere on the async view, past the deadline it fails the whole request.</strong> A listing,
+  the opening of a <code>subscriptions/listen</code> and a <code>tasks/update</code> answer a JSON-RPC error, as
+  <code>resources/read</code> does: never a shorter list, and nothing written, so the client can send
+  a task's answer again. <a href="../performance/#what-the-deadline-covers">What the deadline covers</a>
+  has each method.</li>
 <li><strong><code>token.raw</code> is <code>None</code> in a task's worker and in process.</strong> A worker asks the hook
   again, with the user and scopes the task was created under and a request it made
   itself. <code>call_tool</code> hands a token holding the user alone, and <code>acall_tool</code>,
@@ -3545,7 +3550,12 @@ answers <code>False</code> for does not exist for that caller:</p>
   <a href="../reference/settings/#outbound-bounds"><code>DISPATCH_TIMEOUT</code></a>, not the tool's own
   <code>dispatch_timeout=</code>. While it takes longer, a caller it would admit is told the tool is
   unknown, and the log says the deadline is why. With middleware such as <code>CommonMiddleware</code>
-  installed, that answer too may arrive only once the gate returns.</li>
+  installed, that answer too arrives only
+  <a href="../performance/#when-the-timeout-answer-arrives">once the gate returns</a>.</li>
+<li><strong>On an async <code>tools/list</code> or <code>tasks/update</code> a slow gate hides nothing.</strong> Past
+  <code>DISPATCH_TIMEOUT</code> the whole request is
+  <a href="../performance/#what-the-deadline-covers">a JSON-RPC error</a>, since a list missing some
+  tools looks complete.</li>
 <li><strong>It is a plain <code>def</code></strong>, run in a thread on the async view, so it may query the
   database. In process, under an event loop, call the async twins: a query from
   <code>list_tools</code> or <code>call_tool</code> there raises, which hides the tool.</li>
@@ -4847,7 +4857,8 @@ wants. <code>structuredContent</code> is kept for this kind: the links are ordin
 </span></code></pre></div>
 <p>A payload that doesn't match the declared kind comes back as an <code>isError</code>
 result naming the binding — the same treatment an oversized result or a missed
-deadline gets, so the client always has a well-formed response to read.</p>
+deadline gets, so the client has a well-formed response to read, though a missed
+deadline's may arrive <a href="../performance/#when-the-timeout-answer-arrives">late</a>.</p>
 <h2 id="argument-completion">Argument completion<a class="headerlink" href="#argument-completion" title="Permanent link">&para;</a></h2>
 <p>Clients offer autocompletion while a user fills in a prompt argument or a URI
 template variable. Register a completer per argument and this server answers
@@ -4974,7 +4985,7 @@ rather than to a stream, and the client polls for them.</p>
 </tr>
 <tr>
 <td>Closing the stream cancels</td>
-<td>Client disconnect <em>is</em> the cancellation signal in <code>2026-07-28</code>. It cancels the await, not the work — a thread parked in a driver's socket read is not interruptible by asyncio, the same caveat <code>DISPATCH_TIMEOUT</code> carries.</td>
+<td>Client disconnect <em>is</em> the cancellation signal in <code>2026-07-28</code>. It cancels the await, not the work — a thread parked in a driver's socket read is not interruptible by asyncio, the same caveat <a href="../performance/#when-the-timeout-answer-arrives"><code>DISPATCH_TIMEOUT</code></a> carries.</td>
 </tr>
 </tbody>
 </table>
@@ -5054,7 +5065,7 @@ to replace the old GET endpoint. Two settings bound it:</p>
 <tbody>
 <tr>
 <td><code>SUBSCRIPTION_MAX_SECONDS</code> (1 h)</td>
-<td>The server closes the stream gracefully and the client re-subscribes. Also the <strong>re-authorization interval</strong>: a subscription's permissions are checked once, when it opens, so this is what stops a principal whose access was revoked from receiving change signals indefinitely.</td>
+<td>The server closes the stream gracefully and the client re-subscribes. Also the <strong>re-authorization interval</strong>: a subscription's permissions are checked once, when it opens, so this is what stops a principal whose access was revoked from receiving change signals indefinitely. <code>DISPATCH_TIMEOUT</code> never ends an open stream; it can <a href="../performance/#what-the-deadline-covers">refuse to open one</a>.</td>
 </tr>
 <tr>
 <td><code>MAX_CONCURRENT_SUBSCRIPTIONS</code> (100)</td>
@@ -5384,7 +5395,7 @@ key is never reused over a task's lifetime, and keeps the first answer.</p>
 <tbody>
 <tr>
 <td>The answer is admitted like the call</td>
-<td><code>tasks/update</code> asks the tool's scope gate and the spec's permissions on the merged arguments, then charges the rate limits once for the round. A caller refused or over its limit gets the error, and the task keeps waiting with nothing of the answer kept.</td>
+<td><code>tasks/update</code> asks the tool's scope gate and the spec's permissions on the merged arguments, then charges the rate limits once for the round. A caller refused or over its limit gets the error, and the task keeps waiting with nothing of the answer kept. So does one whose <a href="../performance/#what-the-deadline-covers">hook outlasts the deadline</a> on the async view.</td>
 </tr>
 <tr>
 <td>A declined answer ends the task</td>

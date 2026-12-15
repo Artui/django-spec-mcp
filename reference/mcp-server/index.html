@@ -2199,7 +2199,11 @@ are the server's, whatever the hook returns. It must be a plain <code>def</code>
 thread on the async transport, so it may query. One that raises, or returns anything
 but a <code>Mapping</code>, fails the request with <code>ImproperlyConfigured</code>. One that outlasts
 <code>DISPATCH_TIMEOUT</code> on an async <code>tools/call</code> gets the call the result a slow
-dispatch gets; what time it took comes out of the dispatch's.</p>
+dispatch gets; what time it took comes out of the dispatch's. On an async listing, a
+<code>tasks/update</code> or the opening of a <code>subscriptions/listen</code> it gets the whole request
+the JSON-RPC error a slow <code>resources/read</code> gets, with nothing written.
+Middleware with a synchronous response step holds any of these answers back
+<a class="autorefs autorefs-internal" title="When the timeout answer arrives" href="../../performance/#when-the-timeout-answer-arrives">until the slow work ends</a>.</p>
 <p>Which tools a caller may know of is <code>tool_gate=</code>, called with a tool's binding and
 the <code>call_context</code> a call of that tool runs under, whose <code>action</code> is its name:</p>
 <div class="language-text highlight"><pre><span></span><code>def gate(binding, call_context):
@@ -2213,8 +2217,9 @@ transport, in process and in a task's worker. A link to it names no tool. It is 
 about every tool on every listing, so read an entry rather than query. One that
 raises, or returns anything but a <code>bool</code>, hides the tool and logs why, and so does
 one slower than what is left of <code>DISPATCH_TIMEOUT</code> on an async <code>tools/call</code>: until
-it is quicker, a caller it would admit is told the tool is unknown. It must be a
-plain <code>def</code>. With a gate every <code>tools/list</code> page is <code>private</code>.</p>
+it is quicker, a caller it would admit is told the tool is unknown. On an async
+<code>tools/list</code> or <code>tasks/update</code> it hides nothing and the whole request is an error.
+It must be a plain <code>def</code>. With a gate every <code>tools/list</code> page is <code>private</code>.</p>
 <p>What a caller may read of a result is <code>result_cut=</code>, called with the tool's or the
 resource's binding, the presented payload and the <code>call_context</code> the call ran under.
 It returns the payload to send:</p>
