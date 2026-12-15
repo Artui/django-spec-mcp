@@ -51,7 +51,9 @@ bearer-token transport with no CSRF token and no login page to redirect to:
   an unauthenticated call gets a JSON `401` with a `WWW-Authenticate`
   challenge rather than a `302`.
 
-Everything else in `MIDDLEWARE` applies normally.
+Everything else in `MIDDLEWARE` applies normally. One with a synchronous response
+step, Django's `CommonMiddleware` for one, holds a `DISPATCH_TIMEOUT` answer back
+[until the slow work ends](performance.md#when-the-timeout-answer-arrives).
 
 ## Sync collaborators are bridged automatically
 

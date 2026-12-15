@@ -92,7 +92,7 @@ per tool at registration:
 | Result size | `MAX_RESULT_BYTES` (5 MiB) | `max_result_bytes=` (tools and resources) | `isError` result naming the remedy; a file is described instead |
 | Page size | `MAX_PAGE_SIZE` (100) | `max_page_size=` | `limit` clamped down; `hasNext` says there's more |
 | Row count | `MAX_PAGE_SIZE` (100) | `max_page_size=` | unpaginated: `isError` result; paginated: `page` clamped to the last that exists |
-| Duration | `DISPATCH_TIMEOUT` (60 s) | `dispatch_timeout=` | `isError` result; ASGI only |
+| Duration | `DISPATCH_TIMEOUT` (60 s) | `dispatch_timeout=` | ASGI only. A tool call: `isError` result, or the `Unknown tool` error when `tool_gate=` is what is slow, since a slow gate hides the tool. [The other methods it bounds](#what-the-deadline-covers): a JSON-RPC error, `-32000` |
 
 Three things worth knowing before you tune them:
 
@@ -109,9 +109,10 @@ structured field lose nothing.
 **A deadline does not reclaim the worker.** `DISPATCH_TIMEOUT` cancels the
 asyncio task, but a thread parked in `psycopg`'s socket read — which is where
 every ORM-backed spec spends its time — is not interruptible by asyncio, so the
-thread stays hot until the *query* ends. The deadline buys the client a terminal
-answer instead of an open request; it does not free the connection. Set a
-database-level statement timeout for that half:
+thread stays hot until the *query* ends. The deadline buys the client an answer
+instead of an open request, though with some middleware
+[only once the slow work ends](#when-the-timeout-answer-arrives); it does not free
+the connection. Set a database-level statement timeout for that half:
 
 ```python
 DATABASES = {
@@ -121,6 +122,9 @@ DATABASES = {
     }
 }
 ```
+
+That stops slow queries and nothing else. Other slow work, such as an HTTP call,
+needs a timeout of its own.
 
 **Truncation is never the answer.** Over a ceiling, a call fails with an error
 the model can act on ("narrow the filter, lower `limit`") rather than returning
@@ -136,6 +140,35 @@ its name, type and size, the ceiling that fired, and that it was described
 rather than sent. To send one large file without raising the ceiling for every
 answer, raise it for that binding: `max_result_bytes=` on `register_tool` for a
 tool, and on `register_resource` for a resource.
+
+### What the deadline covers { #what-the-deadline-covers }
+
+On the async transport, `DISPATCH_TIMEOUT` bounds these methods:
+
+| Method | What it bounds | Past it |
+|---|---|---|
+| `tools/call` | The dispatch, and the [`call_context_base=`](concepts.md#call-context-base) and [`tool_gate=`](concepts.md#tool-gate) hooks before it | `isError` result; a slow gate hides the tool |
+| `resources/read`, `prompts/get`, `completion/complete` | The whole request | JSON-RPC error `-32000` |
+| `tools/list` | The whole request, on a server with either hook | The same error, never the tools found so far |
+| `resources/list`, `resources/templates/list` | The whole request, on a server with `call_context_base=` | The same error |
+| `subscriptions/listen` | The checks before the stream opens, on a server with `call_context_base=`, never the stream's own life | The same error, and no stream |
+| `tasks/update` | The two hooks alone | The same error. Nothing is written and the task still waits, so the client can send the answer again |
+
+Where a row names a hook, a server without it waits for a slow permission or
+condition as long as it takes, and so does every method not listed.
+
+### When the timeout answer arrives { #when-the-timeout-answer-arrives }
+
+With middleware that runs a synchronous response step, Django's `CommonMiddleware`
+for one, the answer waits until the slow work ends. That step needs the request's
+one synchronous thread, which the slow work still holds. Measured on 0.19.0 with a service
+taking 1.5 s and a limit of 0.2 s, the timeout answer arrived after 0.2 s with no
+middleware, and after 1.5 s with `CommonMiddleware` alone. It is the same for every
+answer in the table above.
+
+So where such middleware is installed, the limits that bring the answer sooner are
+the slow work's own: a statement timeout for a query, and a timeout on the client
+for an HTTP call.
 
 ### What is *not* bounded
 

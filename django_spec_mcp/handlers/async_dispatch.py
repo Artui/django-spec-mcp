@@ -10,11 +10,13 @@ from django_spec_mcp.handlers.dispatch import dispatch
 from django_spec_mcp.handlers.handle_completion_complete import handle_completion_complete
 from django_spec_mcp.handlers.handle_prompts_get_async import handle_prompts_get_async
 from django_spec_mcp.handlers.handle_resources_read_async import handle_resources_read_async
+from django_spec_mcp.handlers.handle_tasks_update_async import handle_tasks_update_async
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
 from django_spec_mcp.handlers.types.context import MCPCallContext
-from django_spec_mcp.handlers.utils import run_with_deadline
+from django_spec_mcp.handlers.utils import answer_in_time, past_deadline, run_with_deadline
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
-from django_spec_mcp.types.json_rpc_error_code import JsonRpcErrorCode
+
+_RESOURCE_LISTINGS = frozenset({"resources/list", "resources/templates/list"})
 
 
 async def adispatch(
@@ -34,6 +36,12 @@ async def adispatch(
             sync_to_async(handle_completion_complete, thread_sensitive=True)(params, context),
             context,
         )
+    hooks = context.caller_hooks
+    based, gated = hooks.call_context_base is not None, hooks.tool_gate is not None
+    if method == "tasks/update" and (based or gated):
+        return await handle_tasks_update_async(params, context)
+    if (method == "tools/list" and (based or gated)) or (method in _RESOURCE_LISTINGS and based):
+        return await answer_in_time(context, dispatch, method, params, context)
     return await sync_to_async(dispatch, thread_sensitive=True)(method, params, context)
 
 
@@ -42,10 +50,7 @@ async def _with_deadline(coro: Awaitable[Any], context: MCPCallContext) -> Any:
     try:
         return await run_with_deadline(coro, context.config.dispatch_timeout)
     except asyncio.TimeoutError:  # noqa: UP041 — 3.10 keeps this distinct from builtins
-        return JsonRpcError(
-            JsonRpcErrorCode.SERVER_ERROR,
-            "The request exceeded this server's dispatch deadline and was abandoned.",
-        )
+        return past_deadline()
 
 
 __all__ = ["adispatch"]

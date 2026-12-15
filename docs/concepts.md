@@ -435,8 +435,13 @@ any argument the spec does not declare.
   of what the dispatch gets. Past [`DISPATCH_TIMEOUT`](reference/settings.md#outbound-bounds)
   the call is answered with the `timeout` result a slow dispatch gets, the same for a name
   nothing is registered under when the server has a [`tool_gate=`](#tool-gate).
-  With middleware such as Django's `CommonMiddleware` installed, that answer may arrive only
-  once the slow work ends, whether the hook or the dispatch is the slow one.
+  With middleware such as Django's `CommonMiddleware` installed, that answer arrives only
+  [once the slow work ends](performance.md#when-the-timeout-answer-arrives).
+- **Elsewhere on the async view, past the deadline it fails the whole request.** A listing,
+  the opening of a `subscriptions/listen` and a `tasks/update` answer a JSON-RPC error, as
+  `resources/read` does: never a shorter list, and nothing written, so the client can send
+  a task's answer again. [What the deadline covers](performance.md#what-the-deadline-covers)
+  has each method.
 - **`token.raw` is `None` in a task's worker and in process.** A worker asks the hook
   again, with the user and scopes the task was created under and a request it made
   itself. `call_tool` hands a token holding the user alone, and `acall_tool`,
@@ -556,7 +561,12 @@ server = MCPServer(name="billing", call_context_base=caller_entries, tool_gate=g
   [`DISPATCH_TIMEOUT`](reference/settings.md#outbound-bounds), not the tool's own
   `dispatch_timeout=`. While it takes longer, a caller it would admit is told the tool is
   unknown, and the log says the deadline is why. With middleware such as `CommonMiddleware`
-  installed, that answer too may arrive only once the gate returns.
+  installed, that answer too arrives only
+  [once the gate returns](performance.md#when-the-timeout-answer-arrives).
+- **On an async `tools/list` or `tasks/update` a slow gate hides nothing.** Past
+  `DISPATCH_TIMEOUT` the whole request is
+  [a JSON-RPC error](performance.md#what-the-deadline-covers), since a list missing some
+  tools looks complete.
 - **It is a plain `def`**, run in a thread on the async view, so it may query the
   database. In process, under an event loop, call the async twins: a query from
   `list_tools` or `call_tool` there raises, which hides the tool.
@@ -1875,7 +1885,8 @@ server.register_tool(
 
 A payload that doesn't match the declared kind comes back as an `isError`
 result naming the binding — the same treatment an oversized result or a missed
-deadline gets, so the client always has a well-formed response to read.
+deadline gets, so the client has a well-formed response to read, though a missed
+deadline's may arrive [late](performance.md#when-the-timeout-answer-arrives).
 
 ## Argument completion
 
@@ -2015,7 +2026,7 @@ rather than to a stream, and the client polls for them.
 | `progress` must increase | A non-increasing report is **dropped**. The spec makes increase a MUST, so forwarding one would put this server in violation on the service's behalf. |
 | Frames are capped | `MAX_PROGRESS_NOTIFICATIONS` (default 1000) per request. The spec asks both parties to rate-limit; a per-row reporter over a large table is a flood. Past the cap reports are dropped — **the dispatch is untouched and the result still arrives**. |
 | `meta` rides in `_meta` | Structured detail goes where the protocol puts extension data, so `message` stays prose. Namespace your keys. |
-| Closing the stream cancels | Client disconnect *is* the cancellation signal in `2026-07-28`. It cancels the await, not the work — a thread parked in a driver's socket read is not interruptible by asyncio, the same caveat `DISPATCH_TIMEOUT` carries. |
+| Closing the stream cancels | Client disconnect *is* the cancellation signal in `2026-07-28`. It cancels the await, not the work — a thread parked in a driver's socket read is not interruptible by asyncio, the same caveat [`DISPATCH_TIMEOUT`](performance.md#when-the-timeout-answer-arrives) carries. |
 
 !!! warning "Permissions are checked before the stream opens"
 
@@ -2097,7 +2108,7 @@ to replace the old GET endpoint. Two settings bound it:
 
 | | |
 |---|---|
-| `SUBSCRIPTION_MAX_SECONDS` (1 h) | The server closes the stream gracefully and the client re-subscribes. Also the **re-authorization interval**: a subscription's permissions are checked once, when it opens, so this is what stops a principal whose access was revoked from receiving change signals indefinitely. |
+| `SUBSCRIPTION_MAX_SECONDS` (1 h) | The server closes the stream gracefully and the client re-subscribes. Also the **re-authorization interval**: a subscription's permissions are checked once, when it opens, so this is what stops a principal whose access was revoked from receiving change signals indefinitely. `DISPATCH_TIMEOUT` never ends an open stream; it can [refuse to open one](performance.md#what-the-deadline-covers). |
 | `MAX_CONCURRENT_SUBSCRIPTIONS` (100) | Per worker. Without it an authenticated caller can exhaust the pool by opening streams in a loop. Past the cap a new subscription is refused with `503` / `-32603` rather than queued. |
 
 ### Watching a task instead of polling it
@@ -2401,7 +2412,7 @@ key is never reused over a task's lifetime, and keeps the first answer.
 
 | | |
 |---|---|
-| The answer is admitted like the call | `tasks/update` asks the tool's scope gate and the spec's permissions on the merged arguments, then charges the rate limits once for the round. A caller refused or over its limit gets the error, and the task keeps waiting with nothing of the answer kept. |
+| The answer is admitted like the call | `tasks/update` asks the tool's scope gate and the spec's permissions on the merged arguments, then charges the rate limits once for the round. A caller refused or over its limit gets the error, and the task keeps waiting with nothing of the answer kept. So does one whose [hook outlasts the deadline](performance.md#what-the-deadline-covers) on the async view. |
 | A declined answer ends the task | `decline` or `cancel` completes the task with the inline refusal (`input_declined` / `input_cancelled`) as its result, and the service does not run again. |
 | `MAX_INPUT_ROUNDS` bounds it | Counted on the task as inline, so the question past the budget is the `isError` result below, and the task is `completed`. |
 | The wait is the task's, not the form's | A task waits for its TTL. The round is kept on the task record, not in a signed `requestState`, so an answer after `INPUT_REQUEST_TTL_SECONDS` still resumes it. |
