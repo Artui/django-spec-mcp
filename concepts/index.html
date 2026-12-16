@@ -3124,8 +3124,9 @@ transport what it means on any other:</p>
   <code>NotPermitted</code> before it checks the arguments. A check declaring <code>arguments</code>
   is shown them as the kernel's argument check reads them, so <code>"8"</code> sent for an
   <code>integer</code> reaches it as <code>8</code>, and a URI's <code>true</code> for a <code>boolean</code> as <code>True</code>. The
-  checks are asked once per call whose arguments pass that check, twice when
-  the call streams progress (only the async transport streams). A call whose
+  checks are asked once per call whose arguments pass that check, also when the
+  call streams progress (only the async transport streams) and when it carries the
+  answer to a question, which they see merged into the arguments. A call whose
   arguments fail that check is never shown them: it is judged as a filtered
   listing judges the spec, its checks asked on no arguments, and is refused
   <code>-32006</code> before the charge when they refuse; otherwise a tool call is told
@@ -3382,9 +3383,8 @@ raises for a caller fails that caller's whole listing, not only its calls.
   or selector see one object, so a resolver that hands out a fresh value each
   time is asked once, on a <code>tools/call</code> over the sync or the async view, on
   <code>resources/read</code>, on <code>call_tool</code> / <code>acall_tool</code>, and on a streamed
-  <code>tools/call</code>. Some calls differ: a streamed retry carrying
-  <code>inputResponses</code> or <code>requestState</code> is admitted afresh, since the answers
-  change the arguments the checks are asked on; a task-mode call resolves it once
+  <code>tools/call</code>, one carrying <code>inputResponses</code> or <code>requestState</code> included. Some
+  calls differ: a task-mode call resolves it once
   before the worker, at the pre-flight when it streams progress and at task creation
   otherwise, and once in the worker; and the three answers admission falls back from
   resolve it 1 time (a call failing its shape), 2 times (a <code>many</code> call with a refused
@@ -3973,7 +3973,7 @@ seed under <a href="#pool-seeds">Project-wide seeds</a>.</p>
   answer as a denial, <code>Http404</code> or a <code>DoesNotExist</code> as the tool's not-found, and either one
   leaves a <a href="#who-may-watch-what">subscription</a> ungranted.</li>
 <li><strong><code>build</code> is asked once for a call that runs</strong>, and again in a task's worker, since access
-  may be gone by then, and when a streamed call answers a question. A call admitted with
+  may be gone by then. A call admitted with
   anything but a denial left to report (no row, a service error, a refused row of a <code>many</code>
   call) may ask it a second time for the answer, so keep it a plain lookup with no side
   effect. Listing tools never asks it.</li>
@@ -5097,13 +5097,18 @@ permission denial found inside could only ride as an in-stream error inside
 a <code>200</code> — losing the <code>403</code> the authorization spec makes normative. The
 permission stack therefore runs once at the transport before the stream is
 opened, so a denied call still gets <code>403</code> and a <code>WWW-Authenticate</code>
-challenge. That stack is the tool's <code>scopes=</code> gate and the spec's own
-checks, through the kernel's <code>check_call</code>. The admission it makes is
+challenge. Its time counts toward
+<a href="../performance/#what-the-deadline-covers"><code>DISPATCH_TIMEOUT</code></a>, past which the
+stream carries the <code>timeout</code> result. A call refused before any check is asked,
+for <code>arguments</code> that are not an object or a task it cannot have, opens no
+stream and gets the answer a call without a <code>progressToken</code> gets. That stack is the tool's
+<code>scopes=</code> gate and the spec's own checks, through the kernel's <code>check_call</code>. The admission it makes is
 handed to the handler, which runs the call under it: the spec's checks are
 asked once for a streamed call, as for a plain one, and a seed a check names
 resolves once, so the check and the service see the same object. A retry that
-carries answers (<code>inputResponses</code> or <code>requestState</code>) changes the arguments
-the checks were asked on, so the handler asks them afresh for that call.
+carries answers (<code>inputResponses</code> or <code>requestState</code>) has them merged into the
+arguments first, so the checks are asked once, on what the call runs with, and
+one that refuses the answer gives the same <code>403</code>.
 Rate limits stay inside the handler: consuming one is not idempotent, and a
 rate-limit rejection was already a <code>200</code> with the detail in the body.</p>
 </div>
@@ -5345,11 +5350,8 @@ taken in this order, and the first step that answers ends it:</p>
 <li>The client declared the extension on this request, or the call runs inline
    (<code>OPTIONAL</code>) or is <code>-32021</code> (<code>REQUIRED</code>). This comes before any permission
    check, so a client that did not declare it is told <code>-32021</code> even when the
-   tool's checks would refuse it. One exception: on the async endpoint, a
-   <code>tools/call</code> carrying a <code>progressToken</code> has its scope gate and permissions
-   asked before the response stream opens, while an HTTP status can still be
-   chosen, so a caller they refuse is answered <code>403</code> with <code>-32006</code> before this
-   step is reached.</li>
+   tool's checks would refuse it. A <code>tools/call</code> carrying a <code>progressToken</code> is
+   answered the same way, with no stream opened.</li>
 <li>The tool's <code>scopes=</code> gate, then the spec's own <code>permissions</code>, each asked as
    an inline call asks them: a caller either refuses is answered <code>-32006</code>, and
    no task is created.</li>

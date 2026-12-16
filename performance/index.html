@@ -1774,7 +1774,7 @@ tool, and on <code>register_resource</code> for a resource.</p>
 <tbody>
 <tr>
 <td><code>tools/call</code></td>
-<td>The dispatch, and the <a href="../concepts/#call-context-base"><code>call_context_base=</code></a> and <a href="../concepts/#tool-gate"><code>tool_gate=</code></a> hooks before it</td>
+<td>The tool's checks and the dispatch, together, and the <a href="../concepts/#call-context-base"><code>call_context_base=</code></a> and <a href="../concepts/#tool-gate"><code>tool_gate=</code></a> hooks before it</td>
 <td><code>isError</code> result; a slow gate hides the tool</td>
 </tr>
 <tr>
@@ -1804,7 +1804,11 @@ tool, and on <code>register_resource</code> for a resource.</p>
 </tr>
 </tbody>
 </table>
-<p>Where a row names a hook, a server without it waits for a slow permission or
+<p>A <code>tools/call</code> that becomes a <a href="../concepts/#long-running-work-tasks">task</a> waits for its
+checks as long as they take, and the task itself runs outside the request. A call that
+streams progress is bounded like any other; before 0.22.1 the checks it was asked before
+its stream opened were not.</p>
+<p>Where any other row names a hook, a server without it waits for a slow permission or
 condition as long as it takes, and so does every method not listed.</p>
 <h3 id="when-the-timeout-answer-arrives">When the timeout answer arrives<a class="headerlink" href="#when-the-timeout-answer-arrives" title="Permanent link">&para;</a></h3>
 <p>With middleware that runs a synchronous response step, Django's <code>CommonMiddleware</code>
