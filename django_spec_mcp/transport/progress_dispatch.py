@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from time import monotonic
 from typing import Any
 
 from django.http import StreamingHttpResponse
 from django_service_specs import ProgressReporter
 
+from django_spec_mcp._compat.acall import acall
 from django_spec_mcp.handlers.kernel_utils import (
     AdmittedCall,
     admit_kernel_tool_call,
@@ -13,11 +15,15 @@ from django_spec_mcp.handlers.kernel_utils import (
     tool_named,
 )
 from django_spec_mcp.handlers.resolve_call_input import resolve_call_input
+from django_spec_mcp.handlers.runs_inline import runs_inline
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.utils import (
     apply_tool_server_arguments,
     forbidden,
     judge_tool_permissions,
+    resolve_bound,
+    run_with_deadline,
+    time_left,
 )
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.transport.response_stream import build_response_stream
@@ -59,7 +65,6 @@ def preflight_admission(
     sent: dict[str, Any] = arguments if isinstance(arguments, dict) else {}
     dispatched = tool_call_context(binding, context)
     laid = apply_tool_server_arguments(binding, sent, dispatch_context=dispatched)
-    # The handler refuses arguments of any other shape, so no answer is merged into none.
     answers: dict[str, Any] = params if arguments is None or sent is arguments else {}
     prior = resolve_call_input(binding, answers, laid, context)
     merged = apply_tool_server_arguments(binding, prior.arguments, dispatch_context=dispatched)
@@ -67,6 +72,22 @@ def preflight_admission(
     if isinstance(admission, JsonRpcError):
         return JsonRpcError(JsonRpcErrorCode.FORBIDDEN, "Insufficient permission")
     return AdmittedCall(prior=prior, arguments=merged, admission=admission)
+
+
+async def preflight_in_time(
+    params: dict[str, Any], context: MCPCallContext
+) -> JsonRpcError | AdmittedCall | None:
+    """``preflight_admission`` in a thread, an inline call's within the tool's own deadline."""
+    binding = _tool_binding(params, context)
+    asked = acall(preflight_admission, "tools/call", params, context)
+    if not runs_inline(binding, context):
+        return await asked
+    deadline = resolve_bound(binding.dispatch_timeout, context.config.dispatch_timeout)
+    started = monotonic()
+    try:
+        return await run_with_deadline(asked, time_left(deadline, context))
+    finally:
+        context.entries.spent += monotonic() - started
 
 
 def _tool_binding(params: dict[str, Any], context: MCPCallContext) -> Any:
@@ -96,6 +117,7 @@ def stream_with_progress(
 __all__ = [
     "can_report_progress",
     "preflight_admission",
+    "preflight_in_time",
     "progress_token",
     "stream_with_progress",
 ]

@@ -42,14 +42,11 @@ from django_spec_mcp.handlers.utils import (
     run_with_deadline,
     span_attrs,
     time_left,
+    tool_past_deadline,
 )
-from django_spec_mcp.observability.get_logger import get_logger
-from django_spec_mcp.output.error_tool_result import build_error_tool_result
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 from django_spec_mcp.types.json_rpc_error_code import JsonRpcErrorCode
-
-logger = get_logger(__name__)
 
 
 async def handle_tools_call_async(
@@ -62,13 +59,15 @@ async def handle_tools_call_async(
     if not isinstance(params, dict):
         return JsonRpcError(JsonRpcErrorCode.INVALID_PARAMS, "tools/call params must be an object")
     if not await gate_in_time(params, context):
-        return _timed_out(params["name"], named=context.tools.get(params["name"]) is not None)
+        return tool_past_deadline(
+            params["name"], named=context.tools.get(params["name"]) is not None
+        )
     target = resolve_tool_call(params, context)
     if isinstance(target, JsonRpcError):
         return target
     binding, sent = target
     if not await base_in_time(context):
-        return _timed_out(binding.name)
+        return tool_past_deadline(binding.name)
     arguments_raw = (
         admitted.arguments
         if admitted is not None
@@ -92,7 +91,7 @@ async def handle_tools_call_async(
             ),
         )
     except asyncio.TimeoutError:  # noqa: UP041 — 3.10 keeps this distinct from builtins
-        return _timed_out(binding.name)
+        return tool_past_deadline(binding.name)
     bounded: dict[str, Any] | JsonRpcError = enforce_result_ceiling(
         dispatched,
         max_result_bytes=resolve_bound(binding.max_result_bytes, context.config.max_result_bytes),
@@ -100,20 +99,6 @@ async def handle_tools_call_async(
     )
     await announce_invalidations_async(binding, bounded, ran_with, context, uncut)
     return bounded
-
-
-def _timed_out(name: str, *, named: bool = True) -> dict[str, Any]:
-    """The answer to a call past the deadline, logged once, naming a registered tool only."""
-    logger.warning(
-        "tools/call exceeded the dispatch deadline and was abandoned%s",
-        f" (tool {name!r})" if named else "",
-    )
-    return build_error_tool_result(
-        f"Tool {name!r} exceeded this server's dispatch deadline and was "
-        "abandoned. It may still be running. Narrow the request — tighten a "
-        "filter, lower 'limit' — and try again.",
-        error_type="timeout",
-    ).to_dict()
 
 
 async def _dispatch_tool_call_async(

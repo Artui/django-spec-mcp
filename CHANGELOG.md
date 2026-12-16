@@ -24,6 +24,12 @@ carries; releases up to 0.54.0 are in
     admits the call, which gave a `403`.
   - A check or a `build` that fails once the answer is merged in gives a `500`, where the same
     `-32603` was the last frame of a `200` stream.
+- **`DISPATCH_TIMEOUT` covers the checks a streamed call is asked before its stream opens.**
+  They and the `build` of its `context_arguments` ran for as long as they took, and the limit
+  started after them. They now count toward the call's one limit, the tool's own
+  `dispatch_timeout` where it has one. A streamed call that passes it gets the `timeout`
+  result, as a call without a `progressToken` does, and one whose checks alone pass it no
+  longer runs the tool. A call that becomes a task still waits for its checks.
 
 ### Fixed
 

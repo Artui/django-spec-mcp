@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 from collections.abc import Callable, Mapping
 from types import MappingProxyType
@@ -30,7 +31,7 @@ from django_spec_mcp.handlers.tasks_utils import (
 from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
-from django_spec_mcp.handlers.utils import answer_in_time
+from django_spec_mcp.handlers.utils import answer_in_time, tool_past_deadline
 from django_spec_mcp.observability.get_logger import get_logger
 from django_spec_mcp.protocol.types.implementation import Implementation
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
@@ -52,7 +53,7 @@ from django_spec_mcp.tasks.types.task_store import TaskStore
 from django_spec_mcp.transport.negotiate_protocol_version import negotiate_protocol_version
 from django_spec_mcp.transport.progress_dispatch import (
     can_report_progress,
-    preflight_admission,
+    preflight_in_time,
     progress_token,
     stream_with_progress,
 )
@@ -387,7 +388,7 @@ class AsyncStreamableHttpView(View):
         """A progress stream if asked for; a hook past the deadline still holds the one thread."""
         params: dict[str, Any] | None = params_dict(message.params)
         token: str | int | None = progress_token(params)
-        if token is None or message.method != "tools/call":
+        if params is None or token is None or message.method != "tools/call":
             return None
 
         if (
@@ -397,9 +398,17 @@ class AsyncStreamableHttpView(View):
         ):
             return None
 
-        outcome: JsonRpcError | AdmittedCall | None = await acall(
-            preflight_admission, message.method, params, context
-        )
+        outcome: JsonRpcError | AdmittedCall | None
+        try:
+            outcome = await preflight_in_time(params, context)
+        except asyncio.TimeoutError:  # noqa: UP041
+
+            async def abandoned(_reporter: ProgressReporter) -> Any:
+                return tool_past_deadline(params["name"])
+
+            return stream_with_progress(
+                dispatch=abandoned, request_id=message.id, token=token, context=context
+            )
         if isinstance(outcome, JsonRpcError):
             return challenged_error_response(
                 outcome, request_id=message.id, status=403, backend=self._require_auth_backend()
