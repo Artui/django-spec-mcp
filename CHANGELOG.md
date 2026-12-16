@@ -18,7 +18,8 @@ carries; releases up to 0.54.0 are in
   `inputResponses` or `requestState`. The sync view and a call without a `progressToken`
   answer as before. What a client sees change:
   - A check that refuses the arguments only once the answer is merged in gives a `403`, where
-    the refusal was the last frame of a `200` stream. The JSON-RPC error is the same `-32006`.
+    the refusal was the last frame of a `200` stream. The JSON-RPC error is the same `-32006`,
+    except where the check raises Django's `PermissionDenied`, which was a `-32603`.
   - A check that refuses the arguments as sent, and admits them with the answer merged in, now
     admits the call, which gave a `403`.
   - A check or a `build` that fails once the answer is merged in gives a `500`, where the same
@@ -30,6 +31,8 @@ carries; releases up to 0.54.0 are in
   permission checks, the seeds they name and the `build` of its `context_arguments` twice: on
   the arguments as sent, then with the answer merged in. They are now asked once, before the
   stream opens, on the merged arguments, also when the call becomes a task.
+- **A streamed call a check refuses logs the `server_arguments` value it dropped.** The warning
+  was left out when the refusal came before the stream opened.
 
 ### Documentation
 

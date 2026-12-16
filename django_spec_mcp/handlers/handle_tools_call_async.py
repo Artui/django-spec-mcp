@@ -69,8 +69,12 @@ async def handle_tools_call_async(
     binding, sent = target
     if not await base_in_time(context):
         return _timed_out(binding.name)
-    arguments_raw = apply_tool_server_arguments(
-        binding, sent, dispatch_context=caller_context(context, binding.name)
+    arguments_raw = (
+        admitted.arguments
+        if admitted is not None
+        else apply_tool_server_arguments(
+            binding, sent, dispatch_context=caller_context(context, binding.name)
+        )
     )
 
     as_task: dict[str, Any] | JsonRpcError | None = await sync_to_async(
@@ -130,7 +134,6 @@ async def _dispatch_tool_call_async(
         admission: KernelAdmission | JsonRpcError
         if admitted is not None:
             prior = admitted.prior
-            arguments_raw = admitted.arguments
             admission = admitted.admission
         else:
             prior = resolve_call_input(binding, params, arguments_raw, context)

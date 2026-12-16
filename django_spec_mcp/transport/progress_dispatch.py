@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from django.http import StreamingHttpResponse
-from django_service_specs import ProgressReporter, apply_server_arguments
+from django_service_specs import ProgressReporter
 
 from django_spec_mcp.handlers.kernel_utils import (
     AdmittedCall,
@@ -58,10 +58,10 @@ def preflight_admission(
     arguments: Any = params.get("arguments")
     sent: dict[str, Any] = arguments if isinstance(arguments, dict) else {}
     dispatched = tool_call_context(binding, context)
-    laid: dict[str, Any] = apply_server_arguments(
-        binding.spec, sent, binding.server_arguments, call_context=dispatched
-    )
-    prior = resolve_call_input(binding, params, laid, context)
+    laid = apply_tool_server_arguments(binding, sent, dispatch_context=dispatched)
+    # The handler refuses arguments of any other shape, so no answer is merged into none.
+    answers: dict[str, Any] = params if arguments is None or sent is arguments else {}
+    prior = resolve_call_input(binding, answers, laid, context)
     merged = apply_tool_server_arguments(binding, prior.arguments, dispatch_context=dispatched)
     admission = admit_kernel_tool_call(binding, merged, context, dispatched)
     if isinstance(admission, JsonRpcError):

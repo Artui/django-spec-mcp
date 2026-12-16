@@ -1,17 +1,20 @@
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass, replace
 from typing import Any
 
 import pytest
 from asgiref.sync import sync_to_async
 from django.core import signing
+from django.core.exceptions import PermissionDenied
 from django.test import AsyncClient, Client, override_settings
 from django_service_specs import (
     AdditionalInputRequired,
     DataclassValidator,
     PermissionCheck,
+    ServerArguments,
     ServiceSpec,
 )
 
@@ -47,15 +50,18 @@ class _Admits(PermissionCheck):
 
     def has_permission(self, principal: Any, spec: Any, *, arguments: Any) -> bool:
         self.seen.append(dict(arguments))
-        if arguments["project"] == "fault":
+        project = arguments.get("project", "")
+        if project == "fault":
             raise RuntimeError("no answer")
-        return arguments["project"] in self.projects
+        if project == "denied":
+            raise PermissionDenied
+        return project in self.projects
 
 
 class _World:
     """A server whose one tool asks before it runs, and what ran."""
 
-    def __init__(self, *admitted: str, **server: Any) -> None:
+    def __init__(self, *admitted: str, bound: str | None = None, **server: Any) -> None:
         self.check = _Admits(*admitted)
         self.ran: list[str] = []
         self.server: MCPServer = make_server(**server)
@@ -68,6 +74,7 @@ class _World:
             ),
             name="move",
             description="Move a project.",
+            server_arguments=ServerArguments(values={"project": bound}) if bound else None,
         )
 
     def move(self, *, data: _Move) -> dict[str, str]:
@@ -78,7 +85,7 @@ class _World:
 
     async def call(
         self,
-        sent: str,
+        sent: Any,
         answer: dict[str, Any] | None = None,
         *,
         action: str = "accept",
@@ -88,7 +95,7 @@ class _World:
         """The status ``view`` answers with, and its message."""
         params: dict[str, Any] = {
             "name": "move",
-            "arguments": {"project": sent},
+            "arguments": {"project": sent} if isinstance(sent, str) else sent,
             "_meta": {
                 "io.modelcontextprotocol/protocolVersion": _MODERN,
                 "io.modelcontextprotocol/clientCapabilities": {"elicitation": {}},
@@ -140,9 +147,17 @@ def _answer(message: Any) -> Any:
         ("B", "A", "B", 200, {"moved": "B"}),
         ("A", "A", "B", 403, -32006),
         ("", "A", "B", 403, -32006),
+        ("A", "A", "denied", 403, -32006),
         ("A", "A", "fault", 500, -32603),
     ],
-    ids=["admitted", "admitted-by-the-answer", "refused-by-the-answer", "refused", "fault"],
+    ids=[
+        "admitted",
+        "admitted-by-the-answer",
+        "refused-by-the-answer",
+        "refused",
+        "denied",
+        "fault",
+    ],
 )
 @_VIEWS
 async def test_a_call_carrying_an_answer_is_judged_once_on_the_arguments_it_runs_with(
@@ -170,6 +185,42 @@ async def test_a_refused_caller_is_told_the_same_with_and_without_an_answer(
     assert message["error"] == {"code": -32006, "message": "Insufficient permission"}
     assert len(world.check.seen) == 1
     assert world.ran == []
+
+
+@pytest.mark.parametrize("arguments", [[1], 0, False], ids=["list", "zero", "false"])
+async def test_no_answer_is_merged_into_arguments_that_are_no_object(arguments: Any) -> None:
+    world = _World("B")
+
+    status, message = await world.call(arguments, {"ok": True, "project": "B"})
+
+    assert (status, _answer(message)) == (403, -32006)
+    assert world.check.seen == []
+
+
+@_VIEWS
+async def test_an_answer_stands_for_arguments_sent_as_null(view: str) -> None:
+    world = _World("B")
+
+    status, message = await world.call(None, {"ok": True, "project": "B"}, view=view)
+
+    assert (status, _answer(message)) == (200, {"moved": "B"})
+
+
+@pytest.mark.parametrize("refused", [False, True], ids=["admitted", "refused"])
+@pytest.mark.parametrize("answered", [None, "Z"], ids=["sent", "answered"])
+@_VIEWS
+async def test_a_bound_value_the_caller_named_is_logged_once(
+    view: str, answered: str | None, refused: bool, caplog: pytest.LogCaptureFixture
+) -> None:
+    world = _World(*("" if refused else "B"), bound="B")
+    sent = {} if answered else {"project": "Z"}
+
+    with caplog.at_level(logging.WARNING, logger="django_spec_mcp"):
+        await world.call(sent, {"ok": True, **({"project": "Z"} if answered else {})}, view=view)
+
+    dropped = [r for r in caplog.records if "dropped the caller's value" in r.getMessage()]
+    assert len(dropped) == 1
+    assert world.check.seen == [{"project": "B", "ok": True}]
 
 
 @pytest.mark.parametrize("action", ["decline", "cancel"])
@@ -222,5 +273,6 @@ async def test_a_state_expiring_after_the_pre_flight_runs_the_call_that_was_admi
 
     _, message = await world.call("A", state=state)
 
+    assert len(read) == 1
     assert _answer(message) == {"moved": "A"}
     assert world.check.seen == [{"project": "A", "ok": True}]
