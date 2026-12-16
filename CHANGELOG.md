@@ -11,6 +11,18 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Changed
+
+- **Requires `django-service-specs>=0.45.0`** (it was `>=0.41.0`). For the users of a
+  server, the raise changes these answers:
+  - A field marked `HIDDEN` no longer reaches a client in rows a presenter returns as a
+    tuple, and those rows' formatters now run. The rows are sent as a list, as before.
+  - A duration in ISO weeks (`P1W`) is accepted for a `timedelta` argument, which refused it
+    with "Enter a valid duration."
+  - A permission check wrapped with `functools.wraps`, whose wrapper names its positional
+    parameters differently from the method it wraps, is no longer handed those names as
+    keywords.
+
 ### Documentation
 
 - **The README opens with what the package does and who should use something else.** The feature list follows the quick start.
