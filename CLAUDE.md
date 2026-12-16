@@ -134,9 +134,11 @@ happens to live.
   subscription's grant. They are the checks `dispatch` asks. What an answer means
   here stays local: `admits_without_arguments` keeps its early return and its
   `except` clauses, so a call with no valid arguments is refused exactly when a filtered
-  listing hides the tool. A spec with `context_arguments` is the exception: its check may
-  wait for the context they build, so the listing hides the tool while
-  `refuses_without_arguments` answers the call with its missing argument.
+  listing hides the tool. A spec with `context_arguments` is the exception: a check naming any
+  keyword but `arguments` (the view, the request, `call_context` or a seed) waits for the
+  context they build, so the listing hides the tool while `refuses_without_arguments` answers
+  the call with its missing argument. `AllOf`, `AnyOf` and `NoneOf` count as one check, so a
+  check that must refuse whatever was sent sits in `permissions` beside them, not inside one.
 - `build_call_context` — every `call_context` this package builds, through the one
   builder `call_context` in `handlers/kernel_utils.py`, stamped `MCP_TRANSPORT`. A context
   for a caller goes through `caller_context(context, action)`, which sits on it and lays

@@ -448,11 +448,14 @@ and will conservatively deny: when asking it raises, that binding alone is
 hidden and the rest of the listing is unaffected. Mark such a binding with
 `always_listed=True` to keep it visible as a discovery aid; the check still
 gates the actual invocation, and a server's
-[`tool_gate=`](concepts.md#tool-gate) still hides it. A check reading the view, or any
-other entry, that the spec's [`context_arguments`](concepts.md#context-arguments) build is
-such a check: its tool is hidden from everyone, and a call that names the scope is still
-judged and may run. A call that leaves the scope out gets the missing-argument error, not a
-denial. An `ImproperlyConfigured` raised by
+[`tool_gate=`](concepts.md#tool-gate) still hides it. On a spec with [`context_arguments`](concepts.md#context-arguments), a check naming any
+keyword but `arguments` is such a check: the view, the request, `call_context` or a seed,
+each read off the context those arguments build. Its tool is hidden from everyone, and a
+call that names the scope is still judged and may run. A call that leaves the scope out gets
+the missing-argument error, not a denial. A check naming none of those keywords is asked
+as usual and refuses the callers it refuses, whatever was sent. `AllOf`, `AnyOf` and
+`NoneOf` count as one check, so a check that should refuse a caller whatever was sent
+belongs beside the others in `permissions`, not inside one of those. An `ImproperlyConfigured` raised by
 a check is not a refusal: it is raised and fails the listing, because the call raises it
 too.
 

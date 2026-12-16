@@ -487,13 +487,16 @@ def test_a_malformed_value_beside_a_missing_context_argument(route: Route) -> No
 
 
 @_ROUTES
-def test_a_malformed_value_where_build_finds_no_row_is_still_a_not_found(route: Route) -> None:
+def test_a_malformed_value_where_build_finds_no_row_is_answered_as_a_service_error(
+    route: Route,
+) -> None:
     world = _Scoped()
     world.finds = False
 
     result = route(world.server, "one", {"tenant": 1, "raw_values": "yes"})
 
-    assert json.loads(result["content"][0]["text"])["error"]["message"] == "Not found.", result
+    error = json.loads(result["content"][0]["text"])["error"]
+    assert (error["type"], error["message"]) == ("service_error", "Not found."), result
     assert world.ran == []
 
 

@@ -349,6 +349,72 @@ def test_a_check_admitting_the_caller_beside_one_that_waits_leaves_them_unrefuse
     assert "required" in missing["content"][0]["text"], missing
 
 
+class _ReadsRequest(PermissionCheck):
+    """Names only the request."""
+
+    def __init__(self, allows: bool) -> None:
+        self.allows = allows
+
+    def has_permission(self, principal: Any, spec: Any, *, request: Any) -> bool:
+        return self.allows
+
+
+class _ReadsCallContext(_ReadsRequest):
+    """Names only the call context."""
+
+    def has_permission(self, principal: Any, spec: Any, *, call_context: Any) -> bool:
+        return self.allows
+
+
+class _ReadsSeed(_ReadsRequest):
+    """Names only a registered seed."""
+
+    def has_permission(self, principal: Any, spec: Any, *, scope: Any) -> bool:
+        return self.allows
+
+
+_WAITING = pytest.mark.parametrize(
+    "check", [_ReadsRequest, _ReadsCallContext, _ReadsSeed], ids=["request", "context", "seed"]
+)
+_SCOPE_SEEDS = DEFAULT_POOL_SEEDS.extend(scope=lambda *, view: view.kwargs["group"])
+
+
+@_WAITING
+def test_a_check_naming_any_keyword_but_arguments_hides_a_tool_from_a_permitted_caller(
+    check: type[_ReadsRequest],
+) -> None:
+    world = _World(pool_seeds=_SCOPE_SEEDS, filter_listings_by_permissions=True)
+    world.tool(check(True))
+    world.tool(check(True), name="kept", always_listed=True)
+
+    assert sorted(_listed(world)) == ["kept"]
+
+
+@_WAITING
+@_ROUTES
+def test_a_check_naming_any_keyword_but_arguments_waits_for_the_scope(
+    route: Route, check: type[_ReadsRequest]
+) -> None:
+    world = _World(pool_seeds=_SCOPE_SEEDS)
+    world.tool(check(True), name="show")
+
+    missing = route(world, {"group": 1})
+
+    assert "required" in missing["content"][0]["text"], missing
+    assert route(world, GROUP_AND_ROW)["structuredContent"] == {"row": 7}
+
+
+@_WAITING
+@_ROUTES
+def test_a_check_naming_any_keyword_but_arguments_refuses_once_the_scope_is_sent(
+    route: Route, check: type[_ReadsRequest]
+) -> None:
+    world = _World(pool_seeds=_SCOPE_SEEDS)
+    world.tool(check(False), name="show")
+
+    assert _denied(route(world, GROUP_AND_ROW))
+
+
 def test_an_unguarded_tool_tells_its_caller_what_is_missing() -> None:
     world = _World(require_tool_permissions=False)
     spec = world.spec().derive(permissions=None)
@@ -680,6 +746,100 @@ def test_a_seed_reading_the_built_view_fails_no_listing(
     assert set(_listed(world)) == {"show", "open", "kept", "plain"} - hidden
     assert world.server.unavailable_tools(user=None) == {}
     assert world.asked == []
+
+
+class _CatchAll:
+    """A condition object taking the rest of the pool by keyword."""
+
+    def __call__(self, **pool: Any) -> bool:
+        return pool["tenant"] == 1
+
+
+def _by_subscript(**pool: Any) -> bool:
+    return pool["tenant"] == 1
+
+
+def _by_get(**pool: Any) -> bool:
+    return pool.get("tenant") == 1
+
+
+_TENANT_SEEDS = DEFAULT_POOL_SEEDS.extend(tenant=_scope_of)
+_CATCH_ALLS = pytest.mark.parametrize(
+    "when", [_by_subscript, _by_get, _CatchAll()], ids=["subscript", "get", "object"]
+)
+
+
+def _catch_all_world(when: Any, *beside: Affordance, **overrides: Any) -> _World:
+    world = _World(pool_seeds=_TENANT_SEEDS, **overrides)
+    gated = Affordance(code="tenant", reason="Not yours.", when=when)
+    world.server.register_tool(
+        world.spec(Unrestricted(), affordances=[gated, *beside]), name="show", description="d"
+    )
+    world.server.register_tool(
+        ServiceSpec(service=lambda: None, permissions=[Unrestricted()], atomic=False),
+        name="plain",
+        description="d",
+    )
+    return world
+
+
+@_CATCH_ALLS
+@pytest.mark.parametrize("filtered", [False, True], ids=["unfiltered", "filtered"])
+@pytest.mark.parametrize("per_caller", [False, True], ids=["shared", "per_caller"])
+def test_a_catch_all_condition_fails_no_listing_and_hides_no_tool(
+    when: Any, filtered: bool, per_caller: bool
+) -> None:
+    world = _catch_all_world(
+        when, filter_listings_by_permissions=filtered, per_caller_tool_schemas=per_caller
+    )
+    in_process = world.server.list_tools(user=None)["tools"]
+    in_process_async = async_to_sync(world.server.alist_tools)(user=None)["tools"]
+
+    assert set(_listed(world)) == {"show", "plain"}
+    assert {tool["name"] for tool in in_process} == {"show", "plain"}
+    assert {tool["name"] for tool in in_process_async} == {"show", "plain"}
+    assert world.server.unavailable_tools(user=None) == {}
+    assert world.asked == []
+
+
+@_CATCH_ALLS
+@_ROUTES
+def test_a_catch_all_condition_is_enforced_at_the_call(route: Route, when: Any) -> None:
+    world = _catch_all_world(when)
+
+    met = route(world, GROUP_AND_ROW)
+    unmet = route(world, {"group": 2, "id": 7})
+
+    assert met["structuredContent"] == {"row": 7}, met
+    assert "Not yours." in json.dumps(unmet), unmet
+    assert "structuredContent" not in unmet, unmet
+
+
+@_CATCH_ALLS
+def test_a_condition_beside_a_catch_all_still_hides_the_tool(when: Any) -> None:
+    closed = Affordance(code="closed", reason="Closed.", when=lambda *, user: False)
+    world = _catch_all_world(when, closed)
+
+    assert set(_listed(world)) == {"plain"}
+    assert world.server.unavailable_tools(user=None) == {"show": closed}
+    assert world.asked == []
+
+
+def _tenant_two() -> int:
+    return 2
+
+
+@_CATCH_ALLS
+def test_a_catch_all_condition_is_still_asked_of_a_spec_without_context_arguments(
+    when: Any,
+) -> None:
+    world = _World(pool_seeds=DEFAULT_POOL_SEEDS.extend(tenant=_tenant_two))
+    gated = Affordance(code="tenant", reason="Not yours.", when=when)
+    spec = ServiceSpec(service=lambda: None, permissions=[Unrestricted()], affordances=[gated])
+    world.server.register_tool(spec, name="show", description="d")
+
+    assert _listed(world) == {}
+    assert world.server.unavailable_tools(user=None) == {"show": gated}
 
 
 def test_a_condition_on_the_user_alone_still_hides_a_tool_with_context_arguments() -> None:

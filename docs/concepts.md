@@ -988,8 +988,11 @@ seed under [Project-wide seeds](#pool-seeds).
 
 - **The tool lists them with the spec's own arguments**, the required ones required, and a
   call that leaves one out gets the missing-argument error, also when a permission check
-  needs the view to answer. A check that needs no view still refuses the callers it
-  refuses, whatever was sent.
+  waits for the context to answer. A check waits when it names any keyword but `arguments`:
+  the view, the request, `call_context` or a seed. A check naming none of them still
+  refuses the callers it refuses, whatever was sent. `AllOf`, `AnyOf` and `NoneOf` count as
+  one check, so a check that should refuse a caller whatever was sent belongs beside the
+  others in `permissions`, not inside one of those.
 - **Every stage of the call reads what `build` returned**: the checks, the `kwargs=`
   providers, the seeds, the presenter and the server's [`result_cut=`](#result-cut). That
   holds on both views, on `call_tool` and `acall_tool`, and in a task's worker. An entry
@@ -1002,11 +1005,14 @@ seed under [Project-wide seeds](#pool-seeds).
   answer as a denial, `Http404` or a `DoesNotExist` as the tool's not-found, and either one
   leaves a [subscription](#who-may-watch-what) ungranted.
 - **`build` is asked once for a call that runs**, and again in a task's worker, since access
-  may be gone by then. A row it cannot find is looked up twice: once when the call is
-  admitted, and once for the answer. Listing tools never asks it.
-- **A listing cannot ask a check that reads the view.** With
-  `FILTER_LISTINGS_BY_PERMISSIONS` on, such a tool is hidden unless it is registered with
-  `always_listed=True` ([Filtering listings](auth.md#filtering-listings-by-permissions)).
+  may be gone by then, and when a streamed call answers a question. A call admitted with
+  anything but a denial left to report (no row, a service error, a refused row of a `many`
+  call) asks it a second time for the answer, so keep it a plain lookup with no side
+  effect. Listing tools never asks it.
+- **A listing cannot ask a check that waits for the context**, one naming any keyword but
+  `arguments`. With `FILTER_LISTINGS_BY_PERMISSIONS` on, such a tool is hidden unless it is
+  registered with `always_listed=True`
+  ([Filtering listings](auth.md#filtering-listings-by-permissions)).
 - **Registration refuses a name that something else answers**: a registered pool seed, one
   of the tool's `server_arguments`, or `page` and `limit` on a tool registered with
   `paginate=True`.
