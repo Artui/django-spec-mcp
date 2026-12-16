@@ -6152,6 +6152,8 @@ transport's own:</p>
   <code>AgentConventions.query_param_on_pages</code>, already rendered; <code>None</code>
   leaves each shape as declared). A shape the server answers for is
   withheld by the kernel before the sentence is laid on.</li>
+<li>a tool whose output has a formatter declaring <code>raw_on_request</code> advertises
+  <code>raw_values</code>, in the kernel's words (<code>raw_values_schema</code>).</li>
 </ul>
 <p>Off a <code>many</code> spec this is the reading the agent route's toolset makes of
 the kernel's schema, so one spec asks the same of a caller on both. A
@@ -6195,7 +6197,9 @@ the presented payload carries, and with the <code>"null"</code> the kernel admit
 a spec that can present nothing restated as what this transport serves in
 its place (<code>_admitting_nothing</code>, <code>_a_list</code>). A list the kernel describes
 as the root <code>"array"</code> is held under <code>items</code> (<code>_items_of</code>), because MCP
-declares every <code>outputSchema</code> an object. <code>None</code> for an image or audio
+declares every <code>outputSchema</code> an object. A field whose formatter declares
+<code>raw_on_request</code> is described as either value, so the schema is true of a call
+sending <code>raw_values</code> and of one that does not. <code>None</code> for an image or audio
 tool, whose result is a media block with no structured content to describe,
 and for a spec the kernel has no schema for.</p>
 

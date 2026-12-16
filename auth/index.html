@@ -2124,7 +2124,8 @@ the answers change the arguments the checks see.</p>
 URI names. <code>completion/complete</code> on a resource template names the template
 rather than a URI, so the spec's checks are asked on no arguments, and a check
 scoping by a URI variable refuses the completion, whether it answers no on the
-missing arguments or raises on them.</p>
+missing arguments or raises on them. So does a check reading the context that the
+spec's <a href="../concepts/#context-arguments"><code>context_arguments</code></a> build.</p>
 <h3 id="tools-a-caller-may-not-know-of">Tools a caller may not know of<a class="headerlink" href="#tools-a-caller-may-not-know-of" title="Permanent link">&para;</a></h3>
 <p>A refused call answers <code>-32006</code>, which says the tool is there. Where its name is already
 too much, the server's <a href="../concepts/#tool-gate"><code>tool_gate=</code></a> takes the tool out of every
@@ -2161,9 +2162,18 @@ and will conservatively deny: when asking it raises, that binding alone is
 hidden and the rest of the listing is unaffected. Mark such a binding with
 <code>always_listed=True</code> to keep it visible as a discovery aid; the check still
 gates the actual invocation, and a server's
-<a href="../concepts/#tool-gate"><code>tool_gate=</code></a> still hides it. An <code>ImproperlyConfigured</code> raised by
-a check is not a refusal: it is raised and fails the listing, because the call raises it
-too.</p>
+<a href="../concepts/#tool-gate"><code>tool_gate=</code></a> still hides it.</p>
+<p>On a spec with <a href="../concepts/#context-arguments"><code>context_arguments</code></a>, a check naming the
+view, the request, <code>call_context</code> or a seed is such a check, because it is asked under the
+context those arguments build. Its tool is hidden from everyone, and a call that names the
+scope is still judged and may run. A call that leaves the scope out gets the
+missing-argument error, not a denial, and so does one whose check names <code>arguments</code> and
+cannot answer without them. A check naming none of these refuses the callers it refuses,
+whatever was sent. <code>AllOf</code>, <code>AnyOf</code> and <code>NoneOf</code> count as one check, so a check that should
+refuse a caller whatever was sent belongs beside the others in <code>permissions</code>, not inside
+one of those.</p>
+<p>An <code>ImproperlyConfigured</code> raised by a check is not a refusal: it is raised and fails the
+listing, because the call raises it too.</p>
 <h2 id="audience-binding-rfc-8707">Audience binding (RFC 8707)<a class="headerlink" href="#audience-binding-rfc-8707" title="Permanent link">&para;</a></h2>
 <p>The audience check is <strong>the backend's job</strong>, because only the backend knows where
 the audience lives (a JWT <code>aud</code> claim, an introspection response, a column on the

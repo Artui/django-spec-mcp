@@ -783,6 +783,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#raw-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Format a value, and let a caller ask for it raw
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pagination" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1435,6 +1446,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#raw-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Format a value, and let a caller ask for it raw
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pagination" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1521,8 +1543,8 @@ identifier. Pass it to other tools that ask for one; refer to the record by its
 name in anything you say, never by this value." Both sentences are the server's
 to change, per server, through
 <a href="../../concepts/#agent-conventions"><code>MCPServer(conventions=...)</code></a>.</p>
-<p>The markings say which fields the model reads and how; they do not rewrite a
-value. A choice keeps its stored value too: a <code>status</code> typed by a Django
+<p>These markings say which fields the model reads and how; none of them rewrites a
+value, which is what a <a href="#raw-values">formatter</a> is for. A choice keeps its stored value too: a <code>status</code> typed by a Django
 <code>TextChoices</code> is served as <code>"published"</code>, and its <code>outputSchema</code> entry names
 each value by its display, <code>{"const": "published", "title": "Published"}</code>. The
 model calls it "Published" and sends <code>"published"</code> to a tool whose input takes
@@ -1571,6 +1593,97 @@ bug you would find in a transcript rather than in a test.</p>
 <p>Two fields marked <code>FieldMarking.label()</code> raise <code>ImproperlyConfigured</code> naming the
 tool when it is registered: a record has one name, and picking one silently is
 the kind of thing you find in a transcript weeks later.</p>
+<h2 id="raw-values">Format a value, and let a caller ask for it raw<a class="headerlink" href="#raw-values" title="Permanent link">&para;</a></h2>
+<p>A <code>ValueFormatter</code> turns a value into text that reads well, such as <code>EUR 1240.50</code>. An
+<a href="../../concepts/#interactive-views-mcp-apps">interactive view</a> or a program cannot add or
+sort that text. A formatter with <code>raw_on_request=True</code> lets the caller of one call ask for
+the value without it:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Annotated</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_service_specs</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>    <span class="n">DataclassPresenter</span><span class="p">,</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>    <span class="n">FieldMarking</span><span class="p">,</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    <span class="n">SelectorKind</span><span class="p">,</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>    <span class="n">SelectorSpec</span><span class="p">,</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>    <span class="n">Unrestricted</span><span class="p">,</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>    <span class="n">ValueFormatter</span><span class="p">,</span>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="p">)</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>
+</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_spec_mcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">MCPServer</span>
+</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a>
+</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="n">EUROS</span> <span class="o">=</span> <span class="n">ValueFormatter</span><span class="p">(</span>
+</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a>    <span class="k">lambda</span> <span class="n">amount</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;EUR </span><span class="si">{</span><span class="n">amount</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a>    <span class="n">produces</span><span class="o">=</span><span class="s2">&quot;string&quot;</span><span class="p">,</span>
+</span><span id="__span-4-20"><a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a>    <span class="n">schema</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="s2">&quot;Euros.&quot;</span><span class="p">},</span>
+</span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a>    <span class="n">raw_on_request</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-4-22"><a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="p">)</span>
+</span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="n">LAST_FOUR</span> <span class="o">=</span> <span class="n">ValueFormatter</span><span class="p">(</span><span class="k">lambda</span> <span class="n">number</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;**** </span><span class="si">{</span><span class="n">number</span><span class="p">[</span><span class="o">-</span><span class="mi">4</span><span class="p">:]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">produces</span><span class="o">=</span><span class="s2">&quot;string&quot;</span><span class="p">)</span>
+</span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a>
+</span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a>
+</span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="nd">@dataclass</span>
+</span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="k">class</span><span class="w"> </span><span class="nc">OpenInvoice</span><span class="p">:</span>
+</span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a>    <span class="nb">id</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">FieldMarking</span><span class="o">.</span><span class="n">handle</span><span class="p">()]</span>
+</span><span id="__span-4-29"><a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a>    <span class="n">total</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Decimal</span><span class="p">,</span> <span class="n">FieldMarking</span><span class="o">.</span><span class="n">formatted</span><span class="p">(</span><span class="n">EUROS</span><span class="p">)]</span>
+</span><span id="__span-4-30"><a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a>    <span class="n">due</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">date</span><span class="p">,</span> <span class="n">FieldMarking</span><span class="o">.</span><span class="n">timestamp</span><span class="p">(</span><span class="s2">&quot;</span><span class="si">%d</span><span class="s2"> %b %Y&quot;</span><span class="p">,</span> <span class="n">raw_on_request</span><span class="o">=</span><span class="kc">True</span><span class="p">)]</span>
+</span><span id="__span-4-31"><a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a>    <span class="n">card</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">FieldMarking</span><span class="o">.</span><span class="n">formatted</span><span class="p">(</span><span class="n">LAST_FOUR</span><span class="p">)]</span>
+</span><span id="__span-4-32"><a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a>
+</span><span id="__span-4-33"><a id="__codelineno-4-33" name="__codelineno-4-33" href="#__codelineno-4-33"></a>
+</span><span id="__span-4-34"><a id="__codelineno-4-34" name="__codelineno-4-34" href="#__codelineno-4-34"></a><span class="k">def</span><span class="w"> </span><span class="nf">open_invoices</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">OpenInvoice</span><span class="p">]:</span>
+</span><span id="__span-4-35"><a id="__codelineno-4-35" name="__codelineno-4-35" href="#__codelineno-4-35"></a>    <span class="k">return</span> <span class="p">[</span><span class="n">OpenInvoice</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">&quot;1240.50&quot;</span><span class="p">),</span> <span class="n">date</span><span class="p">(</span><span class="mi">2027</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="s2">&quot;4242424242424242&quot;</span><span class="p">)]</span>
+</span><span id="__span-4-36"><a id="__codelineno-4-36" name="__codelineno-4-36" href="#__codelineno-4-36"></a>
+</span><span id="__span-4-37"><a id="__codelineno-4-37" name="__codelineno-4-37" href="#__codelineno-4-37"></a>
+</span><span id="__span-4-38"><a id="__codelineno-4-38" name="__codelineno-4-38" href="#__codelineno-4-38"></a><span class="n">server</span> <span class="o">=</span> <span class="n">MCPServer</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;billing&quot;</span><span class="p">)</span>
+</span><span id="__span-4-39"><a id="__codelineno-4-39" name="__codelineno-4-39" href="#__codelineno-4-39"></a><span class="n">server</span><span class="o">.</span><span class="n">register_tool</span><span class="p">(</span>
+</span><span id="__span-4-40"><a id="__codelineno-4-40" name="__codelineno-4-40" href="#__codelineno-4-40"></a>    <span class="n">SelectorSpec</span><span class="p">(</span>
+</span><span id="__span-4-41"><a id="__codelineno-4-41" name="__codelineno-4-41" href="#__codelineno-4-41"></a>        <span class="n">kind</span><span class="o">=</span><span class="n">SelectorKind</span><span class="o">.</span><span class="n">LIST</span><span class="p">,</span>
+</span><span id="__span-4-42"><a id="__codelineno-4-42" name="__codelineno-4-42" href="#__codelineno-4-42"></a>        <span class="n">selector</span><span class="o">=</span><span class="n">open_invoices</span><span class="p">,</span>
+</span><span id="__span-4-43"><a id="__codelineno-4-43" name="__codelineno-4-43" href="#__codelineno-4-43"></a>        <span class="n">presenter</span><span class="o">=</span><span class="n">DataclassPresenter</span><span class="p">(</span><span class="n">OpenInvoice</span><span class="p">),</span>
+</span><span id="__span-4-44"><a id="__codelineno-4-44" name="__codelineno-4-44" href="#__codelineno-4-44"></a>        <span class="n">permissions</span><span class="o">=</span><span class="p">[</span><span class="n">Unrestricted</span><span class="p">()],</span>
+</span><span id="__span-4-45"><a id="__codelineno-4-45" name="__codelineno-4-45" href="#__codelineno-4-45"></a>    <span class="p">),</span>
+</span><span id="__span-4-46"><a id="__codelineno-4-46" name="__codelineno-4-46" href="#__codelineno-4-46"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;invoices.open&quot;</span><span class="p">,</span>
+</span><span id="__span-4-47"><a id="__codelineno-4-47" name="__codelineno-4-47" href="#__codelineno-4-47"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;List the open invoices.&quot;</span><span class="p">,</span>
+</span><span id="__span-4-48"><a id="__codelineno-4-48" name="__codelineno-4-48" href="#__codelineno-4-48"></a>    <span class="n">paginate</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-4-49"><a id="__codelineno-4-49" name="__codelineno-4-49" href="#__codelineno-4-49"></a><span class="p">)</span>
+</span><span id="__span-4-50"><a id="__codelineno-4-50" name="__codelineno-4-50" href="#__codelineno-4-50"></a>
+</span><span id="__span-4-51"><a id="__codelineno-4-51" name="__codelineno-4-51" href="#__codelineno-4-51"></a><span class="n">read</span> <span class="o">=</span> <span class="n">server</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span><span class="s2">&quot;invoices.open&quot;</span><span class="p">,</span> <span class="p">{},</span> <span class="n">user</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+</span><span id="__span-4-52"><a id="__codelineno-4-52" name="__codelineno-4-52" href="#__codelineno-4-52"></a><span class="nb">print</span><span class="p">(</span><span class="n">read</span><span class="o">.</span><span class="n">structured_content</span><span class="p">[</span><span class="s2">&quot;items&quot;</span><span class="p">])</span>
+</span><span id="__span-4-53"><a id="__codelineno-4-53" name="__codelineno-4-53" href="#__codelineno-4-53"></a><span class="c1"># [{&#39;id&#39;: 7, &#39;total&#39;: &#39;EUR 1240.50&#39;, &#39;due&#39;: &#39;01 Feb 2027&#39;, &#39;card&#39;: &#39;**** 4242&#39;}]</span>
+</span><span id="__span-4-54"><a id="__codelineno-4-54" name="__codelineno-4-54" href="#__codelineno-4-54"></a>
+</span><span id="__span-4-55"><a id="__codelineno-4-55" name="__codelineno-4-55" href="#__codelineno-4-55"></a><span class="n">raw</span> <span class="o">=</span> <span class="n">server</span><span class="o">.</span><span class="n">call_tool</span><span class="p">(</span><span class="s2">&quot;invoices.open&quot;</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;raw_values&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span> <span class="n">user</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+</span><span id="__span-4-56"><a id="__codelineno-4-56" name="__codelineno-4-56" href="#__codelineno-4-56"></a><span class="nb">print</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">structured_content</span><span class="p">[</span><span class="s2">&quot;items&quot;</span><span class="p">])</span>
+</span><span id="__span-4-57"><a id="__codelineno-4-57" name="__codelineno-4-57" href="#__codelineno-4-57"></a><span class="c1"># [{&#39;id&#39;: 7, &#39;total&#39;: &#39;1240.50&#39;, &#39;due&#39;: &#39;2027-02-01&#39;, &#39;card&#39;: &#39;**** 4242&#39;}]</span>
+</span></code></pre></div>
+<ul>
+<li><strong>The tool lists an optional boolean, <code>raw_values</code>.</strong> Its description tells the model
+  when to send it and names the fields it changes with their units, read off each
+  formatter's <code>description</code>. A tool with no such formatter does not list the argument and
+  refuses it as it refuses any other unknown one.</li>
+<li><strong>Each formatter opts in for itself</strong>, and the default is not to, because a formatter can
+  also mask: <code>card</code> above stays masked on both calls. A hidden field stays absent and a
+  handle is the same on both.</li>
+<li><strong>One <code>outputSchema</code> is true for both calls.</strong> An opted-in field is described as an
+  <code>anyOf</code> of the formatted value and the raw one.</li>
+<li><strong>A <code>Decimal</code> is sent as a string</strong>, <code>"1240.50"</code>, so that no digit is lost. Convert it
+  before adding.</li>
+<li><strong>Anything but a boolean or <code>null</code> is an invalid argument.</strong> The caller is told after the
+  spec's permission checks and before the service runs. The checks, the providers and
+  <a href="../../concepts/#context-arguments"><code>context_arguments</code></a>' <code>build</code> never see the argument.</li>
+<li><strong>A task keeps it</strong>: the worker sends what the call that created the task asked for.</li>
+</ul>
+<p>Two things on the server read the values a call sends, so they differ on a raw call:</p>
+<ul>
+<li><strong><a href="../../concepts/#result-cut"><code>result_cut=</code></a> is handed the raw values.</strong> A cut that
+  compares or parses an opted-in field must take both forms.</li>
+<li><strong>An <a href="../../concepts/#publishing-a-change"><code>invalidates=</code></a> address built on an opted-in
+  field changes</strong>: <code>invoices://due/{due}</code> announces another address on a raw call, and
+  whoever watches the first one hears nothing. Build addresses on handles, such as
+  <code>invoices://{id}</code>, which are the same on both.</li>
+</ul>
+<p>Registration refuses a spec that takes an argument named <code>raw_values</code> on a tool that offers
+this one.</p>
 <h2 id="pagination">Pagination<a class="headerlink" href="#pagination" title="Permanent link">&para;</a></h2>
 <p>For a paginated list the projection lands on the items, never on the envelope —
 <code>page</code>, <code>totalPages</code> and <code>hasNext</code> are this server's keys and belong to no

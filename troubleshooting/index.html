@@ -662,6 +662,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#server_arguments-names-the-context-arguments-or-the-spec-takes-the-arguments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "server_arguments names the context argument(s)", or "the spec takes the argument(s)"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-spec-takes-the-argument-raw_values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "the spec takes the argument 'raw_values'"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#takes-the-name-the-specs-list-travels-under" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1680,6 +1702,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#server_arguments-names-the-context-arguments-or-the-spec-takes-the-arguments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "server_arguments names the context argument(s)", or "the spec takes the argument(s)"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-spec-takes-the-argument-raw_values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "the spec takes the argument 'raw_values'"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#takes-the-name-the-specs-list-travels-under" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1911,12 +1955,24 @@ to override the content back on. The error names the binding that did not.</p>
 <code>max_page_size</code> on a service tool, whose result is never paginated, and
 <code>invalidates</code> on a selector tool, which changes nothing. The spec's class says
 which kind of tool it is; move the knob to the tool it belongs to.</p>
+<h3 id="server_arguments-names-the-context-arguments-or-the-spec-takes-the-arguments">"server_arguments names the context argument(s)", or "the spec takes the argument(s)"<a class="headerlink" href="#server_arguments-names-the-context-arguments-or-the-spec-takes-the-arguments" title="Permanent link">&para;</a></h3>
+<p>Each names an argument that would never hold the caller's value. A tool's
+<code>server_arguments</code> may not name one of its spec's
+<a href="../concepts/#context-arguments"><code>context_arguments</code></a>: leave it out, or register the spec
+without them. On a tool registered with <code>paginate=True</code>, <code>page</code> and <code>limit</code> are the
+pagination's: rename the spec's argument, whether it is a read or a context argument.</p>
+<h3 id="the-spec-takes-the-argument-raw_values">"the spec takes the argument 'raw_values'"<a class="headerlink" href="#the-spec-takes-the-argument-raw_values" title="Permanent link">&para;</a></h3>
+<p>A formatter of the tool's output declares <code>raw_on_request=True</code>, so the tool lists an
+argument of its own called
+<a href="../recipes/agent-audience/#raw-values"><code>raw_values</code></a> and the spec's would never hold the
+caller's value. Rename the spec's argument, or leave <code>raw_on_request</code> off the formatter.</p>
 <h3 id="takes-the-name-the-specs-list-travels-under">"are declared by two sources"<a class="headerlink" href="#takes-the-name-the-specs-list-travels-under" title="Permanent link">&para;</a></h3>
 <p>A <code>ServiceSpec</code> with <code>many=True</code> takes its list under one argument, named by the
 spec's <code>many_argument</code> (default <code>items</code>; see
-<a href="../concepts/#list-payload">A list payload</a>). A read declared under that name
+<a href="../concepts/#list-payload">A list payload</a>). A read, or one of the spec's
+<a href="../concepts/#context-arguments"><code>context_arguments</code></a>, declared under that name
 would compete with the list for the one argument, so the kernel refuses the
-spec when it is built. Rename the read, or give the list another name on the
+spec when it is built. Rename that argument, or give the list another name on the
 spec:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_service_specs</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataclassValidator</span><span class="p">,</span> <span class="n">ServiceSpec</span><span class="p">,</span> <span class="n">Unrestricted</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
