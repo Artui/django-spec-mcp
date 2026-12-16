@@ -658,8 +658,13 @@ def _seeded_world(base: Any, **overrides: Any) -> _World:
 
 @_SEEDED
 @pytest.mark.parametrize("filtered", [False, True], ids=["unfiltered", "filtered"])
-def test_a_seed_reading_the_built_view_fails_no_listing(base: Any, filtered: bool) -> None:
-    world = _seeded_world(base, filter_listings_by_permissions=filtered)
+@pytest.mark.parametrize("per_caller", [False, True], ids=["shared", "per_caller"])
+def test_a_seed_reading_the_built_view_fails_no_listing(
+    base: Any, filtered: bool, per_caller: bool
+) -> None:
+    world = _seeded_world(
+        base, filter_listings_by_permissions=filtered, per_caller_tool_schemas=per_caller
+    )
     for name, checks in (("show", [_OfScopeOne()]), ("open", [Unrestricted()])):
         spec = world.spec(*checks, affordances=[_ANSWERED, _OF_THE_SEED])
         world.server.register_tool(spec, name=name, description="d")

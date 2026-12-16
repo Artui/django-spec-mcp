@@ -983,8 +983,8 @@ seed under [Project-wide seeds](#pool-seeds).
 
 - **The tool lists them with the spec's own arguments**, the required ones required, and a
   call that leaves one out gets the missing-argument error, also when a permission check
-  needs the view to answer. A check that needs no view is still asked first, so a caller it
-  refuses is refused whatever was sent.
+  needs the view to answer. A check that needs no view still refuses the callers it
+  refuses, whatever was sent.
 - **Every stage of the call reads what `build` returned**: the checks, the `kwargs=`
   providers, the seeds, the presenter and the server's [`result_cut=`](#result-cut). That
   holds on both views, on `call_tool` and `acall_tool`, and in a task's worker. An entry
