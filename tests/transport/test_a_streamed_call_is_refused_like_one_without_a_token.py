@@ -43,11 +43,12 @@ class _World:
         admits: bool = True,
         hidden: bool = False,
         policy: TaskPolicy = TaskPolicy.FORBIDDEN,
-        runs_tasks: bool = True,
+        stores: bool = True,
+        executes: bool = True,
         scopes: str | None = None,
     ) -> None:
         self.asked: list[str] = []
-        store = InMemoryTaskStore() if runs_tasks else None
+        store = InMemoryTaskStore()
         world = self
 
         class Check(PermissionCheck):
@@ -60,8 +61,8 @@ class _World:
             return {"view": SimpleNamespace(kwargs=dict(arguments))}
 
         self.server = make_server(
-            task_store=store,
-            task_executor=None if store is None else RecordingExecutor(store),
+            task_store=store if stores else None,
+            task_executor=RecordingExecutor(store) if executes else None,
             config=build_mcp_config(sessions_enabled=False),
             tool_gate=lambda binding, call_context: not hidden,
         )
@@ -146,13 +147,23 @@ async def test_a_client_without_tasks_is_refused_a_task_only_tool_before_any_che
     assert (status, error["code"]) == ((200, -32602) if hidden else (400, -32021))
 
 
+@pytest.mark.parametrize(
+    ("stores", "executes"),
+    [(False, False), (True, False), (False, True)],
+    ids=["neither", "store_only", "executor_only"],
+)
 @pytest.mark.parametrize("tasks", [True, False], ids=["declared", "undeclared"])
 @_CALLERS
 async def test_a_server_without_tasks_refuses_a_task_only_tool_before_any_check(
-    admits: bool, scopes: str | None, hidden: bool, tasks: bool
+    admits: bool, scopes: str | None, hidden: bool, tasks: bool, stores: bool, executes: bool
 ) -> None:
     world = _World(
-        admits=admits, scopes=scopes, hidden=hidden, policy=TaskPolicy.REQUIRED, runs_tasks=False
+        admits=admits,
+        scopes=scopes,
+        hidden=hidden,
+        policy=TaskPolicy.REQUIRED,
+        stores=stores,
+        executes=executes,
     )
 
     status, error = await world.both(tasks=tasks)
