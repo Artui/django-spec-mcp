@@ -1636,16 +1636,16 @@ def _caller_stacklevel() -> int:
 
 
 def _refuse_pagination_named_reads(binding: KernelToolBinding) -> None:
-    """Refuse a paginated kernel LIST tool whose spec declares ``page`` or ``limit``."""
+    """Refuse a paginated kernel LIST tool whose spec takes an argument ``page`` or ``limit``."""
     if not binding.paginate:
         return
     taken = sorted(binding.spec.parameters().names() & PAGING_ARGUMENTS)
     if taken:
         raise ImproperlyConfigured(
-            f"MCP tool {binding.name!r}: the spec declares the read(s) {taken!r}, but `page` "
+            f"MCP tool {binding.name!r}: the spec takes the argument(s) {taken!r}, but `page` "
             "and `limit` belong to the pagination of a tool registered with paginate=True, "
-            "which takes them from the arguments before the selector is called, so the "
-            "read would never receive the caller's value. Rename the read."
+            "which takes them from the arguments before the spec is asked, so it would "
+            "never receive the caller's value. Rename the argument."
         )
 
 

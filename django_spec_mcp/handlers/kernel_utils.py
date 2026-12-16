@@ -10,7 +10,7 @@ from types import MappingProxyType
 from typing import Any
 
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django_service_specs import (
     DEFAULT_PAGE_SIZE,
     PAGING_ARGUMENTS,
@@ -26,11 +26,14 @@ from django_service_specs import (
     PoolSeeds,
     PrincipalUnavailable,
     SelectorKind,
+    SelectorSpec,
     ServiceError,
+    ServiceSpec,
     UnknownArguments,
     authorize_without_arguments,
     build_call_context,
     check_call,
+    checks_read_arguments,
     coerce_flat,
     is_queryset,
     paginate_output,
@@ -440,6 +443,46 @@ def admits_without_arguments(
     return True
 
 
+def refuses_without_arguments(
+    binding: KernelToolBinding | KernelResourceBinding,
+    principal: Any,
+    *,
+    config: MCPConfig,
+    pool_seeds: PoolSeeds,
+    call_context: dict[str, Any],
+) -> bool:
+    """Whether the spec's checks refuse a call whose arguments failed their shape."""
+    spec = binding.spec
+    if spec.context_arguments is None or spec.permissions is None:
+        return not admits_without_arguments(
+            binding, principal, config=config, pool_seeds=pool_seeds, call_context=call_context
+        )
+    return any(
+        _check_refuses(spec.derive(permissions=[check]), principal, pool_seeds, call_context)
+        for check in spec.permissions
+    )
+
+
+def _check_refuses(
+    asked: ServiceSpec | SelectorSpec,
+    principal: Any,
+    pool_seeds: PoolSeeds,
+    call_context: dict[str, Any],
+) -> bool:
+    """Whether ``asked``'s one check refuses, where one waiting for the arguments has not yet."""
+    try:
+        authorize_without_arguments(
+            asked, principal, call_context=call_context, pool_seeds=pool_seeds
+        )
+    except ImproperlyConfigured:
+        raise
+    except (*_DENIALS, PermissionDenied):
+        return True
+    except Exception:
+        return not checks_read_arguments(asked)
+    return False
+
+
 def admit_kernel_call(
     binding: KernelToolBinding | KernelResourceBinding,
     arguments: dict[str, Any],
@@ -471,7 +514,7 @@ def admit_kernel_call(
     except _DENIALS:
         raise
     except InvalidArguments as refusal:
-        if not refusal.after_authorize and not admits_without_arguments(
+        if not refusal.after_authorize and refuses_without_arguments(
             binding, principal, config=config, pool_seeds=pool_seeds, call_context=context
         ):
             raise NotPermitted() from None

@@ -87,6 +87,14 @@ def _refuse_server_arguments_that_cannot_hold(
     binding: KernelToolBinding, pool_seeds: PoolSeeds
 ) -> None:
     """Raise ``ImproperlyConfigured`` naming the tool."""
+    asked = binding.spec.context_arguments
+    taken = sorted(binding.server_arguments.names() & asked.parameters.names()) if asked else []
+    if taken:
+        raise ImproperlyConfigured(
+            f"MCP tool {binding.name!r}: server_arguments names the context argument(s) {taken!r}, "
+            "which the spec's context_arguments ask the caller for. Leave them out of "
+            "server_arguments, or register a spec that does not ask for them."
+        )
     try:
         check_server_arguments(binding.spec, binding.server_arguments, pool_seeds=pool_seeds)
     except ImproperlyConfigured as exc:
