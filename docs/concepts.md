@@ -140,7 +140,9 @@ transport what it means on any other:
   the rows after it. A resource's completion has no arguments and is
   judged the same way. A tool registered with a `task_policy=` other than the
   default has the checks asked before its task is created, and again by the
-  task's worker ([Opting a tool in](#opting-a-tool-in)).
+  task's worker ([Opting a tool in](#opting-a-tool-in)). `page`, `limit` and
+  [`raw_values`](recipes/agent-audience.md#raw-values) are taken off before the checks are
+  asked, so a wrong `raw_values` is told to an admitted caller alone.
 - **The schemas are the kernel's** `spec_caller_input_schema` / `spec_output_schema`.
   `unknown_arguments=` reaches both the schema and the call, and
   [`server_arguments=`](#server-arguments) names are left out of the schema and
@@ -622,6 +624,9 @@ entry takes the field away, so a caller the project could not place reads less, 
   [links](#the-next-tool-to-call-links-on-affordances) on them; `page`, `totalPages` and
   `total` are out of its reach. Any other spec's is its one object, or the bare value a
   spec with no presenter returned.
+- **It sees the values the call sends.** On a call that asks for
+  [`raw_values`](recipes/agent-audience.md#raw-values), a field whose formatter allows it
+  arrives unformatted.
 - **It may change what it is handed.** The payload is a copy, so nothing a selector or a
   cache still holds changes with it.
 - **The answer keeps the payload's shape**: a list for a list, every row in its place and

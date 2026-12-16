@@ -22,7 +22,9 @@ def kernel_tool_output_schema(
     a spec that can present nothing restated as what this transport serves in
     its place (``_admitting_nothing``, ``_a_list``). A list the kernel describes
     as the root ``"array"`` is held under ``items`` (``_items_of``), because MCP
-    declares every ``outputSchema`` an object. ``None`` for an image or audio
+    declares every ``outputSchema`` an object. A field whose formatter declares
+    ``raw_on_request`` is described as either value, so the schema is true of a call
+    sending ``raw_values`` and of one that does not. ``None`` for an image or audio
     tool, whose result is a media block with no structured content to describe,
     and for a spec the kernel has no schema for.
     """
@@ -34,6 +36,7 @@ def kernel_tool_output_schema(
         projection=binding.audience_projection,
         handle_description=handle_description,
         include_total=include_total,
+        raw_values=True,
     )
     if schema is None:
         return None

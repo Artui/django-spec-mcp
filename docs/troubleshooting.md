@@ -141,6 +141,13 @@ Each names an argument that would never hold the caller's value. A tool's
 without them. On a tool registered with `paginate=True`, `page` and `limit` are the
 pagination's: rename the spec's argument, whether it is a read or a context argument.
 
+### "the spec takes the argument 'raw_values'"
+
+A formatter of the tool's output declares `raw_on_request=True`, so the tool lists an
+argument of its own called
+[`raw_values`](recipes/agent-audience.md#raw-values) and the spec's would never hold the
+caller's value. Rename the spec's argument, or leave `raw_on_request` off the formatter.
+
 ### "are declared by two sources" { #takes-the-name-the-specs-list-travels-under }
 
 A `ServiceSpec` with `many=True` takes its list under one argument, named by the

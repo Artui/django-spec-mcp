@@ -168,6 +168,14 @@ happens to live.
   (`handlers/invalidation_dispatch.py`), for a tool registered with
   `invalidates_may_reveal_cut_fields=True`. It keeps the rendered `invalidates=` addresses in a
   list one call owns, and nothing else of the payload leaves it.
+- `split_raw_values` and `raw_values_schema` — the `raw_values` argument of a tool whose
+  output has a formatter declaring `raw_on_request`. It is the transport's, as `page` and
+  `limit` are, and is taken off whether or not the tool is paged: by `without_raw_values`
+  where the checks are asked, which drops a malformed one too so they answer as on any
+  call, and by `raw_values_request` where the call is dispatched, which refuses it. The
+  projection that one returns is what the result is presented with. **A new path that
+  dispatches a tool takes it off in both places** and presents with that projection, never
+  with `binding.audience_projection`.
 - `check_seeds` and `check_server_arguments` — the registration checks: whether a
   spec can be called at all under the server's `pool_seeds`, and whether a tool's
   `server_arguments` can hold for its spec.

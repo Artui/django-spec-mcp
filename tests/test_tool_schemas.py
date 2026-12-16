@@ -41,7 +41,12 @@ from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
 from django_spec_mcp.server.utils import UnboundedListWarning
 from django_spec_mcp.transport.in_memory_session_store import InMemorySessionStore
 from tests.conftest import post_jsonrpc
-from tests.testapp.kernel_shapes import AgentInvoiceOutput, InvoiceInput, InvoiceOutput
+from tests.testapp.kernel_shapes import (
+    AgentInvoiceOutput,
+    FormattedInvoiceOutput,
+    InvoiceInput,
+    InvoiceOutput,
+)
 from tests.testapp.models import Invoice
 from tests.testapp.services import invoice_by_pk, list_invoices, record_invoice
 from tests.testapp.urlconf_for import urlconf_for
@@ -294,6 +299,17 @@ def _server() -> MCPServer:
         ),
         name="invoices.create_in_group",
         description="Create an invoice in the group the caller names.",
+    )
+    server.register_tool(
+        SelectorSpec(
+            kind=SelectorKind.LIST,
+            selector=list_invoices,
+            presenter=DataclassPresenter(FormattedInvoiceOutput),
+            permissions=[Unrestricted()],
+        ),
+        name="invoices.formatted",
+        description="List invoices, formatted unless the caller asks for the raw values.",
+        paginate=True,
     )
     return server
 

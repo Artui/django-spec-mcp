@@ -27,6 +27,21 @@ carries; releases up to 0.54.0 are in
   - Registration refuses a context argument that the tool's `server_arguments` names, or
     that is named `page` or `limit` on a tool registered with `paginate=True`.
 
+- **A caller can ask a tool for raw values on one call.** A formatted amount or date cannot
+  be added or sorted. Where a formatter declares `raw_on_request=True`, the tool lists an
+  optional boolean, `raw_values`, and a call sending `true` gets those fields unformatted, on
+  both views, in process, in a task's worker and on a call that streams progress. Any other
+  formatter still applies, a hidden field stays absent and a handle is unchanged. The one
+  `outputSchema` describes both kinds of call. A tool with no such formatter lists and
+  answers what it did. [The recipe](https://artui.github.io/django-spec-mcp/recipes/agent-audience/#raw-values)
+  has the example.
+  - A value that is no boolean is answered as an invalid argument, after the spec's
+    permission checks and before the service runs.
+  - `result_cut=` is handed the raw values on such a call, and an `invalidates=` address
+    built on an opted-in field changes with them. Build addresses on handles.
+  - Registration refuses a spec that takes an argument named `raw_values` on a tool that
+    offers it.
+
 ### Changed
 
 - **Requires `django-service-specs>=0.45.0`** (it was `>=0.41.0`). For the users of a

@@ -2,7 +2,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from django_service_specs import DEFAULT_POOL_SEEDS, PoolSeeds, spec_caller_input_schema
+from django_service_specs import (
+    DEFAULT_POOL_SEEDS,
+    RAW_VALUES_ARGUMENT,
+    PoolSeeds,
+    raw_values_schema,
+    spec_caller_input_schema,
+)
 
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 from django_spec_mcp.schema.agent_conventions import PAGED_QUERY_PARAM_SCOPE
@@ -40,6 +46,8 @@ def kernel_tool_input_schema(
       ``AgentConventions.query_param_on_pages``, already rendered; ``None``
       leaves each shape as declared). A shape the server answers for is
       withheld by the kernel before the sentence is laid on.
+    - a tool whose output has a formatter declaring ``raw_on_request`` advertises
+      ``raw_values``, in the kernel's words (``raw_values_schema``).
 
     Off a ``many`` spec this is the reading the agent route's toolset makes of
     the kernel's schema, so one spec asks the same of a caller on both. A
@@ -69,6 +77,9 @@ def kernel_tool_input_schema(
         if max_page_size is not None:
             limit["maximum"] = max_page_size
         properties["limit"] = limit
+    raw_values = raw_values_schema(binding.audience_projection)
+    if raw_values is not None:
+        schema["properties"][RAW_VALUES_ARGUMENT] = raw_values
     return schema
 
 
