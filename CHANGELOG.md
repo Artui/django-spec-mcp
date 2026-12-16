@@ -32,6 +32,15 @@ carries; releases up to 0.54.0 are in
   `dispatch_timeout` where it has one. A streamed call that passes it gets the `timeout`
   result, as a call without a `progressToken` does, and one whose checks alone pass it no
   longer runs the tool. A call that becomes a task still waits for its checks.
+- **A streamed call refused before any check is answered as one without a `progressToken`.**
+  No stream opens, and the spec's checks, seeds and `build` are not asked. They were asked
+  first, so a caller they refused got a `403` with `-32006` in place of these answers:
+  - `arguments` that are not an object give a plain `200` with `-32602`, which was the last frame
+    of a `200` stream.
+  - A `TaskPolicy.REQUIRED` tool gives a client that did not declare the tasks extension a
+    `400` with `-32021`, which was the last frame of a `200` stream.
+  - On a server with no task store or executor, the same tool gives `-32603`, which was the
+    last frame of a `200` stream. The status is still `200`.
 
 ### Fixed
 

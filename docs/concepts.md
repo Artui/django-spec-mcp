@@ -2121,8 +2121,10 @@ rather than to a stream, and the client polls for them.
     opened, so a denied call still gets `403` and a `WWW-Authenticate`
     challenge. Its time counts toward
     [`DISPATCH_TIMEOUT`](performance.md#what-the-deadline-covers), past which the
-    stream carries the `timeout` result. That stack is the tool's `scopes=` gate and the spec's own
-    checks, through the kernel's `check_call`. The admission it makes is
+    stream carries the `timeout` result. A call refused before any check is asked,
+    for `arguments` that are not an object or a task it cannot have, opens no
+    stream and gets the answer a call without a `progressToken` gets. That stack is the tool's
+    `scopes=` gate and the spec's own checks, through the kernel's `check_call`. The admission it makes is
     handed to the handler, which runs the call under it: the spec's checks are
     asked once for a streamed call, as for a plain one, and a seed a check names
     resolves once, so the check and the service see the same object. A retry that
@@ -2381,11 +2383,8 @@ taken in this order, and the first step that answers ends it:
 2. The client declared the extension on this request, or the call runs inline
    (`OPTIONAL`) or is `-32021` (`REQUIRED`). This comes before any permission
    check, so a client that did not declare it is told `-32021` even when the
-   tool's checks would refuse it. One exception: on the async endpoint, a
-   `tools/call` carrying a `progressToken` has its scope gate and permissions
-   asked before the response stream opens, while an HTTP status can still be
-   chosen, so a caller they refuse is answered `403` with `-32006` before this
-   step is reached.
+   tool's checks would refuse it. A `tools/call` carrying a `progressToken` is
+   answered the same way, with no stream opened.
 3. The tool's `scopes=` gate, then the spec's own `permissions`, each asked as
    an inline call asks them: a caller either refuses is answered `-32006`, and
    no task is created.

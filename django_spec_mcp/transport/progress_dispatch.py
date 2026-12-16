@@ -11,8 +11,8 @@ from django_spec_mcp._compat.acall import acall
 from django_spec_mcp.handlers.kernel_utils import (
     AdmittedCall,
     admit_kernel_tool_call,
+    resolve_tool_call,
     tool_call_context,
-    tool_named,
 )
 from django_spec_mcp.handlers.resolve_call_input import resolve_call_input
 from django_spec_mcp.handlers.runs_inline import runs_inline
@@ -44,9 +44,9 @@ def progress_token(params: Any) -> str | int | None:
     return token
 
 
-def can_report_progress(params: Any, context: MCPCallContext) -> bool:
+def can_report_progress(params: dict[str, Any], context: MCPCallContext) -> bool:
     """Whether this ``tools/call`` can emit progress; asks no hook once the gate has answered."""
-    return _tool_binding(params, context) is not None
+    return not isinstance(resolve_tool_call(params, context), JsonRpcError)
 
 
 def preflight_admission(
@@ -55,18 +55,16 @@ def preflight_admission(
     """Run a tool's permission stack *before* deciding to stream, on the arguments it runs with."""
     if method != "tools/call" or not isinstance(params, dict):
         return None
-    binding = _tool_binding(params, context)
-    if binding is None:
+    target = resolve_tool_call(params, context)
+    if isinstance(target, JsonRpcError):
         return None
+    binding, sent = target
     allowed, required_scopes = judge_tool_permissions(binding, context)
     if not allowed:
         return forbidden(required_scopes)
-    arguments: Any = params.get("arguments")
-    sent: dict[str, Any] = arguments if isinstance(arguments, dict) else {}
     dispatched = tool_call_context(binding, context)
     laid = apply_tool_server_arguments(binding, sent, dispatch_context=dispatched)
-    answers: dict[str, Any] = params if arguments is None or sent is arguments else {}
-    prior = resolve_call_input(binding, answers, laid, context)
+    prior = resolve_call_input(binding, params, laid, context)
     merged = apply_tool_server_arguments(binding, prior.arguments, dispatch_context=dispatched)
     admission = admit_kernel_tool_call(binding, merged, context, dispatched)
     if isinstance(admission, JsonRpcError):
@@ -78,7 +76,7 @@ async def preflight_in_time(
     params: dict[str, Any], context: MCPCallContext
 ) -> JsonRpcError | AdmittedCall | None:
     """``preflight_admission`` in a thread, an inline call's within the tool's own deadline."""
-    binding = _tool_binding(params, context)
+    binding: Any = context.tools.get(params["name"])
     asked = acall(preflight_admission, "tools/call", params, context)
     if not runs_inline(binding, context):
         return await asked
@@ -88,14 +86,6 @@ async def preflight_in_time(
         return await run_with_deadline(asked, time_left(deadline, context))
     finally:
         context.entries.spent += monotonic() - started
-
-
-def _tool_binding(params: dict[str, Any], context: MCPCallContext) -> Any:
-    """The binding a ``tools/call`` names to this caller, or ``None`` if it names none."""
-    name: Any = params.get("name")
-    if not isinstance(name, str):
-        return None
-    return tool_named(name, context)
 
 
 def stream_with_progress(

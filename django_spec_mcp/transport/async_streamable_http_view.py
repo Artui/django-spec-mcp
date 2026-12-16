@@ -24,6 +24,7 @@ from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.handlers.async_dispatch import adispatch
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
 from django_spec_mcp.handlers.kernel_utils import AdmittedCall, base_in_time, gate_in_time
+from django_spec_mcp.handlers.task_refusal import task_refusal
 from django_spec_mcp.handlers.tasks_utils import (
     declares_tasks_extension,
     missing_capability_error,
@@ -395,6 +396,7 @@ class AsyncStreamableHttpView(View):
             not await gate_in_time(params, context)
             or not can_report_progress(params, context)
             or not await base_in_time(context)
+            or task_refusal(context.tools.get(params["name"]), context) is not None
         ):
             return None
 

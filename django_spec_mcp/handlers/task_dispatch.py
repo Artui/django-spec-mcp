@@ -7,16 +7,12 @@ from django_spec_mcp.elicitation.can_ask_client import can_ask_client
 from django_spec_mcp.handlers.admit_task_call import admit_task_call
 from django_spec_mcp.handlers.kernel_utils import AdmittedCall
 from django_spec_mcp.handlers.runs_inline import runs_inline
-from django_spec_mcp.handlers.tasks_utils import (
-    declares_tasks_extension,
-    missing_capability_error,
-)
+from django_spec_mcp.handlers.task_refusal import task_refusal
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.utils import span_attrs
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.protocol.types.task import Task
 from django_spec_mcp.tasks.create_task import create_task
-from django_spec_mcp.types.json_rpc_error_code import JsonRpcErrorCode
 from django_spec_mcp.types.result_type import ResultType
 
 
@@ -32,18 +28,11 @@ def maybe_create_task(
     if runs_inline(binding, context):
         return None
 
-    store = context.tasks
-    executor = context.task_executor
-    if store is None or executor is None:
-        return JsonRpcError(
-            JsonRpcErrorCode.INTERNAL_ERROR,
-            f"Tool {binding.name!r} is registered to run only as a task, but this "
-            "server has no task store and executor configured. Pass task_store= "
-            "and task_executor= to MCPServer(...), or relax the tool's task_policy.",
-        )
-
-    if not declares_tasks_extension(context):
-        return missing_capability_error()
+    refused = task_refusal(binding, context)
+    if refused is not None:
+        return refused
+    store: Any = context.tasks
+    executor: Any = context.task_executor
 
     with span("mcp.tools.call", attributes=span_attrs(binding.name, context)):
         answer, arguments = admit_task_call(

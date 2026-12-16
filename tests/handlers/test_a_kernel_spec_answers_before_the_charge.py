@@ -502,11 +502,12 @@ class _Recording(PermissionCheck):
         return True
 
 
-@pytest.mark.parametrize("arguments", [None, [1], "x"], ids=["null", "list", "string"])
-def test_a_streamed_call_with_no_arguments_object_is_judged_on_none_sent(
-    arguments: Any,
+@pytest.mark.parametrize(
+    ("arguments", "seen"), [(None, [{}]), ([1], []), ("x", [])], ids=["null", "list", "string"]
+)
+def test_a_preflight_judges_null_arguments_as_none_sent_and_no_other_shape(
+    arguments: Any, seen: list[Any]
 ) -> None:
-    # The pre-flight runs before the handler validates ``arguments``, so it
     check = _Recording()
     server = _bare_server()
     server.register_tool(
@@ -515,8 +516,9 @@ def test_a_streamed_call_with_no_arguments_object_is_judged_on_none_sent(
     )
 
     params = {"name": "get", "arguments": arguments}
-    assert isinstance(preflight_admission("tools/call", params, _ctx(server)), AdmittedCall)
-    assert check.seen == [{}]
+    admitted = preflight_admission("tools/call", params, _ctx(server))
+    assert isinstance(admitted, AdmittedCall) == (arguments is None)
+    assert check.seen == seen
 
 
 def _tenant_bulk(check: PermissionCheck) -> ServiceSpec:

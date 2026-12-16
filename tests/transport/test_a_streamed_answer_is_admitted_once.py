@@ -187,16 +187,6 @@ async def test_a_refused_caller_is_told_the_same_with_and_without_an_answer(
     assert world.ran == []
 
 
-@pytest.mark.parametrize("arguments", [[1], 0, False], ids=["list", "zero", "false"])
-async def test_no_answer_is_merged_into_arguments_that_are_no_object(arguments: Any) -> None:
-    world = _World("B")
-
-    status, message = await world.call(arguments, {"ok": True, "project": "B"})
-
-    assert (status, _answer(message)) == (403, -32006)
-    assert world.check.seen == []
-
-
 @_VIEWS
 async def test_an_answer_stands_for_arguments_sent_as_null(view: str) -> None:
     world = _World("B")
