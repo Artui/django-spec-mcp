@@ -480,7 +480,7 @@ async def test_a_streamed_call_resolves_a_checks_seed_once() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_streamed_call_lays_its_bound_value_under_the_dict_it_dispatches_with() -> None:
-    """The pre-flight lays the bound value under the dict its admission carries, and the handler."""
+    """The pre-flight lays the bound value under the dict its admission carries."""
     validator = TypedByTheCall("p.bound")
     ran: list[Any] = []
 
@@ -500,10 +500,9 @@ async def test_a_streamed_call_lays_its_bound_value_under_the_dict_it_dispatches
 
     assert response["Content-Type"] == "text/event-stream"
     assert (await _answer(response))["result"]["structuredContent"] == {"project": 7}
-    admitted, resolved = validator.distinct()
+    (admitted,) = validator.distinct()
     (dispatched,) = ran
     assert dispatched is admitted
-    assert resolved == admitted
 
 
 @pytest.mark.django_db(transaction=True)
@@ -569,8 +568,7 @@ class _RecordsTenant(PermissionCheck):
 
 
 @pytest.mark.django_db(transaction=True)
-async def test_a_streamed_retry_with_merged_answers_is_admitted_afresh() -> None:
-    """The pre-flight never sees a retry's answers, so its admission is not the call's."""
+async def test_a_streamed_retry_is_admitted_once_on_its_merged_answer() -> None:
     check = _RecordsTenant()
     server = _bare()
     server.register_tool(
@@ -591,7 +589,7 @@ async def test_a_streamed_retry_with_merged_answers_is_admitted_afresh() -> None
     )
 
     assert (await _answer(response))["result"]["structuredContent"] == {"tenant": "acme"}
-    assert check.asked == ["globex", "acme"]
+    assert check.asked == ["acme"]
 
 
 class _RecordsArguments(PermissionCheck):
@@ -606,7 +604,7 @@ class _RecordsArguments(PermissionCheck):
 
 
 @pytest.mark.django_db(transaction=True)
-async def test_a_streamed_retry_carrying_only_request_state_is_admitted_afresh() -> None:
+async def test_a_streamed_retry_carrying_only_request_state_is_admitted_once() -> None:
     """A retry whose answers ride in the signed ``requestState`` alone."""
     check = _RecordsArguments()
     server = _bare()
@@ -637,12 +635,12 @@ async def test_a_streamed_retry_carrying_only_request_state_is_admitted_afresh()
     answer = {ELICITATION_KEY: {"action": "accept", "content": {"confirmed": True}}}
     reason = await round_trip(inputResponses=answer, requestState=asked["requestState"])
     assert reason["resultType"] == "input_required"
-    assert check.asked == [sent, {**sent, "confirmed": True}]
+    assert check.asked == [{**sent, "confirmed": True}]
 
     check.asked.clear()
     again = await round_trip(requestState=reason["requestState"])
     assert again["resultType"] == "input_required"
-    assert check.asked == [sent, {**sent, "confirmed": True}]
+    assert check.asked == [{**sent, "confirmed": True}]
 
 
 @pytest.mark.django_db(transaction=True)

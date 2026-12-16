@@ -988,7 +988,8 @@ async def test_with_no_hooks_a_dispatch_gets_the_whole_deadline(
     monkeypatch.setattr(async_call, "run_with_deadline", recorded)
     for flavour in ("open", "patient", "unbounded"):
         await route(_world(None, flavour, dispatch_timeout=20.0))
-    assert given == [20.0, 30.0, None]
+    # A streamed call's checks come off it first.
+    assert given == pytest.approx([20.0, 30.0, None], abs=1)
 
 
 async def test_only_a_tool_call_asks_the_gate_before_it_might_stream() -> None:

@@ -37,6 +37,7 @@ from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 from django_spec_mcp.subscriptions.in_memory_subscription_broker import InMemorySubscriptionBroker
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
+from django_spec_mcp.types.elicitation_key import ELICITATION_KEY
 from tests.tasks.conftest import RecordingExecutor
 from tests.utils import make_server, rpc
 
@@ -171,23 +172,29 @@ class _World:
         )
 
 
-def _wire(world: _World, arguments: dict[str, Any], *, is_async: bool, **meta: Any) -> Any:
-    answer = rpc(
-        world.server, is_async, "tools/call", {"name": "show", "arguments": arguments}, **meta
-    )
+def _wire(
+    world: _World,
+    arguments: dict[str, Any],
+    sent: dict[str, Any] | None = None,
+    *,
+    is_async: bool,
+    **meta: Any,
+) -> Any:
+    params = {"name": "show", "arguments": arguments, **(sent or {})}
+    answer = rpc(world.server, is_async, "tools/call", params, **meta)
     return answer.get("result", answer.get("error"))
 
 
-def _sync(world: _World, arguments: dict[str, Any]) -> Any:
-    return _wire(world, arguments, is_async=False)
+def _sync(world: _World, arguments: dict[str, Any], **sent: Any) -> Any:
+    return _wire(world, arguments, sent, is_async=False)
 
 
-def _async(world: _World, arguments: dict[str, Any]) -> Any:
-    return _wire(world, arguments, is_async=True)
+def _async(world: _World, arguments: dict[str, Any], **sent: Any) -> Any:
+    return _wire(world, arguments, sent, is_async=True)
 
 
-def _streamed(world: _World, arguments: dict[str, Any]) -> Any:
-    return _wire(world, arguments, is_async=True, progressToken="p")
+def _streamed(world: _World, arguments: dict[str, Any], **sent: Any) -> Any:
+    return _wire(world, arguments, sent, is_async=True, progressToken="p")
 
 
 def _in_process(world: _World, arguments: dict[str, Any]) -> Any:
@@ -202,7 +209,7 @@ def _in_process_async(world: _World, arguments: dict[str, Any]) -> Any:
     return answer if isinstance(answer, dict) else answer.to_dict()
 
 
-Route = Callable[[_World, dict[str, Any]], Any]
+Route = Callable[..., Any]
 _WIRE: list[Route] = [_sync, _async, _streamed]
 _ROUTES = pytest.mark.parametrize(
     "route", [*_WIRE, _in_process, _in_process_async], ids=lambda route: route.__name__.strip("_")
@@ -225,6 +232,18 @@ def test_the_provider_reads_the_callers_value_and_build_is_asked_once(route: Rou
 
     assert result["structuredContent"] == {"row": 7}, result
     assert world.asked == [GROUP_AND_ROW]
+
+
+@pytest.mark.parametrize("route", _WIRE, ids=lambda route: route.__name__.strip("_"))
+def test_build_is_asked_once_on_the_scope_an_answer_names(route: Route) -> None:
+    world = _World()
+    world.tool()
+    answer = {ELICITATION_KEY: {"action": "accept", "content": {"id": 8}}}
+
+    result = route(world, GROUP_AND_ROW, inputResponses=answer)
+
+    assert result["structuredContent"] == {"row": 8}, result
+    assert world.asked == [{"group": 1, "id": 8}]
 
 
 @pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])

@@ -127,6 +127,15 @@ class KernelAdmission:
 
 
 @dataclass(frozen=True)
+class AdmittedCall:
+    """A ``tools/call`` admitted before it is handled, on the ``arguments`` it is to run with."""
+
+    prior: ResolvedInput
+    arguments: dict[str, Any]
+    admission: KernelAdmission
+
+
+@dataclass(frozen=True)
 class KernelPageRequest:
     """The page a paginated ``LIST`` tool was asked for, before clamping."""
 
@@ -969,6 +978,7 @@ def _coerce_int(value: Any, *, default: int) -> int:
 
 
 __all__ = [
+    "AdmittedCall",
     "tool_refusal_scene",
     "KernelAdmission",
     "KernelPageRequest",

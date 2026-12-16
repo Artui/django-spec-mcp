@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 from collections.abc import Callable, Mapping
 from types import MappingProxyType
@@ -22,7 +23,8 @@ from django_spec_mcp.auth.types.auth_backend import MCPAuthBackend
 from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.handlers.async_dispatch import adispatch
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
-from django_spec_mcp.handlers.kernel_utils import KernelAdmission, base_in_time, gate_in_time
+from django_spec_mcp.handlers.kernel_utils import AdmittedCall, base_in_time, gate_in_time
+from django_spec_mcp.handlers.task_refusal import task_refusal
 from django_spec_mcp.handlers.tasks_utils import (
     declares_tasks_extension,
     missing_capability_error,
@@ -30,7 +32,7 @@ from django_spec_mcp.handlers.tasks_utils import (
 from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
-from django_spec_mcp.handlers.utils import answer_in_time
+from django_spec_mcp.handlers.utils import answer_in_time, tool_past_deadline
 from django_spec_mcp.observability.get_logger import get_logger
 from django_spec_mcp.protocol.types.implementation import Implementation
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
@@ -52,7 +54,7 @@ from django_spec_mcp.tasks.types.task_store import TaskStore
 from django_spec_mcp.transport.negotiate_protocol_version import negotiate_protocol_version
 from django_spec_mcp.transport.progress_dispatch import (
     can_report_progress,
-    preflight_admission,
+    preflight_in_time,
     progress_token,
     stream_with_progress,
 )
@@ -387,29 +389,38 @@ class AsyncStreamableHttpView(View):
         """A progress stream if asked for; a hook past the deadline still holds the one thread."""
         params: dict[str, Any] | None = params_dict(message.params)
         token: str | int | None = progress_token(params)
-        if token is None or message.method != "tools/call":
+        if params is None or token is None or message.method != "tools/call":
             return None
 
         if (
             not await gate_in_time(params, context)
             or not can_report_progress(params, context)
             or not await base_in_time(context)
+            or task_refusal(context.tools.get(params["name"]), context) is not None
         ):
             return None
 
-        outcome: JsonRpcError | KernelAdmission | None = await acall(
-            preflight_admission, message.method, params, context
-        )
+        outcome: JsonRpcError | AdmittedCall | None
+        try:
+            outcome = await preflight_in_time(params, context)
+        except asyncio.TimeoutError:  # noqa: UP041
+
+            async def abandoned(_reporter: ProgressReporter) -> Any:
+                return tool_past_deadline(params["name"])
+
+            return stream_with_progress(
+                dispatch=abandoned, request_id=message.id, token=token, context=context
+            )
         if isinstance(outcome, JsonRpcError):
             return challenged_error_response(
                 outcome, request_id=message.id, status=403, backend=self._require_auth_backend()
             )
-        admission: KernelAdmission | None = outcome
+        admitted: AdmittedCall | None = outcome
 
         def dispatch_with(reporter: ProgressReporter) -> Any:
             # Calling it here is the same dispatch, with the pre-flight's admission handed along.
             return handle_tools_call_async(
-                params, dataclasses.replace(context, progress=reporter), admission=admission
+                params, dataclasses.replace(context, progress=reporter), admitted=admitted
             )
 
         return stream_with_progress(

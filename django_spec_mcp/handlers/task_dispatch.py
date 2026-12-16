@@ -5,19 +5,15 @@ from typing import Any
 from django_spec_mcp._compat.tracing import span
 from django_spec_mcp.elicitation.can_ask_client import can_ask_client
 from django_spec_mcp.handlers.admit_task_call import admit_task_call
-from django_spec_mcp.handlers.kernel_utils import KernelAdmission
-from django_spec_mcp.handlers.tasks_utils import (
-    declares_tasks_extension,
-    missing_capability_error,
-)
+from django_spec_mcp.handlers.kernel_utils import AdmittedCall
+from django_spec_mcp.handlers.runs_inline import runs_inline
+from django_spec_mcp.handlers.task_refusal import task_refusal
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.utils import span_attrs
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.protocol.types.task import Task
 from django_spec_mcp.tasks.create_task import create_task
-from django_spec_mcp.types.json_rpc_error_code import JsonRpcErrorCode
 from django_spec_mcp.types.result_type import ResultType
-from django_spec_mcp.types.task_policy import TaskPolicy
 
 
 def maybe_create_task(
@@ -25,36 +21,22 @@ def maybe_create_task(
     arguments: dict[str, Any],
     context: MCPCallContext,
     *,
-    admission: KernelAdmission | None = None,
+    admitted: AdmittedCall | None = None,
     params: dict[str, Any] | None = None,
 ) -> dict[str, Any] | JsonRpcError | None:
     """Answer a tool call with a task handle, if this call should get one."""
-    if context.in_task_worker:
-        return None
-    policy: TaskPolicy = getattr(binding, "task_policy", TaskPolicy.FORBIDDEN)
-    if policy is TaskPolicy.FORBIDDEN:
+    if runs_inline(binding, context):
         return None
 
-    store = context.tasks
-    executor = context.task_executor
-    if store is None or executor is None:
-        if policy is TaskPolicy.REQUIRED:
-            return JsonRpcError(
-                JsonRpcErrorCode.INTERNAL_ERROR,
-                f"Tool {binding.name!r} is registered to run only as a task, but this "
-                "server has no task store and executor configured. Pass task_store= "
-                "and task_executor= to MCPServer(...), or relax the tool's task_policy.",
-            )
-        return None
-
-    if not declares_tasks_extension(context):
-        if policy is TaskPolicy.REQUIRED:
-            return missing_capability_error()
-        return None
+    refused = task_refusal(binding, context)
+    if refused is not None:
+        return refused
+    store: Any = context.tasks
+    executor: Any = context.task_executor
 
     with span("mcp.tools.call", attributes=span_attrs(binding.name, context)):
         answer, arguments = admit_task_call(
-            binding, arguments, context, admission=admission, params=params
+            binding, arguments, context, admitted=admitted, params=params
         )
         if answer is not None:
             return answer

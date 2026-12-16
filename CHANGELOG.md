@@ -11,6 +11,51 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+## [0.22.1] — 2026-12-16
+
+### Changed
+
+- **A streamed call that carries an answer is answered as the other two views answer it.** This
+  is a `tools/call` with a `progressToken` on the async view, and an accepted answer in
+  `inputResponses` or `requestState`. The sync view and a call without a `progressToken`
+  answer as before. What a client sees change:
+  - A check that refuses the arguments only once the answer is merged in gives a `403`, where
+    the refusal was the last frame of a `200` stream. The JSON-RPC error is the same `-32006`,
+    except where the check raises Django's `PermissionDenied`, which was a `-32603`.
+  - A check that refuses the arguments as sent, and admits them with the answer merged in, now
+    admits the call, which gave a `403`.
+  - A check or a `build` that fails once the answer is merged in gives a `500`, where the same
+    `-32603` was the last frame of a `200` stream.
+- **`DISPATCH_TIMEOUT` covers the checks a streamed call is asked before its stream opens.**
+  They and the `build` of its `context_arguments` ran for as long as they took, and the limit
+  started after them. They now count toward the call's one limit, the tool's own
+  `dispatch_timeout` where it has one. A streamed call that passes it gets the `timeout`
+  result, as a call without a `progressToken` does, and one whose checks alone pass it no
+  longer runs the tool. A call that becomes a task still waits for its checks.
+- **A streamed call refused before any check is answered as one without a `progressToken`.**
+  No stream opens, and the spec's checks, seeds and `build` are not asked. They were asked
+  first, so a caller they refused got a `403` with `-32006` in place of these answers:
+  - `arguments` that are not an object give a plain `200` with `-32602`, which was the last frame
+    of a `200` stream.
+  - A `TaskPolicy.REQUIRED` tool gives a client that did not declare the tasks extension a
+    `400` with `-32021`, which was the last frame of a `200` stream.
+  - On a server with no task store or executor, the same tool gives `-32603`, which was the
+    last frame of a `200` stream. The status is still `200`.
+
+### Fixed
+
+- **A streamed call that answers a tool's question is admitted once.** It asked the spec's
+  permission checks, the seeds they name and the `build` of its `context_arguments` twice: on
+  the arguments as sent, then with the answer merged in. They are now asked once, before the
+  stream opens, on the merged arguments, also when the call becomes a task.
+- **A streamed call a check refuses logs the `server_arguments` value it dropped.** The warning
+  was left out when the refusal came before the stream opened.
+
+### Documentation
+
+- **The concepts page says how often a check is asked.** It said twice for a call that streams
+  progress, which is asked once.
+
 ## [0.22.0] — 2026-12-16
 
 ### Added
@@ -1417,7 +1462,8 @@ carries; releases up to 0.54.0 are in
   running. The worker's run now enters below that decision. A client that did
   not declare the extension is still refused `-32021` by a `REQUIRED` tool.
 
-[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.22.1...HEAD
+[0.22.1]: https://github.com/Artui/django-spec-mcp/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/Artui/django-spec-mcp/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/Artui/django-spec-mcp/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/Artui/django-spec-mcp/compare/v0.19.0...v0.20.0

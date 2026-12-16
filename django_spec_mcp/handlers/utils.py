@@ -436,6 +436,20 @@ def past_deadline(method: str) -> JsonRpcError:
     )
 
 
+def tool_past_deadline(name: str, *, named: bool = True) -> dict[str, Any]:
+    """The answer to a call past the deadline, logged once, naming a registered tool only."""
+    logger.warning(
+        "tools/call exceeded the dispatch deadline and was abandoned%s",
+        f" (tool {name!r})" if named else "",
+    )
+    return build_error_tool_result(
+        f"Tool {name!r} exceeded this server's dispatch deadline and was "
+        "abandoned. It may still be running. Narrow the request — tighten a "
+        "filter, lower 'limit' — and try again.",
+        error_type="timeout",
+    ).to_dict()
+
+
 async def answer_in_time(
     context: MCPCallContext, method: str, ask: Callable[..., Any], *args: Any
 ) -> Any:
@@ -497,6 +511,7 @@ __all__ = [
     "scope_verdict",
     "span_attrs",
     "time_left",
+    "tool_past_deadline",
     "validation_error_data",
     "validation_error_result",
 ]

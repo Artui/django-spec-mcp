@@ -147,14 +147,19 @@ On the async transport, `DISPATCH_TIMEOUT` bounds these methods:
 
 | Method | What it bounds | Past it |
 |---|---|---|
-| `tools/call` | The dispatch, and the [`call_context_base=`](concepts.md#call-context-base) and [`tool_gate=`](concepts.md#tool-gate) hooks before it | `isError` result; a slow gate hides the tool |
+| `tools/call` | The tool's checks and the dispatch, together, and the [`call_context_base=`](concepts.md#call-context-base) and [`tool_gate=`](concepts.md#tool-gate) hooks before it | `isError` result; a slow gate hides the tool |
 | `resources/read`, `prompts/get`, `completion/complete` | The whole request | JSON-RPC error `-32000` |
 | `tools/list` | The whole request, on a server with either hook | The same error, never the tools found so far |
 | `resources/list`, `resources/templates/list` | The whole request, on a server with `call_context_base=` | The same error |
 | `subscriptions/listen` | The checks before the stream opens, on a server with `call_context_base=`, never the stream's own life | The same error, and no stream |
 | `tasks/update` | The two hooks alone | The same error. Nothing is written and the task still waits, so the client can send the answer again |
 
-Where a row names a hook, a server without it waits for a slow permission or
+A `tools/call` that becomes a [task](concepts.md#long-running-work-tasks) waits for its
+checks as long as they take, and the task itself runs outside the request. A call that
+streams progress is bounded like any other; before 0.22.1 the checks it was asked before
+its stream opened were not.
+
+Where any other row names a hook, a server without it waits for a slow permission or
 condition as long as it takes, and so does every method not listed.
 
 ### When the timeout answer arrives { #when-the-timeout-answer-arrives }
