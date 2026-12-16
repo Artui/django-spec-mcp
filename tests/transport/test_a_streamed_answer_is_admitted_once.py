@@ -5,8 +5,9 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 import pytest
+from asgiref.sync import sync_to_async
 from django.core import signing
-from django.test import AsyncClient, override_settings
+from django.test import AsyncClient, Client, override_settings
 from django_service_specs import (
     AdditionalInputRequired,
     DataclassValidator,
@@ -28,7 +29,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 _MODERN = "2026-07-28"
 _HEADERS = {"Mcp-Protocol-Version": _MODERN, "Mcp-Method": "tools/call", "Mcp-Name": "move"}
-_VIEWS = pytest.mark.parametrize("streamed", [True, False], ids=["streamed", "unstreamed"])
+_VIEWS = pytest.mark.parametrize("view", ["streamed", "async", "sync"])
 
 
 @dataclass
@@ -82,9 +83,9 @@ class _World:
         *,
         action: str = "accept",
         state: str | None = None,
-        streamed: bool = True,
+        view: str = "streamed",
     ) -> tuple[int, Any]:
-        """The status the async view answers with, and its message."""
+        """The status ``view`` answers with, and its message."""
         params: dict[str, Any] = {
             "name": "move",
             "arguments": {"project": sent},
@@ -93,17 +94,19 @@ class _World:
                 "io.modelcontextprotocol/clientCapabilities": {"elicitation": {}},
             },
         }
-        if streamed:
+        if view == "streamed":
             params["_meta"]["progressToken"] = "p"
         if answer is not None:
             params["inputResponses"] = {ELICITATION_KEY: {"action": action, "content": answer}}
         if state is not None:
             params["requestState"] = state
         body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
-        with override_settings(ROOT_URLCONF=urlconf_for(self.server, is_async=True)):
-            response: Any = await AsyncClient().post(
+        with override_settings(ROOT_URLCONF=urlconf_for(self.server, is_async=view != "sync")):
+            client: Any = sync_to_async(Client().post) if view == "sync" else AsyncClient().post
+            response: Any = await client(
                 "/mcp/", data=json.dumps(body), content_type="application/json", headers=_HEADERS
             )
+            assert response.streaming == (view == "streamed" and response.status_code == 200)
             if not response.streaming:
                 return response.status_code, json.loads(response.content)
             text = b"".join([chunk async for chunk in response]).decode()
@@ -143,11 +146,11 @@ def _answer(message: Any) -> Any:
 )
 @_VIEWS
 async def test_a_call_carrying_an_answer_is_judged_once_on_the_arguments_it_runs_with(
-    streamed: bool, admitted: str, sent: str, answered: str, status: int, answer: Any
+    view: str, admitted: str, sent: str, answered: str, status: int, answer: Any
 ) -> None:
     world = _World(*admitted)
 
-    got, message = await world.call(sent, {"ok": True, "project": answered}, streamed=streamed)
+    got, message = await world.call(sent, {"ok": True, "project": answered}, view=view)
 
     assert (got, _answer(message)) == (status, answer), message
     assert world.check.seen == [{"project": answered, "ok": True}]
@@ -157,11 +160,11 @@ async def test_a_call_carrying_an_answer_is_judged_once_on_the_arguments_it_runs
 @pytest.mark.parametrize("answer", [None, {"ok": True}], ids=["without", "with"])
 @_VIEWS
 async def test_a_refused_caller_is_told_the_same_with_and_without_an_answer(
-    streamed: bool, answer: dict[str, Any] | None
+    view: str, answer: dict[str, Any] | None
 ) -> None:
     world = _World("B")
 
-    status, message = await world.call("A", answer, streamed=streamed)
+    status, message = await world.call("A", answer, view=view)
 
     assert status == 403
     assert message["error"] == {"code": -32006, "message": "Insufficient permission"}
@@ -173,13 +176,11 @@ async def test_a_refused_caller_is_told_the_same_with_and_without_an_answer(
 @pytest.mark.parametrize("admitted", ["A", "B"], ids=["admitted", "refused"])
 @_VIEWS
 async def test_an_answer_not_accepted_is_never_shown_to_a_check(
-    streamed: bool, admitted: str, action: str
+    view: str, admitted: str, action: str
 ) -> None:
     world = _World(admitted)
 
-    _, message = await world.call(
-        "A", {"ok": True, "project": "B"}, action=action, streamed=streamed
-    )
+    _, message = await world.call("A", {"ok": True, "project": "B"}, action=action, view=view)
 
     told = {"decline": "input_declined", "cancel": "input_cancelled"}[action]
     assert _answer(message) == (told if admitted == "A" else -32006)
@@ -190,16 +191,14 @@ async def test_an_answer_not_accepted_is_never_shown_to_a_check(
 @pytest.mark.parametrize("case", ["kept", "forged", "another-caller", "expired"])
 @_VIEWS
 async def test_only_a_state_that_verifies_adds_its_answers_to_what_a_check_sees(
-    streamed: bool, case: str
+    view: str, case: str
 ) -> None:
     config = build_mcp_config(input_request_ttl_seconds=-1) if case == "expired" else None
     world = _World("A", **({"config": config} if config else {}))
     changes = {"principal": "someone"} if case == "another-caller" else {}
     state = await world.state("A", answers={"ok": True}, **changes)
 
-    status, message = await world.call(
-        "A", state="junk" if case == "forged" else state, streamed=streamed
-    )
+    status, message = await world.call("A", state="junk" if case == "forged" else state, view=view)
 
     kept = case == "kept"
     assert (status, _answer(message)) == (200, {"moved": "A"} if kept else "input_required")
