@@ -5,7 +5,7 @@ from typing import Any
 from django_spec_mcp.elicitation.types.resolved_input import ResolvedInput
 from django_spec_mcp.handlers.input_dispatch import refusal_result
 from django_spec_mcp.handlers.kernel_utils import (
-    KernelAdmission,
+    AdmittedCall,
     admit_kernel_tool_call,
     tool_call_context,
 )
@@ -27,7 +27,7 @@ def admit_task_call(
     arguments: dict[str, Any],
     context: MCPCallContext,
     *,
-    admission: KernelAdmission | None = None,
+    admitted: AdmittedCall | None = None,
     params: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any] | JsonRpcError | None, dict[str, Any]]:
     """Ask what a call is asked before it is queued as a task."""
@@ -35,18 +35,19 @@ def admit_task_call(
     if not allowed:
         return forbidden(required_scopes), arguments
 
-    dispatched = tool_call_context(binding, context)
     prior: ResolvedInput | None = None
-    if params is not None:
-        prior = resolve_call_input(binding, params, arguments, context)
-        arguments = apply_tool_server_arguments(
-            binding, prior.arguments, dispatch_context=dispatched
-        )
-
-    if admission is None or (prior is not None and bool(prior.carried)):
-        admitted = admit_kernel_tool_call(binding, arguments, context, dispatched)
-        if isinstance(admitted, JsonRpcError):
-            return admitted, arguments
+    if admitted is not None:
+        prior, arguments = admitted.prior, admitted.arguments
+    else:
+        dispatched = tool_call_context(binding, context)
+        if params is not None:
+            prior = resolve_call_input(binding, params, arguments, context)
+            arguments = apply_tool_server_arguments(
+                binding, prior.arguments, dispatch_context=dispatched
+            )
+        admission = admit_kernel_tool_call(binding, arguments, context, dispatched)
+        if isinstance(admission, JsonRpcError):
+            return admission, arguments
 
     retry_after: int | None = consume_rate_limits(
         effective_rate_limits(binding, context), context.http_request, context.token

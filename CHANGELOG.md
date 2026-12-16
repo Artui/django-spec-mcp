@@ -11,6 +11,27 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Fixed
+
+- **A streamed call that answers a tool's question is admitted once.** On the async view, a
+  `tools/call` with a `progressToken` and an accepted answer, in `inputResponses` or
+  `requestState`, asked the spec's permission checks, the seeds they name and a
+  `context_arguments` `build` twice: before the stream opened, on the arguments as sent, and
+  again with the answer merged in. They are now asked once, before the stream opens, on the
+  merged arguments, also when the call becomes a task. Such a call is now answered as it is
+  without a `progressToken`:
+  - A check that refuses the answer gives a `403`, where the refusal was the last frame of a
+    `200` stream. The JSON-RPC error is the same `-32006`.
+  - A check that admits the merged arguments admits the call, where one that refuses the
+    arguments without the answer gave a `403`.
+  - A check or `build` that fails on the merged arguments gives a `500`, where the same
+    `-32603` was the last frame of a `200` stream.
+
+### Documentation
+
+- **The concepts page says how often a check is asked.** It said twice for a call that streams
+  progress, which is asked once.
+
 ## [0.22.0] — 2026-12-16
 
 ### Added

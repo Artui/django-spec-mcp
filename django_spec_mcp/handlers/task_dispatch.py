@@ -5,7 +5,7 @@ from typing import Any
 from django_spec_mcp._compat.tracing import span
 from django_spec_mcp.elicitation.can_ask_client import can_ask_client
 from django_spec_mcp.handlers.admit_task_call import admit_task_call
-from django_spec_mcp.handlers.kernel_utils import KernelAdmission
+from django_spec_mcp.handlers.kernel_utils import AdmittedCall
 from django_spec_mcp.handlers.tasks_utils import (
     declares_tasks_extension,
     missing_capability_error,
@@ -25,7 +25,7 @@ def maybe_create_task(
     arguments: dict[str, Any],
     context: MCPCallContext,
     *,
-    admission: KernelAdmission | None = None,
+    admitted: AdmittedCall | None = None,
     params: dict[str, Any] | None = None,
 ) -> dict[str, Any] | JsonRpcError | None:
     """Answer a tool call with a task handle, if this call should get one."""
@@ -54,7 +54,7 @@ def maybe_create_task(
 
     with span("mcp.tools.call", attributes=span_attrs(binding.name, context)):
         answer, arguments = admit_task_call(
-            binding, arguments, context, admission=admission, params=params
+            binding, arguments, context, admitted=admitted, params=params
         )
         if answer is not None:
             return answer

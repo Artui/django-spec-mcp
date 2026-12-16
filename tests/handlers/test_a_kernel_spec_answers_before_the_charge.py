@@ -37,7 +37,7 @@ from django_spec_mcp.handlers.handle_resources_read_async import handle_resource
 from django_spec_mcp.handlers.handle_tools_call import handle_tools_call
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
 from django_spec_mcp.handlers.is_binding_listable import is_binding_listable
-from django_spec_mcp.handlers.kernel_utils import KernelAdmission, resource_refusal
+from django_spec_mcp.handlers.kernel_utils import AdmittedCall, resource_refusal
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.types.kernel_refusal_scene import KernelRefusalScene
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
@@ -470,9 +470,9 @@ async def test_a_many_call_with_a_refused_row_is_asked_by_its_prelude_and_by_dis
     rows = [{"number": "A-1", "amount_cents": "x"}, {"number": "A-2", "amount_cents": -5}]
     if streamed:
         params = {"name": "get", "arguments": {"items": rows}}
-        admission = await sync_to_async(preflight_admission)("tools/call", params, _ctx(server))
-        assert isinstance(admission, KernelAdmission)
-        out = await handle_tools_call_async(params, _ctx(server), admission=admission)
+        admitted = await sync_to_async(preflight_admission)("tools/call", params, _ctx(server))
+        assert isinstance(admitted, AdmittedCall)
+        out = await handle_tools_call_async(params, _ctx(server), admitted=admitted)
     else:
         out = await _call(server, {"items": rows}, is_async=is_async)
 
@@ -515,7 +515,7 @@ def test_a_streamed_call_with_no_arguments_object_is_judged_on_none_sent(
     )
 
     params = {"name": "get", "arguments": arguments}
-    assert isinstance(preflight_admission("tools/call", params, _ctx(server)), KernelAdmission)
+    assert isinstance(preflight_admission("tools/call", params, _ctx(server)), AdmittedCall)
     assert check.seen == [{}]
 
 
@@ -565,7 +565,7 @@ async def test_a_many_call_with_a_refused_row_is_answered_on_its_checked_top_lev
     if streamed:
         params = {"name": "get", "arguments": arguments}
         outcome = await sync_to_async(preflight_admission)("tools/call", params, _ctx(server))
-        assert isinstance(outcome, KernelAdmission if admitted else JsonRpcError)
+        assert isinstance(outcome, AdmittedCall if admitted else JsonRpcError)
 
     out = await _call(server, arguments, is_async=is_async)
 

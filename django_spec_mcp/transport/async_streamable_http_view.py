@@ -22,7 +22,7 @@ from django_spec_mcp.auth.types.auth_backend import MCPAuthBackend
 from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.handlers.async_dispatch import adispatch
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
-from django_spec_mcp.handlers.kernel_utils import KernelAdmission, base_in_time, gate_in_time
+from django_spec_mcp.handlers.kernel_utils import AdmittedCall, base_in_time, gate_in_time
 from django_spec_mcp.handlers.tasks_utils import (
     declares_tasks_extension,
     missing_capability_error,
@@ -397,19 +397,19 @@ class AsyncStreamableHttpView(View):
         ):
             return None
 
-        outcome: JsonRpcError | KernelAdmission | None = await acall(
+        outcome: JsonRpcError | AdmittedCall | None = await acall(
             preflight_admission, message.method, params, context
         )
         if isinstance(outcome, JsonRpcError):
             return challenged_error_response(
                 outcome, request_id=message.id, status=403, backend=self._require_auth_backend()
             )
-        admission: KernelAdmission | None = outcome
+        admitted: AdmittedCall | None = outcome
 
         def dispatch_with(reporter: ProgressReporter) -> Any:
             # Calling it here is the same dispatch, with the pre-flight's admission handed along.
             return handle_tools_call_async(
-                params, dataclasses.replace(context, progress=reporter), admission=admission
+                params, dataclasses.replace(context, progress=reporter), admitted=admitted
             )
 
         return stream_with_progress(

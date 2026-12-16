@@ -129,8 +129,9 @@ transport what it means on any other:
   `NotPermitted` before it checks the arguments. A check declaring `arguments`
   is shown them as the kernel's argument check reads them, so `"8"` sent for an
   `integer` reaches it as `8`, and a URI's `true` for a `boolean` as `True`. The
-  checks are asked once per call whose arguments pass that check, twice when
-  the call streams progress (only the async transport streams). A call whose
+  checks are asked once per call whose arguments pass that check, also when the
+  call streams progress (only the async transport streams) and when it carries the
+  answer to a question, which they see merged into the arguments. A call whose
   arguments fail that check is never shown them: it is judged as a filtered
   listing judges the spec, its checks asked on no arguments, and is refused
   `-32006` before the charge when they refuse; otherwise a tool call is told
@@ -358,9 +359,8 @@ raises for a caller fails that caller's whole listing, not only its calls.
   or selector see one object, so a resolver that hands out a fresh value each
   time is asked once, on a `tools/call` over the sync or the async view, on
   `resources/read`, on `call_tool` / `acall_tool`, and on a streamed
-  `tools/call`. Some calls differ: a streamed retry carrying
-  `inputResponses` or `requestState` is admitted afresh, since the answers
-  change the arguments the checks are asked on; a task-mode call resolves it once
+  `tools/call`, one carrying `inputResponses` or `requestState` included. Some
+  calls differ: a task-mode call resolves it once
   before the worker, at the pre-flight when it streams progress and at task creation
   otherwise, and once in the worker; and the three answers admission falls back from
   resolve it 1 time (a call failing its shape), 2 times (a `many` call with a refused
@@ -1005,7 +1005,7 @@ seed under [Project-wide seeds](#pool-seeds).
   answer as a denial, `Http404` or a `DoesNotExist` as the tool's not-found, and either one
   leaves a [subscription](#who-may-watch-what) ungranted.
 - **`build` is asked once for a call that runs**, and again in a task's worker, since access
-  may be gone by then, and when a streamed call answers a question. A call admitted with
+  may be gone by then. A call admitted with
   anything but a denial left to report (no row, a service error, a refused row of a `many`
   call) may ask it a second time for the answer, so keep it a plain lookup with no side
   effect. Listing tools never asks it.
@@ -2124,8 +2124,9 @@ rather than to a stream, and the client polls for them.
     handed to the handler, which runs the call under it: the spec's checks are
     asked once for a streamed call, as for a plain one, and a seed a check names
     resolves once, so the check and the service see the same object. A retry that
-    carries answers (`inputResponses` or `requestState`) changes the arguments
-    the checks were asked on, so the handler asks them afresh for that call.
+    carries answers (`inputResponses` or `requestState`) has them merged into the
+    arguments first, so the checks are asked once, on what the call runs with, and
+    one that refuses the answer gives the same `403`.
     Rate limits stay inside the handler: consuming one is not idempotent, and a
     rate-limit rejection was already a `200` with the detail in the body.
 

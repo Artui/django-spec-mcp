@@ -17,6 +17,7 @@ from django_spec_mcp.handlers.invalidation_dispatch import (
     render_uncut,
 )
 from django_spec_mcp.handlers.kernel_utils import (
+    AdmittedCall,
     KernelAdmission,
     admit_kernel_tool_call,
     base_in_time,
@@ -55,7 +56,7 @@ async def handle_tools_call_async(
     params: dict[str, Any] | None,
     context: MCPCallContext,
     *,
-    admission: KernelAdmission | None = None,
+    admitted: AdmittedCall | None = None,
 ) -> dict[str, Any] | JsonRpcError:
     """Async sibling of ``handle_tools_call``."""
     if not isinstance(params, dict):
@@ -74,14 +75,14 @@ async def handle_tools_call_async(
 
     as_task: dict[str, Any] | JsonRpcError | None = await sync_to_async(
         maybe_create_task, thread_sensitive=True
-    )(binding, arguments_raw, context, admission=admission, params=params)
+    )(binding, arguments_raw, context, admitted=admitted, params=params)
     if as_task is not None:
         return as_task
 
     uncut: list[tuple[str, ...]] = []
     try:
         dispatched, ran_with = await run_with_deadline(
-            _dispatch_tool_call_async(binding, params, arguments_raw, context, admission, uncut),
+            _dispatch_tool_call_async(binding, params, arguments_raw, context, admitted, uncut),
             time_left(
                 resolve_bound(binding.dispatch_timeout, context.config.dispatch_timeout), context
             ),
@@ -116,7 +117,7 @@ async def _dispatch_tool_call_async(
     params: dict[str, Any],
     arguments_raw: dict[str, Any],
     context: MCPCallContext,
-    preflight: KernelAdmission | None,
+    admitted: AdmittedCall | None,
     uncut: list[tuple[str, ...]],
 ) -> tuple[dict[str, Any] | JsonRpcError, dict[str, Any]]:
     """Dispatch a resolved binding; return the result and its arguments."""
@@ -125,15 +126,14 @@ async def _dispatch_tool_call_async(
         if not allowed:
             return forbidden(required_scopes), arguments_raw
 
-        prior: ResolvedInput = resolve_call_input(binding, params, arguments_raw, context)
-
+        prior: ResolvedInput
         admission: KernelAdmission | JsonRpcError
-        if preflight is not None and not prior.carried:
-            arguments_raw = apply_tool_server_arguments(
-                binding, prior.arguments, dispatch_context=preflight.call_context
-            )
-            admission = preflight
+        if admitted is not None:
+            prior = admitted.prior
+            arguments_raw = admitted.arguments
+            admission = admitted.admission
         else:
+            prior = resolve_call_input(binding, params, arguments_raw, context)
             dispatched = tool_call_context(binding, context)
             arguments_raw = apply_tool_server_arguments(
                 binding, prior.arguments, dispatch_context=dispatched

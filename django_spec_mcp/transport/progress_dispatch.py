@@ -7,13 +7,18 @@ from django.http import StreamingHttpResponse
 from django_service_specs import ProgressReporter, apply_server_arguments
 
 from django_spec_mcp.handlers.kernel_utils import (
-    KernelAdmission,
+    AdmittedCall,
     admit_kernel_tool_call,
     tool_call_context,
     tool_named,
 )
+from django_spec_mcp.handlers.resolve_call_input import resolve_call_input
 from django_spec_mcp.handlers.types.context import MCPCallContext
-from django_spec_mcp.handlers.utils import forbidden, judge_tool_permissions
+from django_spec_mcp.handlers.utils import (
+    apply_tool_server_arguments,
+    forbidden,
+    judge_tool_permissions,
+)
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.transport.response_stream import build_response_stream
 from django_spec_mcp.types.json_rpc_error_code import JsonRpcErrorCode
@@ -40,8 +45,8 @@ def can_report_progress(params: Any, context: MCPCallContext) -> bool:
 
 def preflight_admission(
     method: str, params: Any, context: MCPCallContext
-) -> JsonRpcError | KernelAdmission | None:
-    """Run a tool's permission stack *before* deciding to stream."""
+) -> JsonRpcError | AdmittedCall | None:
+    """Run a tool's permission stack *before* deciding to stream, on the arguments it runs with."""
     if method != "tools/call" or not isinstance(params, dict):
         return None
     binding = _tool_binding(params, context)
@@ -52,21 +57,16 @@ def preflight_admission(
         return forbidden(required_scopes)
     arguments: Any = params.get("arguments")
     sent: dict[str, Any] = arguments if isinstance(arguments, dict) else {}
-    admitted = _kernel_admission(binding, sent, context)
-    if isinstance(admitted, JsonRpcError):
-        return JsonRpcError(JsonRpcErrorCode.FORBIDDEN, "Insufficient permission")
-    return admitted
-
-
-def _kernel_admission(
-    binding: Any, arguments: dict[str, Any], context: MCPCallContext
-) -> KernelAdmission | JsonRpcError:
-    """The kernel spec's own checks on this call: its admission, or the denial."""
     dispatched = tool_call_context(binding, context)
     laid: dict[str, Any] = apply_server_arguments(
-        binding.spec, arguments, binding.server_arguments, call_context=dispatched
+        binding.spec, sent, binding.server_arguments, call_context=dispatched
     )
-    return admit_kernel_tool_call(binding, laid, context, dispatched)
+    prior = resolve_call_input(binding, params, laid, context)
+    merged = apply_tool_server_arguments(binding, prior.arguments, dispatch_context=dispatched)
+    admission = admit_kernel_tool_call(binding, merged, context, dispatched)
+    if isinstance(admission, JsonRpcError):
+        return JsonRpcError(JsonRpcErrorCode.FORBIDDEN, "Insufficient permission")
+    return AdmittedCall(prior=prior, arguments=merged, admission=admission)
 
 
 def _tool_binding(params: dict[str, Any], context: MCPCallContext) -> Any:

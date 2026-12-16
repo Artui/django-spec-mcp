@@ -154,12 +154,9 @@ async def test_a_streamed_answer_changing_a_value_the_permission_reads_is_refuse
         response = await AsyncClient().post(
             "/mcp/", data=_body(params), content_type="application/json", headers=_HEADERS
         )
-        assert response["Content-Type"].startswith("text/event-stream"), response.content[:300]
-        body = b"".join([chunk async for chunk in response]).decode()
+        assert response.status_code == 403, response.content[:300]
 
-    frames = [json.loads(line[6:]) for line in body.splitlines() if line.startswith("data: ")]
-    assert "error" in frames[-1], f"served {frames[-1]!r}"
-    assert frames[-1]["error"]["code"] == JsonRpcErrorCode.FORBIDDEN
+    assert json.loads(response.content)["error"]["code"] == JsonRpcErrorCode.FORBIDDEN
     assert ran == []
 
 

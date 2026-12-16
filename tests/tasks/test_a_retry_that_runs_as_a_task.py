@@ -22,12 +22,13 @@ from django_spec_mcp.elicitation.sign_request_state import sign_request_state
 from django_spec_mcp.elicitation.types.request_state import RequestState
 from django_spec_mcp.handlers.handle_tools_call import handle_tools_call
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
-from django_spec_mcp.handlers.kernel_utils import admit_kernel_tool_call, tool_call_context
+from django_spec_mcp.handlers.kernel_utils import AdmittedCall
 from django_spec_mcp.handlers.resolve_call_input import resolve_call_input
 from django_spec_mcp.handlers.task_dispatch import maybe_create_task
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
+from django_spec_mcp.transport.progress_dispatch import preflight_admission
 from django_spec_mcp.types.elicitation_key import ELICITATION_KEY
 from django_spec_mcp.types.json_rpc_error_code import JsonRpcErrorCode
 from django_spec_mcp.types.request_state_salt import REQUEST_STATE_SALT
@@ -119,13 +120,10 @@ class _World:
             return await sync_to_async(handle_tools_call)(params, ctx)
         if route == "async":
             return await handle_tools_call_async(params, ctx)
-        # A streamed call: the pre-flight admits what the client sent, and hands it in.
-        binding = self.server.tools.get(TOOL)
-        preflight = await sync_to_async(admit_kernel_tool_call)(
-            binding, params["arguments"], ctx, tool_call_context(binding, ctx)
-        )
-        assert not isinstance(preflight, JsonRpcError), preflight
-        return await handle_tools_call_async(params, ctx, admission=preflight)
+        admitted = await sync_to_async(preflight_admission)("tools/call", params, ctx)
+        if isinstance(admitted, JsonRpcError):
+            return admitted
+        return await handle_tools_call_async(params, ctx, admitted=admitted)
 
     async def round_one_state(self) -> str:
         """The ``requestState`` an inline first round hands back."""
@@ -267,15 +265,14 @@ async def test_a_caller_refused_on_the_merged_arguments_gets_no_task(route: str)
     assert world.limiter.charges == 0
 
 
-async def test_a_streamed_task_retry_is_admitted_afresh() -> None:
-    """The pre-flight asked on the arguments as sent."""
+async def test_a_streamed_task_retry_is_admitted_once_on_its_answer() -> None:
     check = _Asked()
     world = _World(check=check)
 
     handle = await world.call("streamed", _retry(None), world.ctx())
 
     assert handle["resultType"] == "task", handle
-    assert check.seen == [{"count": 500}, {"count": 500, "confirmed": True}]
+    assert check.seen == [{"count": 500, "confirmed": True}]
 
 
 async def test_a_streamed_task_call_with_nothing_carried_is_not_asked_twice() -> None:
@@ -294,13 +291,13 @@ async def test_a_pre_flight_admission_stands_when_no_call_is_handed_in() -> None
     check = _Asked()
     world = _World(check=check)
     ctx = world.ctx()
-    binding = world.server.tools.get(TOOL)
-    preflight = await sync_to_async(admit_kernel_tool_call)(
-        binding, dict(_SENT), ctx, tool_call_context(binding, ctx)
-    )
-    assert not isinstance(preflight, JsonRpcError), preflight
+    params = {"name": TOOL, "arguments": dict(_SENT)}
+    admitted = await sync_to_async(preflight_admission)("tools/call", params, ctx)
+    assert isinstance(admitted, AdmittedCall), admitted
 
-    out = await sync_to_async(maybe_create_task)(binding, dict(_SENT), ctx, admission=preflight)
+    out = await sync_to_async(maybe_create_task)(
+        world.server.tools.get(TOOL), dict(_SENT), ctx, admitted=admitted
+    )
 
     assert out is not None and out["resultType"] == "task", out
     assert check.seen == [{"count": 500}]
