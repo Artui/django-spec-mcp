@@ -155,8 +155,9 @@ On the async transport, `DISPATCH_TIMEOUT` bounds these methods:
 | `tasks/update` | The two hooks alone | The same error. Nothing is written and the task still waits, so the client can send the answer again |
 
 A `tools/call` that becomes a [task](concepts.md#long-running-work-tasks) waits for its
-checks as long as they take, and the task itself runs outside the request. A call that streams progress is bounded like
-any other; before 0.22.1 the checks it was asked before its stream opened were not.
+checks as long as they take, and the task itself runs outside the request. A call that
+streams progress is bounded like any other; before 0.22.1 the checks it was asked before
+its stream opened were not.
 
 Where any other row names a hook, a server without it waits for a slow permission or
 condition as long as it takes, and so does every method not listed.

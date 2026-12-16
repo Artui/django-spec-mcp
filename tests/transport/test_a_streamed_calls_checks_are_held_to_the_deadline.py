@@ -10,6 +10,7 @@ from django_service_specs import DataclassValidator, PermissionCheck, ServiceSpe
 from django_spec_mcp import MCPServer, TaskPolicy
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
+from django_spec_mcp.transport import progress_dispatch
 from django_spec_mcp.types.elicitation_key import ELICITATION_KEY
 from tests.tasks.conftest import RecordingExecutor
 from tests.utils import make_server, rpc
@@ -39,12 +40,15 @@ class _Slow(PermissionCheck):
 class _World:
     """A server whose one tool is checked and run slowly, and how often it ran."""
 
-    def __init__(self, *, limit: float, check: float, service: float = 0, **tool: Any) -> None:
+    def __init__(
+        self, *, limit: float, check: float, service: float = 0, gate: Any = None, **tool: Any
+    ) -> None:
         self.ran = 0
         self.seconds = service
         store = InMemoryTaskStore()
         self.server: MCPServer = make_server(
             config=build_mcp_config(dispatch_timeout=limit),
+            tool_gate=gate,
             task_store=store,
             task_executor=RecordingExecutor(store),
         )
@@ -115,6 +119,27 @@ def test_a_tools_own_limit_is_the_one_its_checks_are_held_to(meta: dict[str, Any
 
     assert _timed_out(message), message
     assert world.ran == 0
+
+
+def test_the_checks_get_what_a_slow_gate_left_of_the_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    given: list[float] = []
+    bounded = progress_dispatch.run_with_deadline
+
+    async def recorded(work: Any, seconds: Any) -> Any:
+        given.append(seconds)
+        return await bounded(work, seconds)
+
+    def gate(_binding: Any, _call_context: Any) -> bool:
+        time.sleep(0.3)
+        return True
+
+    monkeypatch.setattr(progress_dispatch, "run_with_deadline", recorded)
+    _World(limit=20, check=0, gate=gate).call({"progressToken": "p"})
+
+    assert len(given) == 1
+    assert given[0] <= 19.7
 
 
 @pytest.mark.parametrize("policy", [TaskPolicy.OPTIONAL, TaskPolicy.REQUIRED])
