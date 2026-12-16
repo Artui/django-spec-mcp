@@ -21,9 +21,10 @@ carries; releases up to 0.54.0 are in
   `resources/read`. [The concepts page](https://artui.github.io/django-spec-mcp/concepts/#context-arguments)
   has the example.
   - A permitted caller who leaves one out gets the missing-argument error, also when a
-    permission check waits for the context they build: one naming any keyword but
-    `arguments` (the view, the request, `call_context` or a seed). A check naming none still
-    refuses whatever was sent; `AllOf`, `AnyOf` and `NoneOf` count as one check.
+    permission check waits for the context they build: one naming the view, the request,
+    `call_context` or a seed, or naming `arguments` and unable to answer without them. A
+    check naming none of these still refuses whatever was sent; `AllOf`, `AnyOf` and
+    `NoneOf` count as one check.
   - With `FILTER_LISTINGS_BY_PERMISSIONS` on, a tool with such a check is hidden unless it is
     registered with `always_listed=True`.
   - Registration refuses a context argument that the tool's `server_arguments` names, or
