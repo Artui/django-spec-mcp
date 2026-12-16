@@ -4,6 +4,7 @@ import difflib
 import json
 import os
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,7 @@ import django_filters
 import pytest
 from django.test import Client, override_settings
 from django_service_specs import (
+    ContextArguments,
     DataclassPresenter,
     DataclassValidator,
     FilePresenter,
@@ -278,6 +280,20 @@ def _server() -> MCPServer:
         ),
         name="invoices.linked",
         description="Read an invoice, linking to the create tool.",
+    )
+    server.register_tool(
+        replace(
+            _CREATE,
+            context_arguments=ContextArguments(
+                parameters=Parameters.of(
+                    Parameter("group", "integer", required=True, help="The group it is for."),
+                    Parameter("branch", "string"),
+                ),
+                build=lambda: {},
+            ),
+        ),
+        name="invoices.create_in_group",
+        description="Create an invoice in the group the caller names.",
     )
     return server
 

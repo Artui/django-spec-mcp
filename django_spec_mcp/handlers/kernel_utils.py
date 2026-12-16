@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from itertools import islice
 from time import monotonic
 from types import MappingProxyType
-from typing import Any
+from typing import Any, cast
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured, PermissionDenied
@@ -24,6 +24,7 @@ from django_service_specs import (
     NotPermitted,
     OutputPage,
     PoolSeeds,
+    PresentationContext,
     PrincipalUnavailable,
     SelectorKind,
     SelectorSpec,
@@ -647,10 +648,15 @@ def _present_for_agent(
 
     presented = with_tool_links(binding.spec, present(binding.spec, result), tools, shown)
     projected = project_payload(presented, binding.audience_projection)
-    left = cut_result(caller_hooks.result_cut, binding, projected, call_context)
+    left = cut_result(caller_hooks.result_cut, binding, projected, ran_under(result))
     if show_uncut is not None:
         show_uncut(projected)
     return left
+
+
+def ran_under(result: DispatchResult) -> dict[str, Any]:
+    """The context a dispatched ``result``'s call ran under, what the spec's ``build`` added too."""
+    return cast(PresentationContext, result.context).call_context
 
 
 def _presents_a_list(binding: KernelToolBinding) -> bool:
@@ -958,6 +964,7 @@ __all__ = [
     "principal_of",
     "present_tool_result",
     "resource_read_result",
+    "ran_under",
     "resolve_tool_call",
     "resource_refusal",
     "seat",

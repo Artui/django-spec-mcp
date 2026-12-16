@@ -11,6 +11,22 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Added
+
+- **A tool's caller can name the scope its spec reads from the view.** A spec that reads
+  `view.kwargs["id"]` had no view over MCP, so its tool listed no such argument. Register
+  `replace(SPEC, context_arguments=...)`, the kernel's `ContextArguments`: the tool lists the
+  arguments, and the checks, providers, seeds, presenter and `result_cut=` read what the
+  spec's `build` made of them, on both views, in process, in a task's worker and on
+  `resources/read`. [The concepts page](https://artui.github.io/django-spec-mcp/concepts/#context-arguments)
+  has the example.
+  - A permitted caller who leaves one out gets the missing-argument error, also when a
+    permission check needs the context they build.
+  - With `FILTER_LISTINGS_BY_PERMISSIONS` on, a tool whose check reads that context is hidden
+    unless it is registered with `always_listed=True`.
+  - Registration refuses a context argument that the tool's `server_arguments` names, or
+    that is named `page` or `limit` on a tool registered with `paginate=True`.
+
 ### Changed
 
 - **Requires `django-service-specs>=0.45.0`** (it was `>=0.41.0`). For the users of a
@@ -22,6 +38,11 @@ carries; releases up to 0.54.0 are in
   - A permission check wrapped with `functools.wraps`, whose wrapper names its positional
     parameters differently from the method it wraps, is no longer handed those names as
     keywords.
+
+### Fixed
+
+- **A subscription to a resource whose check finds no row is not granted.** A
+  `ServiceNotFound` raised by the check failed `subscriptions/listen` with a `-32603`.
 
 ### Documentation
 

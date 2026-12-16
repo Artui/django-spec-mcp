@@ -133,7 +133,10 @@ happens to live.
   call: before the rate limit is charged, by the listing filter, and by a
   subscription's grant. They are the checks `dispatch` asks. What an answer means
   here stays local: `admits_without_arguments` keeps its early return and its
-  `except` clauses, so a call is refused exactly when the listing hides the tool.
+  `except` clauses, so a call with no valid arguments is refused exactly when a filtered
+  listing hides the tool. A spec with `context_arguments` is the exception: its check may
+  wait for the context they build, so the listing hides the tool while
+  `refuses_without_arguments` answers the call with its missing argument.
 - `build_call_context` — every `call_context` this package builds, through the one
   builder `call_context` in `handlers/kernel_utils.py`, stamped `MCP_TRANSPORT`. A context
   for a caller goes through `caller_context(context, action)`, which sits on it and lays
@@ -158,8 +161,8 @@ happens to live.
   that hook is set, and only then; past the deadline it answers `past_deadline()` for the
   whole request. One that also writes, `tasks/update`, bounds the hooks alone.
 - `present` — every payload of a tool or a kernel resource, and `cut_result`
-  (`handlers/cut_result.py`) is asked about each before anything encodes, measures or
-  stores it: in `_present_for_agent` for a tool, in `read_kernel_resource*` for a read.
+  (`handlers/cut_result.py`) is asked about each, under the context `ran_under` reads off
+  the result, before anything encodes, measures or stores it: in `_present_for_agent` for a tool, in `read_kernel_resource*` for a read.
   **A new path that presents a spec's result goes through it**, or it sends what the
   server's `result_cut` withholds. One reader gets the uncut payload: `render_uncut`
   (`handlers/invalidation_dispatch.py`), for a tool registered with

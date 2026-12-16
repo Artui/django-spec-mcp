@@ -16,6 +16,7 @@ from django_spec_mcp._compat.acall import acall
 from django_spec_mcp.handlers.cut_result import cut_result
 from django_spec_mcp.handlers.kernel_utils import (
     KernelAdmission,
+    ran_under,
     resource_read_result,
     resource_refusal,
 )
@@ -61,7 +62,7 @@ async def read_kernel_resource_async(
             return resource_presentation_refusal(exc, binding, variables, context.config)
         hook = context.caller_hooks.result_cut
         if hook is not None:
-            payload = await acall(cut_result, hook, binding, payload, admission.call_context)
+            payload = await acall(cut_result, hook, binding, payload, ran_under(result))
     if isinstance(payload, FileResult):
         return await acall(resource_read_result, binding, uri, result, payload, context)
     return resource_read_result(binding, uri, result, payload, context)

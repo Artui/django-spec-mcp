@@ -370,7 +370,9 @@ raises for a caller fails that caller's whole listing, not only its calls.
 - **A `view` seed stands in for the view a REST call would have.** A
   DRF-backed project whose permission classes or `kwargs` providers read
   `view.kwargs` passes django-spec-rest's `django_spec_rest.offline_view(...)`
-  as the seed: `DEFAULT_POOL_SEEDS.extend(view=offline_view(kwargs=...))`.
+  as the seed: `DEFAULT_POOL_SEEDS.extend(view=offline_view(kwargs=...))`. When the caller
+  picks the scope, use [`context_arguments`](#context-arguments) instead. A seed may read the
+  view they build; to list such a spec's tool, the server does not resolve the seeds.
 
 Prompt rendering and argument completion call bare callables rather than specs,
 and do not receive the seeds.
@@ -935,6 +937,76 @@ The values are **static** for the life of the binding. A value computed per
 request - the project the signed-in user belongs to - is not something
 `server_arguments` carries: compute it in a `kwargs=` provider, or refuse the
 call in a permission check.
+
+A name the spec's [`context_arguments`](#context-arguments) ask the caller for is refused
+here: one is the caller's to send, the other the server's.
+
+### Arguments that name the scope: `context_arguments` { #context-arguments }
+
+A spec written for HTTP may read its scope off the view, as `view.kwargs["group"]`. Over
+MCP there is no view, so the caller has no way to say which group. A spec's
+`context_arguments` take the scope as arguments and build the view the spec reads. The HTTP
+route keeps the spec as it is, and the tool is registered from a copy:
+
+```python
+from dataclasses import replace
+from types import SimpleNamespace
+
+from django.shortcuts import get_object_or_404
+from django_service_specs import ContextArguments, Parameter, Parameters
+
+
+def group_view(*, user, arguments):
+    # Looked up among the caller's own groups: another's is not found.
+    get_object_or_404(Group.objects.filter(members=user), pk=arguments["group"])
+    return {"view": SimpleNamespace(kwargs=dict(arguments))}
+
+
+GROUP_AND_ROW = ContextArguments(
+    parameters=Parameters.of(
+        Parameter("group", "integer", required=True),
+        Parameter("id", "integer", required=True),
+    ),
+    build=group_view,
+)
+
+server.register_tool(
+    replace(SPEC, context_arguments=GROUP_AND_ROW),
+    name="members.rename",
+    description="Rename a member of a group.",
+)
+```
+
+For a new spec, declare the scope as `reads` instead: a provider or a check handed the
+arguments by name needs no view. When the server already knows the scope, see the `view`
+seed under [Project-wide seeds](#pool-seeds).
+
+- **The tool lists them with the spec's own arguments**, the required ones required, and a
+  call that leaves one out gets the missing-argument error, also when a permission check
+  needs the view to answer. A check that needs no view is still asked first, so a caller it
+  refuses is refused whatever was sent.
+- **Every stage of the call reads what `build` returned**: the checks, the `kwargs=`
+  providers, the seeds, the presenter and the server's [`result_cut=`](#result-cut). That
+  holds on both views, on `call_tool` and `acall_tool`, and in a task's worker. An entry
+  replaces one of the same name from [`call_context_base=`](#call-context-base). The
+  [`tool_gate=`](#tool-gate) is asked before any of it, so it never sees those entries.
+- **Scope the lookup in `build` to `user`.** It runs before the spec's checks and the rate
+  limit, so a lookup that answers differently for a row the caller may not see tells them
+  which rows exist.
+- **What `build` refuses, the spec refuses.** `NotPermitted` and Django's `PermissionDenied`
+  answer as a denial, `Http404` or a `DoesNotExist` as the tool's not-found, and either one
+  leaves a [subscription](#who-may-watch-what) ungranted.
+- **`build` is asked once for a call that runs**, and again in a task's worker, since access
+  may be gone by then. A row it cannot find is looked up twice: once when the call is
+  admitted, and once for the answer. Listing tools never asks it.
+- **A listing cannot ask a check that reads the view.** With
+  `FILTER_LISTINGS_BY_PERMISSIONS` on, such a tool is hidden unless it is registered with
+  `always_listed=True` ([Filtering listings](auth.md#filtering-listings-by-permissions)).
+- **Registration refuses a name that something else answers**: a registered pool seed, one
+  of the tool's `server_arguments`, or `page` and `limit` on a tool registered with
+  `paginate=True`.
+- **A resource names them in its `uri_template`**, as `members://{group}/{id}`, like any
+  other argument.
 
 ### A list payload: `many=True` service tools { #list-payload }
 

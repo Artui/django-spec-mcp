@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from django_service_specs import (
+    DEFAULT_POOL_SEEDS,
     Affordance,
     ServiceSpec,
     operation_affordances,
@@ -53,11 +54,12 @@ def _answer(
 
 
 def _kernel_unmet(binding: KernelToolBinding, context: MCPCallContext) -> Affordance | None:
-    """The first unmet operation condition of a kernel tool, asked as its call asks it."""
+    """The first unmet condition; a resolver may read the context a spec's arguments build."""
     tool_context = caller_context(context, binding.name)
+    waits = binding.spec.context_arguments is not None
     pool = seeded_pool(
         user=principal_of(context.token.user),
-        seeds=context.pool_seeds,
+        seeds=DEFAULT_POOL_SEEDS if waits else context.pool_seeds,
         call_context=tool_context,
     )
     return unmet_operation_affordance(

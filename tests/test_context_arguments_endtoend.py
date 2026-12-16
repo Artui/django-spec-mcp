@@ -11,16 +11,21 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.http import Http404
 from django_service_specs import (
+    DEFAULT_POOL_SEEDS,
     AdditionalInputRequired,
+    Affordance,
     ContextArguments,
     NotPermitted,
     Parameter,
     Parameters,
     PermissionCheck,
+    PresentationContext,
+    Presenter,
     PrincipalUnavailable,
     SelectorKind,
     SelectorSpec,
     ServerArguments,
+    ServiceNotFound,
     ServiceSpec,
     SpecRegistry,
     Unrestricted,
@@ -78,6 +83,13 @@ class _RaisesOnArguments(PermissionCheck):
         raise self.raised
 
 
+class _OfScopeOne(PermissionCheck):
+    """Names a seed whose resolver reads the built view."""
+
+    def has_permission(self, principal: Any, spec: Any, *, scope: Any) -> bool:
+        return scope == 1
+
+
 class _Row(TypedDict):
     row: int
 
@@ -98,7 +110,11 @@ class _World:
         self.raises = raises
         config = {
             name: overrides.pop(name)
-            for name in ("filter_listings_by_permissions",)
+            for name in (
+                "filter_listings_by_permissions",
+                "per_caller_tool_schemas",
+                "require_tool_permissions",
+            )
             if name in overrides
         }
         store = InMemoryTaskStore()
@@ -284,6 +300,23 @@ def test_a_check_that_needs_no_context_refuses_whatever_was_sent(
     world.tool(_OfGroupOne(), _NoOne())
 
     assert _denied(route(world, arguments))
+    # Asked before the checks, which read what it built.
+    assert world.asked == ([arguments] if arguments == GROUP_AND_ROW else [])
+
+
+class _Spent:
+    """A rate limit nobody is left any of."""
+
+    def consume(self, request: Any, token: Any) -> int:
+        return 9
+
+
+def test_build_is_asked_before_the_rate_limit() -> None:
+    world = _World()
+    world.tool(rate_limits=[_Spent()])
+
+    assert _sync(world, GROUP_AND_ROW)["code"] == -32005
+    assert world.asked == [GROUP_AND_ROW]
 
 
 @pytest.mark.parametrize(
@@ -293,9 +326,10 @@ def test_a_check_that_needs_no_context_refuses_whatever_was_sent(
         (_Faulty(), True),
         (_RaisesOnArguments(NotPermitted()), True),
         (_RaisesOnArguments(PermissionDenied()), True),
+        (_RaisesOnArguments(PrincipalUnavailable()), True),
         (_RaisesOnArguments(RuntimeError()), False),
     ],
-    ids=["cannot_answer", "faulty", "not_permitted", "permission_denied", "other"],
+    ids=["cannot_answer", "faulty", "not_permitted", "permission_denied", "unavailable", "other"],
 )
 def test_only_a_check_waiting_for_the_arguments_leaves_the_caller_unrefused(
     check: PermissionCheck, denied: bool
@@ -304,6 +338,26 @@ def test_only_a_check_waiting_for_the_arguments_leaves_the_caller_unrefused(
     world.tool(check)
 
     assert _denied(_sync(world, {"group": 1})) is denied
+
+
+def test_a_check_admitting_the_caller_beside_one_that_waits_leaves_them_unrefused() -> None:
+    world = _World()
+    world.tool(_OfGroupOne(), Unrestricted())
+
+    missing = _sync(world, {"group": 1})
+
+    assert "required" in missing["content"][0]["text"], missing
+
+
+def test_an_unguarded_tool_tells_its_caller_what_is_missing() -> None:
+    world = _World(require_tool_permissions=False)
+    spec = world.spec().derive(permissions=None)
+    with pytest.warns(UserWarning):
+        world.server.register_tool(spec, name="show", description="d")
+
+    missing = _sync(world, {"group": 1})
+
+    assert "required" in missing["content"][0]["text"], missing
 
 
 def test_a_check_the_server_configured_wrongly_is_not_a_refusal() -> None:
@@ -329,9 +383,11 @@ def test_a_spec_without_context_arguments_still_denies_a_check_that_cannot_answe
     assert _denied(_sync(world, {}))
 
 
-@pytest.mark.parametrize("route", _WIRE, ids=["sync", "async", "streamed"])
+@pytest.mark.parametrize(
+    "route", [*_WIRE, _in_process_async], ids=["sync", "async", "streamed", "in_process"]
+)
 def test_a_gated_tool_answers_the_same_with_and_without_them(route: Route) -> None:
-    world = _World(tool_gate=lambda *, binding, call_context: False)
+    world = _World(tool_gate=lambda binding, call_context: False)
     world.tool()
 
     sent, missing = route(world, GROUP_AND_ROW), route(world, {})
@@ -339,6 +395,28 @@ def test_a_gated_tool_answers_the_same_with_and_without_them(route: Route) -> No
     assert sent == missing
     assert sent["code"] == -32602
     assert world.asked == []
+
+
+def test_a_gated_tool_is_an_unknown_name_to_call_tool_with_and_without_them() -> None:
+    world = _World(tool_gate=lambda binding, call_context: False)
+    world.tool()
+
+    for arguments in (GROUP_AND_ROW, {}):
+        with pytest.raises(KeyError, match="No tool registered under 'show'"):
+            _in_process(world, arguments)
+    assert world.asked == []
+
+
+@_ROUTES
+def test_a_tool_hidden_by_a_check_answers_the_same_with_and_without_them(route: Route) -> None:
+    world = _World(filter_listings_by_permissions=True)
+    world.tool(_NoOne())
+
+    sent, missing = route(world, GROUP_AND_ROW), route(world, {})
+
+    assert _listed(world) == {}
+    assert _denied(sent)
+    assert sent == missing
 
 
 # ---------- what is listed ----------
@@ -349,8 +427,9 @@ def _listed(world: _World) -> dict[str, Any]:
     return {tool["name"]: tool["inputSchema"] for tool in tools}
 
 
-def test_the_listing_requires_them_and_asks_no_build() -> None:
-    world = _World()
+@pytest.mark.parametrize("per_caller", [False, True], ids=["shared", "per_caller"])
+def test_the_listing_requires_them_and_asks_no_build(per_caller: bool) -> None:
+    world = _World(per_caller_tool_schemas=per_caller)
     world.tool()
 
     schema = _listed(world)["show"]
@@ -394,6 +473,23 @@ def test_a_row_build_cannot_find_is_the_tools_not_found(route: Route) -> None:
     assert len(world.asked) == 2
 
 
+@pytest.mark.parametrize(
+    ("raised", "said"),
+    [(NotPermitted(), "Insufficient permission"), (Http404(), "not_found")],
+    ids=["denied", "missing"],
+)
+def test_a_scope_lost_before_the_worker_runs_is_refused_there(raised: Exception, said: str) -> None:
+    world = _World()
+    world.tool(task_policy=TaskPolicy.REQUIRED)
+    task_id = _sync(world, GROUP_AND_ROW)["taskId"]
+
+    world.raises = raised
+    world.server.run_task(task_id)
+
+    task = world.server.task_store.get(task_id).task
+    assert said in f"{task.result}{task.error}", task
+
+
 # ---------- a resource names its scope in the URI ----------
 
 
@@ -426,6 +522,40 @@ def test_a_watch_build_refuses_is_not_granted(raised: Exception) -> None:
     assert "cards://1/7" not in str(opened)
 
 
+class _FindsNoRow(PermissionCheck):
+    """Raises the kernel's not-found for everyone."""
+
+    def has_permission(self, principal: Any, spec: Any) -> bool:
+        raise ServiceNotFound("No such card.")
+
+
+def test_a_watch_whose_check_finds_no_row_is_not_granted() -> None:
+    world = _World()
+    world.server.register_resource(
+        SelectorSpec(
+            kind=SelectorKind.RETRIEVE,
+            selector=_show,
+            reads=Parameters.of(Parameter("row", "integer", required=True)),
+            permissions=[_FindsNoRow()],
+        ),
+        name="plain",
+        uri_template="cards://1/{row}",
+    )
+
+    opened = _watched(world)
+
+    assert "error" not in opened, opened
+    assert "cards://1/7" not in str(opened)
+
+
+def _completed(world: _World) -> dict[str, Any]:
+    params = {
+        "ref": {"type": "ref/resource", "uri": "cards://{group}/{id}"},
+        "argument": {"name": "id", "value": ""},
+    }
+    return rpc(world.server, False, "completion/complete", params)
+
+
 @pytest.mark.parametrize(
     ("check", "refused"), [(_OfGroupOne(), True), (Unrestricted(), False)], ids=["view", "open"]
 )
@@ -434,12 +564,8 @@ def test_a_completion_is_refused_where_a_check_reads_the_built_context(
 ) -> None:
     world = _World()
     world.card(check)
-    params = {
-        "ref": {"type": "ref/resource", "uri": "cards://{group}/{id}"},
-        "argument": {"name": "id", "value": ""},
-    }
 
-    answer = rpc(world.server, False, "completion/complete", params)
+    answer = _completed(world)
 
     assert ("error" in answer) is refused, answer
     assert world.asked == []
@@ -466,6 +592,13 @@ def test_a_paging_name_is_refused_on_a_paged_tool_alone(name: str) -> None:
     with pytest.raises(ImproperlyConfigured, match=f"'rows'.*{name}"):
         server.register_tool(_listing_of(name), name="rows", description="d", paginate=True)
     server.register_tool(_listing_of(name), name="rows", description="d", paginate=False)
+
+
+def test_a_registered_seeds_name_is_refused() -> None:
+    server = make_server(pool_seeds=DEFAULT_POOL_SEEDS.extend(tenant=lambda: 1))
+
+    with pytest.raises(ImproperlyConfigured, match="'rows'.*tenant"):
+        server.register_tool(_listing_of("tenant"), name="rows", description="d", paginate=True)
 
 
 @pytest.mark.parametrize(
@@ -498,3 +631,143 @@ def test_an_inactive_caller_leaving_one_out_is_refused() -> None:
 
     with pytest.raises(PrincipalUnavailable):
         world.server.call_tool("show", {}, user=user)
+
+
+# ---------- a seed whose resolver reads the built view ----------
+
+
+def _scope_of(*, view: Any) -> Any:
+    return view.kwargs["group"]
+
+
+def _stand_in(_request: Any, _token: Any) -> dict[str, Any]:
+    return {"view": SimpleNamespace(kwargs={})}
+
+
+_SEEDED = pytest.mark.parametrize(
+    "base", [None, _stand_in], ids=["no_view", "a_view_from_the_servers_base"]
+)
+_ANSWERED = Affordance(code="closed", reason="Closed.", when=lambda *, user: user is not None)
+_OF_THE_SEED = Affordance(code="scope", reason="Not yours.", when=lambda *, scope: scope == 1)
+
+
+def _seeded_world(base: Any, **overrides: Any) -> _World:
+    seeds = DEFAULT_POOL_SEEDS.extend(scope=_scope_of)
+    return _World(pool_seeds=seeds, call_context_base=base, **overrides)
+
+
+@_SEEDED
+@pytest.mark.parametrize("filtered", [False, True], ids=["unfiltered", "filtered"])
+def test_a_seed_reading_the_built_view_fails_no_listing(base: Any, filtered: bool) -> None:
+    world = _seeded_world(base, filter_listings_by_permissions=filtered)
+    for name, checks in (("show", [_OfScopeOne()]), ("open", [Unrestricted()])):
+        spec = world.spec(*checks, affordances=[_ANSWERED, _OF_THE_SEED])
+        world.server.register_tool(spec, name=name, description="d")
+    world.tool(_OfScopeOne(), name="kept", always_listed=True)
+    world.server.register_tool(
+        ServiceSpec(service=lambda: None, permissions=[Unrestricted()], atomic=False),
+        name="plain",
+        description="d",
+    )
+
+    hidden = {"show"} if filtered else set()
+
+    assert set(_listed(world)) == {"show", "open", "kept", "plain"} - hidden
+    assert world.server.unavailable_tools(user=None) == {}
+    assert world.asked == []
+
+
+def test_a_condition_on_the_user_alone_still_hides_a_tool_with_context_arguments() -> None:
+    world = _World()
+    never = Affordance(code="closed", reason="Closed.", when=lambda *, user: False)
+    world.server.register_tool(world.spec(affordances=[never]), name="show", description="d")
+
+    assert _listed(world) == {}
+
+
+@_SEEDED
+@_ROUTES
+def test_a_seed_reading_the_built_view_is_resolved_for_a_call_that_names_the_scope(
+    route: Route, base: Any
+) -> None:
+    world = _seeded_world(base)
+    spec = world.spec(_OfScopeOne(), affordances=[_OF_THE_SEED])
+    world.server.register_tool(spec, name="show", description="d")
+
+    assert route(world, GROUP_AND_ROW)["structuredContent"] == {"row": 7}
+    assert _denied(route(world, {"group": 2, "id": 7}))
+    missing = route(world, {"group": 1})
+    assert "required" in missing["content"][0]["text"], missing
+
+
+@_SEEDED
+@pytest.mark.parametrize(
+    ("check", "code"), [(_OfScopeOne(), -32006), (Unrestricted(), None)], ids=["seed", "open"]
+)
+def test_a_seed_reading_the_built_view_faults_no_completion(
+    base: Any, check: PermissionCheck, code: int | None
+) -> None:
+    world = _seeded_world(base)
+    world.card(check)
+
+    assert _completed(world).get("error", {}).get("code") == code
+
+
+# ---------- what reads the context after the run ----------
+
+
+class _NamesTheGroup(Presenter):
+    """Presents the group of the view the call ran under."""
+
+    def present(self, value: Any) -> Any:
+        raise NotImplementedError
+
+    def output(self) -> Any:
+        return None
+
+    def presented(self, value: Any, context: PresentationContext | None) -> Any:
+        assert context is not None
+        return {**value, "group": context.call_context["view"].kwargs["group"]}
+
+
+def _cut_to_group_one(binding: Any, payload: Any, call_context: Any) -> Any:
+    """Keeps the row for a call whose own scope is group one."""
+    view = call_context.get("view")
+    kept = view is not None and view.kwargs.get("group") == 1
+    return payload if kept else {**payload, "row": None}
+
+
+@_SEEDED
+@_ROUTES
+@pytest.mark.parametrize(("group", "row"), [(1, 7), (2, None)], ids=["kept", "cut"])
+def test_the_presenter_and_the_cut_read_the_callers_scope(
+    route: Route, base: Any, group: int, row: int | None
+) -> None:
+    world = _World(call_context_base=base, result_cut=_cut_to_group_one)
+    spec = world.spec(Unrestricted(), presenter=_NamesTheGroup())
+    world.server.register_tool(spec, name="show", description="d")
+
+    result = route(world, {"group": group, "id": 7})
+
+    assert result["structuredContent"] == {"row": row, "group": group}, result
+
+
+def test_a_tasks_cut_reads_the_callers_scope() -> None:
+    world = _World(result_cut=_cut_to_group_one)
+    world.tool(task_policy=TaskPolicy.REQUIRED)
+
+    task_id = _sync(world, GROUP_AND_ROW)["taskId"]
+    world.server.run_task(task_id)
+
+    result = world.server.task_store.get(task_id).task.result
+    assert result["structuredContent"] == {"row": 7}, result
+
+
+@pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])
+def test_a_resources_cut_reads_the_uris_scope(is_async: bool) -> None:
+    world = _World(result_cut=_cut_to_group_one)
+    world.card()
+
+    read = rpc(world.server, is_async, "resources/read", {"uri": "cards://1/7"})["result"]
+
+    assert json.loads(read["contents"][0]["text"]) == {"row": 7}, read

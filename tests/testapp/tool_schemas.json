@@ -610,6 +610,61 @@
         ],
         "type": "object"
       }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Create an invoice in the group the caller names.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "default": 0,
+            "type": "integer"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "group": {
+            "description": "The group it is for.",
+            "type": "integer"
+          },
+          "number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "number"
+        ],
+        "type": "object"
+      },
+      "name": "invoices.create_in_group",
+      "outputSchema": {
+        "properties": {
+          "amount_cents": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "number": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "amount_cents",
+          "sent"
+        ],
+        "type": "object"
+      }
     }
   ]
 }
