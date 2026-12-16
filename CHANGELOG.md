@@ -11,6 +11,8 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+## [0.22.0] — 2026-12-16
+
 ### Added
 
 - **A tool's caller can name the scope its spec reads from the view.** A spec that reads
@@ -1415,7 +1417,8 @@ carries; releases up to 0.54.0 are in
   running. The worker's run now enters below that decision. A client that did
   not declare the extension is still refused `-32021` by a `REQUIRED` tool.
 
-[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/Artui/django-spec-mcp/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/Artui/django-spec-mcp/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/Artui/django-spec-mcp/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/Artui/django-spec-mcp/compare/v0.18.0...v0.19.0
