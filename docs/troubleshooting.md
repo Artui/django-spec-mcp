@@ -133,13 +133,29 @@ to override the content back on. The error names the binding that did not.
 `invalidates` on a selector tool, which changes nothing. The spec's class says
 which kind of tool it is; move the knob to the tool it belongs to.
 
+### "server_arguments names the context argument(s)", or "the spec takes the argument(s)"
+
+Each names an argument that would never hold the caller's value. A tool's
+`server_arguments` may not name one of its spec's
+[`context_arguments`](concepts.md#context-arguments): leave it out, or register the spec
+without them. On a tool registered with `paginate=True`, `page` and `limit` are the
+pagination's: rename the spec's argument, whether it is a read or a context argument.
+
+### "the spec takes the argument 'raw_values'"
+
+A formatter of the tool's output declares `raw_on_request=True`, so the tool lists an
+argument of its own called
+[`raw_values`](recipes/agent-audience.md#raw-values) and the spec's would never hold the
+caller's value. Rename the spec's argument, or leave `raw_on_request` off the formatter.
+
 ### "are declared by two sources" { #takes-the-name-the-specs-list-travels-under }
 
 A `ServiceSpec` with `many=True` takes its list under one argument, named by the
 spec's `many_argument` (default `items`; see
-[A list payload](concepts.md#list-payload)). A read declared under that name
+[A list payload](concepts.md#list-payload)). A read, or one of the spec's
+[`context_arguments`](concepts.md#context-arguments), declared under that name
 would compete with the list for the one argument, so the kernel refuses the
-spec when it is built. Rename the read, or give the list another name on the
+spec when it is built. Rename that argument, or give the list another name on the
 spec:
 
 ```python

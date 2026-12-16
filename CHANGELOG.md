@@ -11,6 +11,59 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+## [0.22.0] — 2026-12-16
+
+### Added
+
+- **A tool's caller can name the scope its spec reads from the view.** A spec that reads
+  `view.kwargs["id"]` had no view over MCP, so its tool listed no such argument. Register
+  `replace(SPEC, context_arguments=...)`, the kernel's `ContextArguments`: the tool lists the
+  arguments, and the checks, providers, seeds, presenter and `result_cut=` read what the
+  spec's `build` made of them, on both views, in process, in a task's worker and on
+  `resources/read`. [The concepts page](https://artui.github.io/django-spec-mcp/concepts/#context-arguments)
+  has the example.
+  - A permitted caller who leaves one out gets the missing-argument error, also when a
+    permission check waits for the context they build: one naming the view, the request,
+    `call_context` or a seed, or naming `arguments` and unable to answer without them. A
+    check naming none of these still refuses whatever was sent; `AllOf`, `AnyOf` and
+    `NoneOf` count as one check.
+  - With `FILTER_LISTINGS_BY_PERMISSIONS` on, a tool with such a check is hidden unless it is
+    registered with `always_listed=True`.
+  - Registration refuses a context argument that the tool's `server_arguments` names, or
+    that is named `page` or `limit` on a tool registered with `paginate=True`.
+
+- **A caller can ask a tool for raw values on one call.** A formatted amount or date cannot
+  be added or sorted. Where a formatter declares `raw_on_request=True`, the tool lists an
+  optional boolean, `raw_values`, and a call sending `true` gets those fields unformatted, on
+  both views, in process, in a task's worker and on a call that streams progress. Any other
+  formatter still applies, a hidden field stays absent and a handle is unchanged. The one
+  `outputSchema` describes both kinds of call. A tool with no such formatter lists and
+  answers what it did. [The recipe](https://artui.github.io/django-spec-mcp/recipes/agent-audience/#raw-values)
+  has the example.
+  - A value that is no boolean is answered as an invalid argument, after the spec's
+    permission checks and before the service runs.
+  - `result_cut=` is handed the raw values on such a call, and an `invalidates=` address
+    built on an opted-in field changes with them. Build addresses on handles.
+  - Registration refuses a spec that takes an argument named `raw_values` on a tool that
+    offers it.
+
+### Changed
+
+- **Requires `django-service-specs>=0.45.0`** (it was `>=0.41.0`). For the users of a
+  server, the raise changes these answers:
+  - A field marked `HIDDEN` no longer reaches a client in rows a presenter returns as a
+    tuple, and those rows' formatters now run. The rows are sent as a list, as before.
+  - A duration in ISO weeks (`P1W`) is accepted for a `timedelta` argument, which refused it
+    with "Enter a valid duration."
+  - A permission check wrapped with `functools.wraps`, whose wrapper names its positional
+    parameters differently from the method it wraps, is no longer handed those names as
+    keywords.
+
+### Fixed
+
+- **A subscription to a resource whose check finds no row is not granted.** A
+  `ServiceNotFound` raised by the check failed `subscriptions/listen` with a `-32603`.
+
 ### Documentation
 
 - **The README opens with what the package does and who should use something else.** The feature list follows the quick start.
@@ -1364,7 +1417,8 @@ carries; releases up to 0.54.0 are in
   running. The worker's run now enters below that decision. A client that did
   not declare the extension is still refused `-32021` by a `REQUIRED` tool.
 
-[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/Artui/django-spec-mcp/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/Artui/django-spec-mcp/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/Artui/django-spec-mcp/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/Artui/django-spec-mcp/compare/v0.18.0...v0.19.0

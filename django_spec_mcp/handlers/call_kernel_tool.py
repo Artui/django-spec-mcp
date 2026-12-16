@@ -21,8 +21,10 @@ from django_spec_mcp.handlers.kernel_utils import (
     not_found_result,
     page_request,
     principal_of,
+    raw_values_request,
     seat,
     tool_result,
+    without_raw_values,
 )
 from django_spec_mcp.handlers.present_kernel_result import present_kernel_result
 from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
@@ -70,13 +72,14 @@ def call_kernel_tool(
     try:
         admission = admit_kernel_call(
             binding,
-            dispatched,
+            without_raw_values(binding, dispatched),
             user=user,
             config=config,
             pool_seeds=pool_seeds,
             unknown_arguments=binding.unknown_arguments,
             context=context,
         )
+        dispatched, projection = raw_values_request(binding, dispatched, admission)
         result = dispatch(
             binding.spec,
             principal=admission.principal,
@@ -108,6 +111,7 @@ def call_kernel_tool(
         binding,
         bounded,
         page,
+        projection=projection,
         arguments=arguments,
         config=config,
         conventions=conventions,

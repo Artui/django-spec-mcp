@@ -16,6 +16,7 @@ from django_spec_mcp.handlers.kernel_utils import (
     not_found_result,
     on_the_wire,
     page_request,
+    raw_values_request,
     tool_refusal_scene,
     tool_result,
 )
@@ -39,6 +40,7 @@ async def run_kernel_tool_async(
     """Async sibling of ``run_kernel_tool``, through ``adispatch``."""
     dispatched, page = page_request(binding, arguments, context.config)
     try:
+        dispatched, projection = raw_values_request(binding, dispatched, admission)
         result = await adispatch(
             binding.spec,
             principal=admission.principal,
@@ -81,6 +83,7 @@ async def run_kernel_tool_async(
         binding,
         bounded,
         page,
+        projection=projection,
         arguments=arguments,
         config=context.config,
         conventions=context.conventions,

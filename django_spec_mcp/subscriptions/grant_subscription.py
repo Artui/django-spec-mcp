@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from django_service_specs import DispatchError, check_call, coerce_flat
+from django_service_specs import DispatchError, ServiceNotFound, check_call, coerce_flat
 
 from django_spec_mcp.handlers.judge_binding import judge_binding
 from django_spec_mcp.handlers.kernel_utils import (
@@ -86,7 +86,7 @@ def _kernel_read_admits(
             pool_seeds=context.pool_seeds,
             call_context=asked,
         )
-    except DispatchError:
+    except (DispatchError, ServiceNotFound):
         return False
     return True
 

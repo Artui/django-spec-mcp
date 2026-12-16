@@ -47,8 +47,9 @@ The root still exports what it exported from `constants`, apart from four names
 that are gone: `UnknownArguments` (import it from the kernel), and
 `ArgumentBinding`, `OutputFormat` and `ToolKind`, which the sections below
 cover.
-`django-service-specs` **0.41.0** is the kernel release the package
-requires. From 0.41.0 a `FilterSet`'s `filters_for_call` decides which filters a call may
+`django-service-specs` **0.45.0** is the kernel release the package
+requires. From 0.45.0 a field marked `HIDDEN` is withheld from rows a presenter returns as a
+tuple, as it is from a list. From 0.41.0 a `FilterSet`'s `filters_for_call` decides which filters a call may
 send, so one it withholds is neither listed nor accepted. From 0.40.0 a paginated list tool splits off the kernel's `PAGING_ARGUMENTS`
 and refuses a read named like one, and a `SpecSource` registers as a tool. From 0.39.0 a choice in tool output is its stored value, with its display
 the `title` of that value's `oneOf` entry in the output schema. From 0.37.0 `paginate_output` and `spec_output_schema` take `include_total`,

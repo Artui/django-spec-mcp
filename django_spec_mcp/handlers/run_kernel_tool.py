@@ -15,6 +15,7 @@ from django_spec_mcp.handlers.kernel_utils import (
     not_found_result,
     on_the_wire,
     page_request,
+    raw_values_request,
     tool_refusal_scene,
     tool_result,
 )
@@ -38,6 +39,7 @@ def run_kernel_tool(
     """Dispatch an admitted kernel tool call through ``dispatch`` and render its result."""
     dispatched, page = page_request(binding, arguments, context.config)
     try:
+        dispatched, projection = raw_values_request(binding, dispatched, admission)
         result = dispatch(
             binding.spec,
             principal=admission.principal,
@@ -77,6 +79,7 @@ def run_kernel_tool(
         binding,
         bounded,
         page,
+        projection=projection,
         arguments=arguments,
         config=context.config,
         conventions=context.conventions,

@@ -14,6 +14,7 @@ from django_service_specs import (
 from django_spec_mcp.handlers.cut_result import cut_result
 from django_spec_mcp.handlers.kernel_utils import (
     KernelAdmission,
+    ran_under,
     resource_read_result,
     resource_refusal,
 )
@@ -57,9 +58,7 @@ def read_kernel_resource(
             payload = present(binding.spec, result)
         except ServiceValidationError as exc:
             return resource_presentation_refusal(exc, binding, variables, context.config)
-        payload = cut_result(
-            context.caller_hooks.result_cut, binding, payload, admission.call_context
-        )
+        payload = cut_result(context.caller_hooks.result_cut, binding, payload, ran_under(result))
     return resource_read_result(binding, uri, result, payload, context)
 
 

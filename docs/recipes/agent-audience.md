@@ -63,8 +63,8 @@ name in anything you say, never by this value." Both sentences are the server's
 to change, per server, through
 [`MCPServer(conventions=...)`](../concepts.md#agent-conventions).
 
-The markings say which fields the model reads and how; they do not rewrite a
-value. A choice keeps its stored value too: a `status` typed by a Django
+These markings say which fields the model reads and how; none of them rewrites a
+value, which is what a [formatter](#raw-values) is for. A choice keeps its stored value too: a `status` typed by a Django
 `TextChoices` is served as `"published"`, and its `outputSchema` entry names
 each value by its display, `{"const": "published", "title": "Published"}`. The
 model calls it "Published" and sends `"published"` to a tool whose input takes
@@ -121,6 +121,101 @@ bug you would find in a transcript rather than in a test.
 Two fields marked `FieldMarking.label()` raise `ImproperlyConfigured` naming the
 tool when it is registered: a record has one name, and picking one silently is
 the kind of thing you find in a transcript weeks later.
+
+## Format a value, and let a caller ask for it raw { #raw-values }
+
+A `ValueFormatter` turns a value into text that reads well, such as `EUR 1240.50`. An
+[interactive view](../concepts.md#interactive-views-mcp-apps) or a program cannot add or
+sort that text. A formatter with `raw_on_request=True` lets the caller of one call ask for
+the value without it:
+
+```python
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from typing import Annotated
+
+from django_service_specs import (
+    DataclassPresenter,
+    FieldMarking,
+    SelectorKind,
+    SelectorSpec,
+    Unrestricted,
+    ValueFormatter,
+)
+
+from django_spec_mcp import MCPServer
+
+EUROS = ValueFormatter(
+    lambda amount: f"EUR {amount}",
+    produces="string",
+    schema={"description": "Euros."},
+    raw_on_request=True,
+)
+LAST_FOUR = ValueFormatter(lambda number: f"**** {number[-4:]}", produces="string")
+
+
+@dataclass
+class OpenInvoice:
+    id: Annotated[int, FieldMarking.handle()]
+    total: Annotated[Decimal, FieldMarking.formatted(EUROS)]
+    due: Annotated[date, FieldMarking.timestamp("%d %b %Y", raw_on_request=True)]
+    card: Annotated[str, FieldMarking.formatted(LAST_FOUR)]
+
+
+def open_invoices() -> list[OpenInvoice]:
+    return [OpenInvoice(7, Decimal("1240.50"), date(2027, 2, 1), "4242424242424242")]
+
+
+server = MCPServer(name="billing")
+server.register_tool(
+    SelectorSpec(
+        kind=SelectorKind.LIST,
+        selector=open_invoices,
+        presenter=DataclassPresenter(OpenInvoice),
+        permissions=[Unrestricted()],
+    ),
+    name="invoices.open",
+    description="List the open invoices.",
+    paginate=True,
+)
+
+read = server.call_tool("invoices.open", {}, user=None)
+print(read.structured_content["items"])
+# [{'id': 7, 'total': 'EUR 1240.50', 'due': '01 Feb 2027', 'card': '**** 4242'}]
+
+raw = server.call_tool("invoices.open", {"raw_values": True}, user=None)
+print(raw.structured_content["items"])
+# [{'id': 7, 'total': '1240.50', 'due': '2027-02-01', 'card': '**** 4242'}]
+```
+
+- **The tool lists an optional boolean, `raw_values`.** Its description tells the model
+  when to send it and names the fields it changes with their units, read off each
+  formatter's `description`. A tool with no such formatter does not list the argument and
+  refuses it as it refuses any other unknown one.
+- **Each formatter opts in for itself**, and the default is not to, because a formatter can
+  also mask: `card` above stays masked on both calls. A hidden field stays absent and a
+  handle is the same on both.
+- **One `outputSchema` is true for both calls.** An opted-in field is described as an
+  `anyOf` of the formatted value and the raw one.
+- **A `Decimal` is sent as a string**, `"1240.50"`, so that no digit is lost. Convert it
+  before adding.
+- **Anything but a boolean or `null` is an invalid argument.** The caller is told after the
+  spec's permission checks and before the service runs. The checks, the providers and
+  [`context_arguments`](../concepts.md#context-arguments)' `build` never see the argument.
+- **A task keeps it**: the worker sends what the call that created the task asked for.
+
+Two things on the server read the values a call sends, so they differ on a raw call:
+
+- **[`result_cut=`](../concepts.md#result-cut) is handed the raw values.** A cut that
+  compares or parses an opted-in field must take both forms.
+- **An [`invalidates=`](../concepts.md#publishing-a-change) address built on an opted-in
+  field changes**: `invoices://due/{due}` announces another address on a raw call, and
+  whoever watches the first one hears nothing. Build addresses on handles, such as
+  `invoices://{id}`, which are the same on both.
+
+Registration refuses a spec that takes an argument named `raw_values` on a tool that offers
+this one.
 
 ## Pagination
 

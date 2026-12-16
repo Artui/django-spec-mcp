@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from django_service_specs import DispatchResult, ServiceValidationError
+from django_service_specs import AudienceProjection, DispatchResult, ServiceValidationError
 
 from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.handlers.answer_mapped_exception import answer_mapped_exception
@@ -23,6 +23,7 @@ def present_kernel_result(
     result: DispatchResult,
     page: KernelPageRequest | None,
     *,
+    projection: AudienceProjection,
     arguments: dict[str, Any],
     config: MCPConfig,
     conventions: AgentConventions,
@@ -40,6 +41,7 @@ def present_kernel_result(
             result,
             page,
             tools,
+            projection=projection,
             caller_hooks=caller_hooks,
             call_context=call_context,
             show_uncut=show_uncut,

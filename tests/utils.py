@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from asgiref.sync import async_to_sync
 from django.http import HttpRequest
-from django.test import AsyncClient, Client
+from django.test import AsyncClient, Client, override_settings
 from django_service_specs import Parameter, Parameters, ValidationContext, Validator
 
 from django_spec_mcp import MCPServer
@@ -19,6 +19,7 @@ from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.conf import get_setting
 from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.types.tasks_extension_id import TASKS_EXTENSION_ID
+from tests.testapp.urlconf_for import urlconf_for
 
 
 def make_server(
@@ -220,3 +221,56 @@ def post_in_era(era: str, is_async: bool, method: str, params: dict[str, Any]) -
     response = _send(client, is_async, method, body, headers)
     assert response.status_code == 200, response.content
     return json.loads(response.content)["result"]
+
+
+_NAMED_IN_HEADER = {
+    "tools/call": "name",
+    "resources/read": "uri",
+    "tasks/get": "taskId",
+    "tasks/update": "taskId",
+}
+
+
+async def _last_frame(response: Any, *, first: bool) -> Any:
+    """The JSON-RPC message an async answer carries: a stream's last, or its first."""
+    response = await response
+    if not response.streaming:
+        return response.json()
+    message: Any = None
+    async for chunk in response.streaming_content:
+        for line in chunk.decode().splitlines():
+            if line.startswith("data: "):
+                message = json.loads(line[len("data: ") :])
+        if first and message is not None:
+            break
+    await response.streaming_content.aclose()
+    return message
+
+
+def rpc(
+    server: MCPServer, is_async: bool, method: str, params: dict[str, Any], **meta: Any
+) -> dict[str, Any]:
+    """The JSON-RPC message ``method`` is answered with by the mounted endpoint."""
+    capabilities = {"extensions": {TASKS_EXTENSION_ID: {}}, "elicitation": {}}
+    body = {
+        **params,
+        "_meta": {
+            "io.modelcontextprotocol/protocolVersion": MODERN,
+            "io.modelcontextprotocol/clientCapabilities": capabilities,
+            **meta,
+        },
+    }
+    headers = {"Mcp-Protocol-Version": MODERN, "Mcp-Method": method}
+    if method in _NAMED_IN_HEADER:
+        headers["Mcp-Name"] = params[_NAMED_IN_HEADER[method]]
+    client: Any = AsyncClient() if is_async else Client()
+    with override_settings(ROOT_URLCONF=urlconf_for(server, is_async=is_async)):
+        response = client.post(
+            "/mcp/",
+            data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": body}),
+            content_type="application/json",
+            headers=headers,
+        )
+        if not is_async:
+            return response.json()
+        return async_to_sync(_last_frame)(response, first=method == "subscriptions/listen")

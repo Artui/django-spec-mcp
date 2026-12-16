@@ -402,7 +402,8 @@ A resource read runs the same `dispatch`, so its spec's checks see the row the
 URI names. `completion/complete` on a resource template names the template
 rather than a URI, so the spec's checks are asked on no arguments, and a check
 scoping by a URI variable refuses the completion, whether it answers no on the
-missing arguments or raises on them.
+missing arguments or raises on them. So does a check reading the context that the
+spec's [`context_arguments`](concepts.md#context-arguments) build.
 
 ### Tools a caller may not know of
 
@@ -447,9 +448,20 @@ and will conservatively deny: when asking it raises, that binding alone is
 hidden and the rest of the listing is unaffected. Mark such a binding with
 `always_listed=True` to keep it visible as a discovery aid; the check still
 gates the actual invocation, and a server's
-[`tool_gate=`](concepts.md#tool-gate) still hides it. An `ImproperlyConfigured` raised by
-a check is not a refusal: it is raised and fails the listing, because the call raises it
-too.
+[`tool_gate=`](concepts.md#tool-gate) still hides it.
+
+On a spec with [`context_arguments`](concepts.md#context-arguments), a check naming the
+view, the request, `call_context` or a seed is such a check, because it is asked under the
+context those arguments build. Its tool is hidden from everyone, and a call that names the
+scope is still judged and may run. A call that leaves the scope out gets the
+missing-argument error, not a denial, and so does one whose check names `arguments` and
+cannot answer without them. A check naming none of these refuses the callers it refuses,
+whatever was sent. `AllOf`, `AnyOf` and `NoneOf` count as one check, so a check that should
+refuse a caller whatever was sent belongs beside the others in `permissions`, not inside
+one of those.
+
+An `ImproperlyConfigured` raised by a check is not a refusal: it is raised and fails the
+listing, because the call raises it too.
 
 ## Audience binding (RFC 8707)
 

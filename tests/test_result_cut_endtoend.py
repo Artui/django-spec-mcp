@@ -44,11 +44,10 @@ from django_spec_mcp.subscriptions.in_memory_subscription_broker import (
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
 from django_spec_mcp.testing import assert_tool_result_conforms
 from tests.tasks.conftest import RecordingExecutor
-from tests.test_call_context_base_endtoend import _rpc
 from tests.testapp.kernel_shapes import AgentInvoiceOutput, InvoiceOutput
 from tests.testapp.models import Invoice
 from tests.testapp.urlconf_for import urlconf_for
-from tests.utils import MODERN
+from tests.utils import MODERN, rpc
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -171,7 +170,7 @@ def _wire_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
 def _calls(name: str, **meta: Any) -> Callable[[MCPServer, bool], Any]:
     def place(server: MCPServer, is_async: bool) -> Any:
         params = {"name": name, "arguments": {}}
-        return _wire_rows(_rpc(server, is_async, "tools/call", params, **meta)["result"])
+        return _wire_rows(rpc(server, is_async, "tools/call", params, **meta)["result"])
 
     return place
 
@@ -182,10 +181,10 @@ def _in_process(server: MCPServer, is_async: bool) -> Any:
 
 def _task(server: MCPServer, is_async: bool) -> Any:
     params = {"name": "queued", "arguments": {}}
-    task_id = _rpc(server, is_async, "tools/call", params)["result"]["taskId"]
+    task_id = rpc(server, is_async, "tools/call", params)["result"]["taskId"]
     server.run_task(task_id)
     stored = server.task_store.get(task_id).task.result
-    polled = _rpc(server, is_async, "tasks/get", {"taskId": task_id})["result"]
+    polled = rpc(server, is_async, "tasks/get", {"taskId": task_id})["result"]
     assert polled["result"] == stored
     return _wire_rows(stored)
 
@@ -195,7 +194,7 @@ def _contents(answer: dict[str, Any]) -> Any:
 
 
 def _read(server: MCPServer, is_async: bool) -> Any:
-    return _contents(_rpc(server, is_async, "resources/read", {"uri": "row://1"})["result"])
+    return _contents(rpc(server, is_async, "resources/read", {"uri": "row://1"})["result"])
 
 
 def _aread(server: MCPServer, is_async: bool) -> Any:
@@ -253,10 +252,10 @@ def test_a_stored_task_result_keeps_the_cut_of_the_run_that_made_it() -> None:
 
     server = _server(cut)
     params = {"name": "queued", "arguments": {}}
-    task_id = _rpc(server, False, "tools/call", params)["result"]["taskId"]
+    task_id = rpc(server, False, "tools/call", params)["result"]["taskId"]
     server.run_task(task_id)
     applies.clear()
-    polled = _rpc(server, False, "tasks/get", {"taskId": task_id})["result"]
+    polled = rpc(server, False, "tasks/get", {"taskId": task_id})["result"]
     assert all("number" not in row for row in _wire_rows(polled["result"]))
     assert SECRET not in str(polled)
     assert SECRET in str(_tool(server, "paged"))
@@ -362,7 +361,7 @@ def test_nothing_presented_a_view_and_a_failed_call_are_not_the_cuts() -> None:
     assert _tool(server, "nothing")["structuredContent"] == {}
     assert SECRET in str(_tool(server, "fails"))
     assert SECRET in str(_tool(server, "breaks"))
-    assert SECRET in str(_rpc(server, False, "resources/read", {"uri": "view://1"}))
+    assert SECRET in str(rpc(server, False, "resources/read", {"uri": "view://1"}))
 
 
 @_VIEWS
@@ -503,7 +502,7 @@ def test_a_resource_names_no_tool_so_a_link_that_cannot_bind_is_no_fault_of_its_
     with pytest.raises(ImproperlyConfigured, match="pk"):
         link_bindings(spec)
     server.register_resource(spec, name="unbound", uri_template="row://unbound")
-    (row,) = _contents(_rpc(server, False, "resources/read", {"uri": "row://unbound"})["result"])
+    (row,) = _contents(rpc(server, False, "resources/read", {"uri": "row://unbound"})["result"])
     assert row["affordances"] == {"go": {"available": True}}
     assert "number" not in row
 
@@ -556,7 +555,7 @@ def _maps_everything(exc: Exception) -> Any:
 
 
 def _refused(server: MCPServer, is_async: bool, method: str, **params: Any) -> None:
-    answer = _rpc(server, is_async, method, params)
+    answer = rpc(server, is_async, method, params)
     assert "error" in answer, answer
     assert answer["error"]["code"] == -32603
     assert SECRET not in str(answer)
@@ -586,7 +585,7 @@ def test_a_failing_cut_of_one_object_sends_no_row(is_async: bool, cut: Any) -> N
 def test_a_cut_failing_in_the_worker_fails_the_task_and_stores_no_row(cut: Any) -> None:
     server = _server(cut)
     params = {"name": "queued", "arguments": {}}
-    task_id = _rpc(server, False, "tools/call", params)["result"]["taskId"]
+    task_id = rpc(server, False, "tools/call", params)["result"]["taskId"]
     with pytest.raises(ImproperlyConfigured, match="result_cut"):
         server.run_task(task_id)
     task = server.task_store.get(task_id).task
@@ -702,7 +701,7 @@ def test_a_file_is_handed_over_unread_and_sent_as_the_cut_left_it(is_async: bool
             ("resources/read", {"uri": "file://1"}),
         ):
             handed = _File(SECRET.encode())
-            result = _rpc(_file_server(cut, handed), is_async, method, params)["result"]
+            result = rpc(_file_server(cut, handed), is_async, method, params)["result"]
             assert f"'blob': '{blob}'" in str(result)
             assert handed.closed
     assert len(redacted) == 2 and all(made.closed for made in redacted)
@@ -751,7 +750,7 @@ def test_an_invalidation_is_rendered_from_the_cut_row() -> None:
         name="write",
         invalidates=("row://{number}", "row://{id}"),
     )
-    _rpc(server, False, "tools/call", {"name": "write", "arguments": {}})
+    rpc(server, False, "tools/call", {"name": "write", "arguments": {}})
     assert len(broker.topics) == 1
     assert broker.topics[0].endswith("row://7")
 
@@ -819,14 +818,14 @@ def _written(route: str, server: MCPServer, **arguments: Any) -> str:
         return str(async_to_sync(server.acall_tool)("write", arguments, user=None))
     if route != "task":
         meta = {"progressToken": "p"} if route == "streamed" else {}
-        return str(_rpc(server, route != "sync", "tools/call", params, **meta))
-    created = _rpc(server, False, "tools/call", params)
+        return str(rpc(server, route != "sync", "tools/call", params, **meta))
+    created = rpc(server, False, "tools/call", params)
     task_id = created["result"]["taskId"]
     try:
         server.run_task(task_id)
     except Exception as exc:  # noqa: BLE001
         created["raised"] = str(exc)
-    polled = _rpc(server, False, "tasks/get", {"taskId": task_id})
+    polled = rpc(server, False, "tasks/get", {"taskId": task_id})
     return f"{created} {server.task_store.get(task_id)} {polled}"
 
 

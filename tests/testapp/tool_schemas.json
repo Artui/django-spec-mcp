@@ -610,6 +610,165 @@
         ],
         "type": "object"
       }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Create an invoice in the group the caller names.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "default": 0,
+            "type": "integer"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "group": {
+            "description": "The group it is for.",
+            "type": "integer"
+          },
+          "number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "number"
+        ],
+        "type": "object"
+      },
+      "name": "invoices.create_in_group",
+      "outputSchema": {
+        "properties": {
+          "amount_cents": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "number": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "amount_cents",
+          "sent"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "description": "List invoices, formatted unless the caller asks for the raw values.\n\nFields described as opaque identifiers are for other tool calls, not for the reader: pass them to other tools that ask for one; refer to records by their name in anything you say, never by the identifier.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "raw_values": {
+            "description": "Send true to add, average, sort or chart the fields below, or to bind a widget to them: this call then returns them without formatting. Leave it out to read them. Fields it changes: amount_cents (Euros); due.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "invoices.formatted",
+      "outputSchema": {
+        "properties": {
+          "hasNext": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "properties": {
+                "amount_cents": {
+                  "anyOf": [
+                    {
+                      "description": "Euros.",
+                      "examples": [
+                        "EUR 12.40"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "description": "Unformatted, sent when raw_values is true. Formatted: Euros.",
+                      "type": "integer"
+                    }
+                  ],
+                  "description": "What the customer owes."
+                },
+                "due": {
+                  "anyOf": [
+                    {
+                      "examples": [
+                        "31 Jan 2026"
+                      ],
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    {
+                      "description": "Unformatted, sent when raw_values is true.",
+                      "format": "date",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  ]
+                },
+                "id": {
+                  "description": "An opaque identifier. Pass it to other tools that ask for one; refer to the record by its name in anything you say, never by this value.",
+                  "type": "integer"
+                },
+                "number": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "amount_cents",
+                "number",
+                "due"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "totalPages": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "totalPages",
+          "hasNext"
+        ],
+        "type": "object"
+      }
     }
   ]
 }

@@ -129,11 +129,17 @@ happens to live.
   project's own exception is answered through `MCPServer(exception_map=)`, asked first
   at every arm of a tool's call (`handlers/exception_handler_for.py`), in one MRO walk
   with those rows; a resource read has no map, since its answer is no tool result.
-- `authorize_without_arguments` and `check_call` — a spec's checks asked outside a
-  call: before the rate limit is charged, by the listing filter, and by a
-  subscription's grant. They are the checks `dispatch` asks. What an answer means
-  here stays local: `admits_without_arguments` keeps its early return and its
-  `except` clauses, so a call is refused exactly when the listing hides the tool.
+- `authorize_without_arguments` and `check_call` — a spec's checks asked outside a call:
+  before the rate limit is charged, by the listing filter, and by a subscription's grant.
+  They are the checks `dispatch` asks. What an answer means here stays local:
+  `admits_without_arguments` keeps its early return and its `except` clauses, so a call with
+  no valid arguments is refused exactly when a filtered listing hides the tool. A spec with
+  `context_arguments` is the exception: a check naming the view, the request, `call_context`
+  or a seed, or naming `arguments` and unable to answer without them, waits for the context
+  they build, so the listing hides the tool while `refuses_without_arguments` answers the
+  call with its missing argument. `AllOf`, `AnyOf` and `NoneOf` count as one check, so a
+  check that must refuse whatever was sent sits in `permissions` beside them, not inside
+  one.
 - `build_call_context` — every `call_context` this package builds, through the one
   builder `call_context` in `handlers/kernel_utils.py`, stamped `MCP_TRANSPORT`. A context
   for a caller goes through `caller_context(context, action)`, which sits on it and lays
@@ -158,13 +164,21 @@ happens to live.
   that hook is set, and only then; past the deadline it answers `past_deadline()` for the
   whole request. One that also writes, `tasks/update`, bounds the hooks alone.
 - `present` — every payload of a tool or a kernel resource, and `cut_result`
-  (`handlers/cut_result.py`) is asked about each before anything encodes, measures or
-  stores it: in `_present_for_agent` for a tool, in `read_kernel_resource*` for a read.
+  (`handlers/cut_result.py`) is asked about each, under the context `ran_under` reads off
+  the result, before anything encodes, measures or stores it: in `_present_for_agent` for a tool, in `read_kernel_resource*` for a read.
   **A new path that presents a spec's result goes through it**, or it sends what the
   server's `result_cut` withholds. One reader gets the uncut payload: `render_uncut`
   (`handlers/invalidation_dispatch.py`), for a tool registered with
   `invalidates_may_reveal_cut_fields=True`. It keeps the rendered `invalidates=` addresses in a
   list one call owns, and nothing else of the payload leaves it.
+- `split_raw_values` and `raw_values_schema` — the `raw_values` argument of a tool whose
+  output has a formatter declaring `raw_on_request`. It is the transport's, as `page` and
+  `limit` are, and is taken off whether or not the tool is paged: by `without_raw_values`
+  where the checks are asked, which drops a malformed one too so they answer as on any
+  call, and by `raw_values_request` where the call is dispatched, which refuses it. The
+  projection that one returns is what the result is presented with. **A new path that
+  dispatches a tool takes it off in both places** and presents with that projection, never
+  with `binding.audience_projection`.
 - `check_seeds` and `check_server_arguments` — the registration checks: whether a
   spec can be called at all under the server's `pool_seeds`, and whether a tool's
   `server_arguments` can hold for its spec.

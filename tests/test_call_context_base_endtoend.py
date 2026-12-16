@@ -11,7 +11,7 @@ from asgiref.sync import async_to_sync
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.http import HttpRequest
-from django.test import AsyncClient, Client, override_settings
+from django.test import override_settings
 from django_service_specs import (
     DEFAULT_POOL_SEEDS,
     AdditionalInputRequired,
@@ -38,24 +38,16 @@ from django_spec_mcp.output import build_error_tool_result
 from django_spec_mcp.registry.types.resource_binding import ResourceBinding
 from django_spec_mcp.subscriptions.in_memory_subscription_broker import InMemorySubscriptionBroker
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
-from django_spec_mcp.types.tasks_extension_id import TASKS_EXTENSION_ID
 from tests.tasks.conftest import RecordingExecutor
 from tests.test_tool_schemas import DUMP, _listing
 from tests.testapp.kernel_shapes import InvoiceOutput
 from tests.testapp.models import Invoice
-from tests.testapp.urlconf_for import urlconf_for
-from tests.utils import MODERN, TypedByTheCall
+from tests.utils import TypedByTheCall, rpc
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
 _VIEWS = pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])
 _GRANTED = {"grants": ("number",)}
-_NAMED_IN_HEADER = {
-    "tools/call": "name",
-    "resources/read": "uri",
-    "tasks/get": "taskId",
-    "tasks/update": "taskId",
-}
 
 
 class _GrantsFilterSet(django_filters.FilterSet):
@@ -200,53 +192,8 @@ def _server(
     return server
 
 
-async def _last_frame(response: Any, *, first: bool) -> Any:
-    """The JSON-RPC message an async answer carries: a stream's last, or its first."""
-    response = await response
-    if not response.streaming:
-        return response.json()
-    message: Any = None
-    async for chunk in response.streaming_content:
-        for line in chunk.decode().splitlines():
-            if line.startswith("data: "):
-                message = json.loads(line[len("data: ") :])
-        if first and message is not None:
-            break
-    await response.streaming_content.aclose()
-    return message
-
-
-def _rpc(
-    server: MCPServer, is_async: bool, method: str, params: dict[str, Any], **meta: Any
-) -> dict[str, Any]:
-    """The JSON-RPC message ``method`` is answered with by the mounted endpoint."""
-    capabilities = {"extensions": {TASKS_EXTENSION_ID: {}}, "elicitation": {}}
-    body = {
-        **params,
-        "_meta": {
-            "io.modelcontextprotocol/protocolVersion": MODERN,
-            "io.modelcontextprotocol/clientCapabilities": capabilities,
-            **meta,
-        },
-    }
-    headers = {"Mcp-Protocol-Version": MODERN, "Mcp-Method": method}
-    if method in _NAMED_IN_HEADER:
-        headers["Mcp-Name"] = params[_NAMED_IN_HEADER[method]]
-    client: Any = AsyncClient() if is_async else Client()
-    with override_settings(ROOT_URLCONF=urlconf_for(server, is_async=is_async)):
-        response = client.post(
-            "/mcp/",
-            data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": body}),
-            content_type="application/json",
-            headers=headers,
-        )
-        if not is_async:
-            return response.json()
-        return async_to_sync(_last_frame)(response, first=method == "subscriptions/listen")
-
-
 def _call(server: MCPServer, is_async: bool, name: str, **arguments: Any) -> dict[str, Any]:
-    return _rpc(server, is_async, "tools/call", {"name": name, "arguments": arguments})
+    return rpc(server, is_async, "tools/call", {"name": name, "arguments": arguments})
 
 
 def _refused(answer: dict[str, Any]) -> bool:
@@ -279,7 +226,7 @@ def _tools_call(server: MCPServer, is_async: bool) -> bool:
 
 def _streamed_tools_call(server: MCPServer, is_async: bool) -> bool:
     params = {"name": "invoices", "arguments": {"number": "A-1"}}
-    return _filtered(_rpc(server, is_async, "tools/call", params, progressToken="p")["result"])
+    return _filtered(rpc(server, is_async, "tools/call", params, progressToken="p")["result"])
 
 
 def _task_creation(server: MCPServer, is_async: bool) -> bool:
@@ -294,28 +241,28 @@ def _task_worker(server: MCPServer, is_async: bool) -> bool:
 
 
 def _listing_permission(server: MCPServer, is_async: bool) -> bool:
-    return "gated" in _names(_rpc(server, is_async, "tools/list", {}), "tools")
+    return "gated" in _names(rpc(server, is_async, "tools/list", {}), "tools")
 
 
 def _listing_condition(server: MCPServer, is_async: bool) -> bool:
-    return "conditioned" in _names(_rpc(server, is_async, "tools/list", {}), "tools")
+    return "conditioned" in _names(rpc(server, is_async, "tools/list", {}), "tools")
 
 
 def _resources_list(server: MCPServer, is_async: bool) -> bool:
-    return "all" in _names(_rpc(server, is_async, "resources/list", {}), "resources")
+    return "all" in _names(rpc(server, is_async, "resources/list", {}), "resources")
 
 
 def _templates_list(server: MCPServer, is_async: bool) -> bool:
-    answer = _rpc(server, is_async, "resources/templates/list", {})
+    answer = rpc(server, is_async, "resources/templates/list", {})
     return "one" in _names(answer, "resourceTemplates")
 
 
 def _spec_read(server: MCPServer, is_async: bool) -> bool:
-    return not _refused(_rpc(server, is_async, "resources/read", {"uri": "row://7"}))
+    return not _refused(rpc(server, is_async, "resources/read", {"uri": "row://7"}))
 
 
 def _view_read(server: MCPServer, is_async: bool) -> bool:
-    answer = _rpc(server, is_async, "resources/read", {"uri": "view://grants"})
+    answer = rpc(server, is_async, "resources/read", {"uri": "view://grants"})
     return json.loads(answer["result"]["contents"][0]["text"]) == {"grants": ["number"]}
 
 
@@ -324,12 +271,12 @@ def _completion(server: MCPServer, is_async: bool) -> bool:
         "ref": {"type": "ref/resource", "uri": "row://{pk}"},
         "argument": {"name": "pk", "value": ""},
     }
-    return not _refused(_rpc(server, is_async, "completion/complete", params))
+    return not _refused(rpc(server, is_async, "completion/complete", params))
 
 
 def _subscription(server: MCPServer, is_async: bool) -> bool:
     params = {"notifications": {"resourceSubscriptions": ["row://7"]}}
-    frame = _rpc(server, is_async, "subscriptions/listen", params)
+    frame = rpc(server, is_async, "subscriptions/listen", params)
     return bool(frame["params"]["notifications"].get("resourceSubscriptions"))
 
 
@@ -424,10 +371,10 @@ def test_an_answer_to_a_task_is_asked_about_under_the_answerers_entries(is_async
     params = {"taskId": task_id, "inputResponses": {key: answer}}
 
     hook.answer = {}
-    assert _refused(_rpc(server, is_async, "tasks/update", params))
+    assert _refused(rpc(server, is_async, "tasks/update", params))
     hook.answer = _GRANTED
     hook.asked.clear()
-    assert "error" not in _rpc(server, is_async, "tasks/update", params)
+    assert "error" not in rpc(server, is_async, "tasks/update", params)
     assert len(hook.asked) == 1
 
 
@@ -611,7 +558,7 @@ def test_a_failing_hook_is_an_internal_error_no_map_answers(
     server = _server(
         broken, exception_map={Exception: _answers_everything}, filter_listings_by_permissions=True
     )
-    answer = _rpc(server, is_async, method, params, **meta)
+    answer = rpc(server, is_async, method, params, **meta)
     assert answer["error"]["code"] == -32603, answer
     assert "secret" not in str(answer)
 
@@ -688,7 +635,7 @@ def _described(hook: Any = None, *, validator: Validator | None = None, **extra:
 def _page(server: MCPServer, is_async: bool, in_process: bool, **options: Any) -> dict[str, Any]:
     """A ``tools/list`` page that was answered, over the wire or in process."""
     if not in_process:
-        answer = _rpc(server, is_async, "tools/list", {})
+        answer = rpc(server, is_async, "tools/list", {})
         assert "result" in answer, answer
         return answer["result"]
     listing: Any = async_to_sync(server.alist_tools) if is_async else server.list_tools
@@ -845,7 +792,7 @@ def test_a_description_that_raises_fails_that_callers_listing_as_it_fails_the_ca
     server = _described(hook)
     server.register_tool(_failing_for("broken", error), name="broken", paginate=True)
     for answer in (
-        _rpc(server, is_async, "tools/list", {}),
+        rpc(server, is_async, "tools/list", {}),
         _call(server, is_async, "broken"),
     ):
         assert answer["error"]["code"] == code, answer
@@ -877,7 +824,7 @@ def test_only_a_tool_the_listing_holds_is_described(per_caller: None) -> None:
 
 @_VIEWS
 def test_a_failing_hook_fails_a_per_caller_listing(per_caller: None, is_async: bool) -> None:
-    assert _rpc(_described(_raises), is_async, "tools/list", {})["error"]["code"] == -32603
+    assert rpc(_described(_raises), is_async, "tools/list", {})["error"]["code"] == -32603
     with pytest.raises(ImproperlyConfigured, match="call_context_base"):
         _page(_described(_raises), is_async, True)
 

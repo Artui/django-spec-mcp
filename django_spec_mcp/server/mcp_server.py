@@ -17,6 +17,7 @@ from django_service_specs import (
     CALL_SEEDS,
     DEFAULT_POOL_SEEDS,
     PAGING_ARGUMENTS,
+    RAW_VALUES_ARGUMENT,
     RESERVED_POOL_SEEDS,
     UNSET,
     Affordance,
@@ -53,7 +54,7 @@ from django_spec_mcp.handlers.call_kernel_tool import call_kernel_tool
 from django_spec_mcp.handlers.handle_resources_read_async import handle_resources_read_async
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
 from django_spec_mcp.handlers.handle_tools_list import handle_tools_list
-from django_spec_mcp.handlers.kernel_utils import copy_request
+from django_spec_mcp.handlers.kernel_utils import call_context, copy_request
 from django_spec_mcp.handlers.listable_tool_bindings import listable_tool_bindings
 from django_spec_mcp.handlers.offered_tools import (
     declares_operation_conditions,
@@ -583,6 +584,7 @@ class MCPServer:
             default_output_schema=self._config.include_output_schema,
             default_structured_content=self._config.include_structured_content,
         )
+        _refuse_a_read_named_raw_values(binding)
         if binding.kind is SelectorKind.LIST:
             _refuse_pagination_named_reads(binding)
             check_list_pagination_declared(
@@ -1636,16 +1638,30 @@ def _caller_stacklevel() -> int:
 
 
 def _refuse_pagination_named_reads(binding: KernelToolBinding) -> None:
-    """Refuse a paginated kernel LIST tool whose spec declares ``page`` or ``limit``."""
+    """Refuse a paginated kernel LIST tool whose spec takes an argument ``page`` or ``limit``."""
     if not binding.paginate:
         return
     taken = sorted(binding.spec.parameters().names() & PAGING_ARGUMENTS)
     if taken:
         raise ImproperlyConfigured(
-            f"MCP tool {binding.name!r}: the spec declares the read(s) {taken!r}, but `page` "
+            f"MCP tool {binding.name!r}: the spec takes the argument(s) {taken!r}, but `page` "
             "and `limit` belong to the pagination of a tool registered with paginate=True, "
-            "which takes them from the arguments before the selector is called, so the "
-            "read would never receive the caller's value. Rename the read."
+            "which takes them from the arguments before the spec is asked, so it would "
+            "never receive the caller's value. Rename the argument."
+        )
+
+
+def _refuse_a_read_named_raw_values(binding: KernelToolBinding) -> None:
+    """Refuse a spec taking an argument ``raw_values`` on a tool that offers one of its own."""
+    if not binding.audience_projection.offers_raw_values():
+        return
+    described_under = call_context(None, binding.name)
+    if RAW_VALUES_ARGUMENT in binding.spec.parameters(call_context=described_under).names():
+        raise ImproperlyConfigured(
+            f"MCP tool {binding.name!r}: the spec takes the argument {RAW_VALUES_ARGUMENT!r}, "
+            "but a formatter of its output declares raw_on_request, so the tool takes that "
+            "argument itself, before the spec is asked, and the spec would never receive the "
+            "caller's value. Rename the argument."
         )
 
 

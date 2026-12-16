@@ -7,13 +7,15 @@ from dataclasses import dataclass, replace
 from itertools import islice
 from time import monotonic
 from types import MappingProxyType
-from typing import Any
+from typing import Any, cast
 
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django_service_specs import (
     DEFAULT_PAGE_SIZE,
     PAGING_ARGUMENTS,
+    RAW_VALUES_ARGUMENT,
+    AudienceProjection,
     CallSeeds,
     DispatchError,
     DispatchResult,
@@ -24,13 +26,17 @@ from django_service_specs import (
     NotPermitted,
     OutputPage,
     PoolSeeds,
+    PresentationContext,
     PrincipalUnavailable,
     SelectorKind,
+    SelectorSpec,
     ServiceError,
+    ServiceSpec,
     UnknownArguments,
     authorize_without_arguments,
     build_call_context,
     check_call,
+    checks_read_arguments,
     coerce_flat,
     is_queryset,
     paginate_output,
@@ -38,6 +44,7 @@ from django_service_specs import (
     project_payload,
     server_owned_keys,
     spec_output_schema,
+    split_raw_values,
 )
 
 from django_spec_mcp._compat.acall import acall
@@ -115,6 +122,8 @@ class KernelAdmission:
     grant: Grant | None
     call_context: dict[str, Any]
     seeds: CallSeeds | None
+    refusal: Exception | None = None
+    """What ``dispatch`` is left to refuse the call with, the checks' own ``ServiceError`` say."""
 
 
 @dataclass(frozen=True)
@@ -440,6 +449,46 @@ def admits_without_arguments(
     return True
 
 
+def refuses_without_arguments(
+    binding: KernelToolBinding | KernelResourceBinding,
+    principal: Any,
+    *,
+    config: MCPConfig,
+    pool_seeds: PoolSeeds,
+    call_context: dict[str, Any],
+) -> bool:
+    """Whether the spec's checks refuse a call whose arguments failed their shape."""
+    spec = binding.spec
+    if spec.context_arguments is None or spec.permissions is None:
+        return not admits_without_arguments(
+            binding, principal, config=config, pool_seeds=pool_seeds, call_context=call_context
+        )
+    return any(
+        _check_refuses(spec.derive(permissions=[check]), principal, pool_seeds, call_context)
+        for check in spec.permissions
+    )
+
+
+def _check_refuses(
+    asked: ServiceSpec | SelectorSpec,
+    principal: Any,
+    pool_seeds: PoolSeeds,
+    call_context: dict[str, Any],
+) -> bool:
+    """Whether ``asked``'s one check refuses, where one waiting for the arguments has not yet."""
+    try:
+        authorize_without_arguments(
+            asked, principal, call_context=call_context, pool_seeds=pool_seeds
+        )
+    except ImproperlyConfigured:
+        raise
+    except (*_DENIALS, PermissionDenied):
+        return True
+    except Exception:
+        return not checks_read_arguments(asked)
+    return False
+
+
 def admit_kernel_call(
     binding: KernelToolBinding | KernelResourceBinding,
     arguments: dict[str, Any],
@@ -455,8 +504,9 @@ def admit_kernel_call(
     principal: Any = principal_of(user)
     unchecked = unguarded_grant(binding, principal, config)
     keywords: dict[str, Any] = {"pool_seeds": pool_seeds, "call_context": context}
-    grant: Grant | None
-    seeds: CallSeeds | None
+    grant: Grant | None = unchecked
+    seeds: CallSeeds | None = None
+    left: Exception | None = None
     try:
         checked = check_call(
             binding.spec,
@@ -471,18 +521,20 @@ def admit_kernel_call(
     except _DENIALS:
         raise
     except InvalidArguments as refusal:
-        if not refusal.after_authorize and not admits_without_arguments(
+        if not refusal.after_authorize and refuses_without_arguments(
             binding, principal, config=config, pool_seeds=pool_seeds, call_context=context
         ):
             raise NotPermitted() from None
-        grant, seeds = unchecked, None
-    except (DispatchError, ServiceError):
-        grant, seeds = unchecked, None
+        left = refusal
+    except (DispatchError, ServiceError) as refusal:
+        left = refusal
     except Exception as exc:
         if exception_handler_for(exc, exception_map) is None:
             raise
-        grant, seeds = unchecked, None
-    return KernelAdmission(principal=principal, grant=grant, call_context=context, seeds=seeds)
+        left = exc
+    return KernelAdmission(
+        principal=principal, grant=grant, call_context=context, seeds=seeds, refusal=left
+    )
 
 
 def admit_kernel_tool_call(
@@ -496,7 +548,7 @@ def admit_kernel_tool_call(
     try:
         return admit_kernel_call(
             binding,
-            dispatched,
+            without_raw_values(binding, dispatched),
             user=context.token.user,
             config=context.config,
             pool_seeds=context.pool_seeds,
@@ -557,12 +609,32 @@ def page_request(
     )
 
 
+def without_raw_values(binding: KernelToolBinding, arguments: dict[str, Any]) -> dict[str, Any]:
+    """``arguments`` as the spec's checks are asked of them, even where ``raw_values`` is wrong."""
+    if not binding.audience_projection.offers_raw_values():
+        return arguments
+    return {name: value for name, value in arguments.items() if name != RAW_VALUES_ARGUMENT}
+
+
+def raw_values_request(
+    binding: KernelToolBinding, arguments: dict[str, Any], admission: KernelAdmission
+) -> tuple[Mapping[str, Any], AudienceProjection]:
+    """``split_raw_values``, a wrong value refused after what the admission was refused with."""
+    try:
+        return split_raw_values(arguments, binding.audience_projection)
+    except InvalidArguments:
+        if admission.refusal is not None:
+            raise admission.refusal from None
+        raise
+
+
 def present_tool_result(
     binding: KernelToolBinding,
     result: DispatchResult,
     page: KernelPageRequest | None,
     tools: ToolRegistry,
     *,
+    projection: AudienceProjection,
     caller_hooks: CallerHooks,
     call_context: Mapping[str, Any],
     show_uncut: Callable[[Any], None] | None = None,
@@ -570,7 +642,7 @@ def present_tool_result(
     """``result`` presented for an agent, as one page when the tool paginates."""
     if page is None:
         presented = _present_for_agent(
-            binding, result, tools, caller_hooks, call_context, show_uncut
+            binding, result, tools, projection, caller_hooks, call_context, show_uncut
         )
         if presented is None and _presents_a_list(binding):
             return []
@@ -583,7 +655,7 @@ def present_tool_result(
         include_total=page.include_total,
     )
     rows = _present_for_agent(
-        binding, replace(result, value=output.items), tools, caller_hooks, call_context
+        binding, replace(result, value=output.items), tools, projection, caller_hooks, call_context
     )
     return output.envelope(rows)
 
@@ -592,6 +664,7 @@ def _present_for_agent(
     binding: KernelToolBinding,
     result: DispatchResult,
     tools: ToolRegistry,
+    projection: AudienceProjection,
     caller_hooks: CallerHooks,
     call_context: Mapping[str, Any],
     show_uncut: Callable[[Any], None] | None = None,
@@ -603,11 +676,16 @@ def _present_for_agent(
         return admits_tool(caller_hooks.tool_gate, target, under)
 
     presented = with_tool_links(binding.spec, present(binding.spec, result), tools, shown)
-    projected = project_payload(presented, binding.audience_projection)
-    left = cut_result(caller_hooks.result_cut, binding, projected, call_context)
+    projected = project_payload(presented, projection)
+    left = cut_result(caller_hooks.result_cut, binding, projected, ran_under(result))
     if show_uncut is not None:
         show_uncut(projected)
     return left
+
+
+def ran_under(result: DispatchResult) -> dict[str, Any]:
+    """The context a dispatched ``result``'s call ran under, what the spec's ``build`` added too."""
+    return cast(PresentationContext, result.context).call_context
 
 
 def _presents_a_list(binding: KernelToolBinding) -> bool:
@@ -915,6 +993,8 @@ __all__ = [
     "principal_of",
     "present_tool_result",
     "resource_read_result",
+    "ran_under",
+    "raw_values_request",
     "resolve_tool_call",
     "resource_refusal",
     "seat",
@@ -922,4 +1002,5 @@ __all__ = [
     "tool_named",
     "tool_result",
     "unguarded_grant",
+    "without_raw_values",
 ]
