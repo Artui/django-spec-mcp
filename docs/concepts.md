@@ -2121,7 +2121,9 @@ rather than to a stream, and the client polls for them.
     opened, so a denied call still gets its `403` (or its `permission_denied` result, where
     [denials are tool errors](auth.md#denial-as-a-tool-error)). Its time counts toward
     [`DISPATCH_TIMEOUT`](performance.md#what-the-deadline-covers), past which the
-    stream carries the `timeout` result. A call refused before any check is asked,
+    stream carries the `timeout` result. A denial made after the stream opens, such as
+    a `PermissionDenied` the service raises, arrives in the stream as `-32006` (or as the
+    `permission_denied` result where opted in). A call refused before any check is asked,
     for `arguments` that are not an object or a task it cannot have, opens no
     stream and gets the answer a call without a `progressToken` gets. That stack is the tool's
     `scopes=` gate and the spec's own checks, through the kernel's `check_call`. The admission it makes is

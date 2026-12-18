@@ -39,6 +39,10 @@ carries; releases up to 0.54.0 are in
 
 ### Fixed
 
+- **A `PermissionDenied` raised inside a streamed call answers `-32006`.** After the stream
+  opens, with `DENIALS_AS_TOOL_ERRORS` off, it answered an in-stream `-32603` "Internal error"
+  and logged a traceback, where every other route answers `-32006`. It now arrives as that
+  `-32006` and logs nothing.
 - **A `403` that names no scope carries no `WWW-Authenticate`.** A denial by a spec's check,
   a prompt's or a view's sent a bare `Bearer` challenge, which asks the client for a
   credential that would not change the answer. A missing scope keeps its

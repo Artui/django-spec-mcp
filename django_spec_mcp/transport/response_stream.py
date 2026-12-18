@@ -13,6 +13,7 @@ from django_spec_mcp.observability.get_logger import get_logger
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.protocol.types.json_rpc_response import JsonRpcResponse
 from django_spec_mcp.transport.sse_response import format_event, keepalive_interval_seconds
+from django_spec_mcp.transport.utils import is_raised_denial, raised_denial_error
 from django_spec_mcp.types.internal_error_message import INTERNAL_ERROR_MESSAGE
 from django_spec_mcp.types.json_rpc_error_code import JsonRpcErrorCode
 from django_spec_mcp.types.jsonrpc_version import JSONRPC_VERSION
@@ -95,12 +96,17 @@ async def _run(coro: Awaitable[Any], queue: asyncio.Queue[Any], *, request_id: A
         result: Any = await coro
     except asyncio.CancelledError:
         raise
-    except Exception:  # noqa: BLE001 — see the docstring
-        logger.exception("Unhandled exception in a streamed dispatch (request id %r)", request_id)
-        body = JsonRpcResponse(
-            id=request_id,
-            error=JsonRpcError(JsonRpcErrorCode.INTERNAL_ERROR, INTERNAL_ERROR_MESSAGE),
-        ).to_dict()
+    except Exception as exc:  # noqa: BLE001 — see the docstring
+        if is_raised_denial(exc):
+            body = JsonRpcResponse(id=request_id, error=raised_denial_error()).to_dict()
+        else:
+            logger.exception(
+                "Unhandled exception in a streamed dispatch (request id %r)", request_id
+            )
+            body = JsonRpcResponse(
+                id=request_id,
+                error=JsonRpcError(JsonRpcErrorCode.INTERNAL_ERROR, INTERNAL_ERROR_MESSAGE),
+            ).to_dict()
     else:
         body = (
             JsonRpcResponse(id=request_id, error=result).to_dict()

@@ -344,7 +344,11 @@ scope), its grant and seeds, a `PermissionDenied` or `NotPermitted` its
 [`ContextArguments.build`](concepts.md#context-arguments) raises, its preconditions, and
 Django's `PermissionDenied` raised anywhere in the call. It holds on a plain call, a
 streamed one, a retry carrying answers, and a call refused at its admission as a task, where
-no task is created. A refusal answered so is not charged to the rate limit, as before.
+no task is created. An answer sent to `tasks/update` is judged the same way: a refusal it
+leads to completes the task with this result. A refusal made at the call's admission (a
+class-level check, `build`, a grant or a seed) is not charged to the rate limit; one made
+while the call runs (a target check, a precondition, a raised denial) is charged once, as it
+was before.
 `call_tool` and `acall_tool` return the same result; with the option off, `call_tool`
 raises the refusal and `acall_tool` returns the `-32006` error, as before.
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
@@ -12,6 +13,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.test import AsyncClient, Client, override_settings
 from django_service_specs import (
+    AdditionalInputRequired,
     ContextArguments,
     NotPermitted,
     Parameter,
@@ -27,6 +29,7 @@ from django_service_specs import (
 )
 
 from django_spec_mcp import MCPServer, TaskPolicy
+from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
 from django_spec_mcp.types.elicitation_key import ELICITATION_KEY
 from django_spec_mcp.types.tasks_extension_id import TASKS_EXTENSION_ID
@@ -73,6 +76,17 @@ def _closed_ledger() -> None:
     raise ServiceError("The ledger is closed")
 
 
+class _Counting:
+    """An ``MCPRateLimit`` that lets every call through, counting the calls it was asked about."""
+
+    def __init__(self) -> None:
+        self.consumed: int = 0
+
+    def consume(self, request: Any, token: Any) -> int | None:
+        self.consumed += 1
+        return None
+
+
 class _NotYours(PermissionCheck):
     message = "Not your row"
 
@@ -93,9 +107,15 @@ class _Nobody(PermissionCheck):
         return False
 
 
-def _scoped(**fields: Any) -> ServiceSpec:
+def _confirmed(*, row: int, confirmed: bool = False) -> dict[str, int]:
+    if not confirmed:
+        raise AdditionalInputRequired("Sure?", schema={"confirmed": {"type": "boolean"}})
+    return {"row": row}
+
+
+def _scoped(service: Callable[..., Any] = _show, **fields: Any) -> ServiceSpec:
     return ServiceSpec(
-        service=_show,
+        service=service,
         kwargs=_row_of,
         permissions=[Unrestricted()],
         context_arguments=ContextArguments(
@@ -158,7 +178,10 @@ def _exchange(
     """The HTTP response a modern request gets, and the JSON-RPC message it carries."""
     meta = {
         "io.modelcontextprotocol/protocolVersion": MODERN,
-        "io.modelcontextprotocol/clientCapabilities": {"extensions": {TASKS_EXTENSION_ID: {}}},
+        "io.modelcontextprotocol/clientCapabilities": {
+            "extensions": {TASKS_EXTENSION_ID: {}},
+            "elicitation": {},
+        },
         **params.get("_meta", {}),
     }
     sent = {**params, "_meta": meta}
@@ -278,6 +301,29 @@ def test_a_task_denied_at_its_admission_is_a_tool_error_and_no_task(is_async: bo
     assert "taskId" not in result, result
 
 
+@pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])
+def test_an_answered_task_a_denial_follows_completes_with_the_tool_error(is_async: bool) -> None:
+    server = _server()
+    server.register_tool(
+        _scoped(_confirmed, reads=Parameters.of(Parameter("confirmed", "boolean"))),
+        name="asking",
+        description="d",
+        task_policy=TaskPolicy.REQUIRED,
+    )
+    task_id = (_async if is_async else _sync)(server, "asking", {"group": 1, "id": 7})["taskId"]
+    server.run_task(task_id)
+    _, got = _exchange(server, "tasks/get", {"taskId": task_id}, is_async=is_async, name=task_id)
+    ((key, _request),) = got["result"]["inputRequests"].items()
+
+    answer = {"action": "accept", "content": {"confirmed": True, "group": 2}}
+    updated = rpc(
+        server, is_async, "tasks/update", {"taskId": task_id, "inputResponses": {key: answer}}
+    )
+
+    assert "error" not in updated, updated
+    assert _denied_with(server.task_store.get(task_id).task.result) == "Writes are off"
+
+
 def test_a_task_its_worker_is_denied_completes_with_the_tool_error() -> None:
     server = _server()
     server.register_tool(
@@ -298,6 +344,19 @@ def test_a_denial_answered_as_a_tool_error_is_not_charged(route: Route) -> None:
 
     assert _denied_with(result) == "Writes are off"
     assert limit.consumed == 0
+
+
+def test_a_target_check_denial_answered_as_a_tool_error_is_charged_once() -> None:
+    limit = _Counting()
+    server = _server()
+    server.register_tool(
+        server.tools.get("target").spec, name="counted", description="d", rate_limits=[limit]
+    )
+
+    result = _sync(server, "counted", {})
+
+    assert _denied_with(result) == "Not your row"
+    assert limit.consumed == 1
 
 
 # ---------- the setting and the tool's own keyword ----------
@@ -354,8 +413,29 @@ def test_with_the_option_off_a_denial_still_ends_the_attempt(route: Route) -> No
     assert answer == {"code": -32006, "message": "Insufficient permission"}
 
 
+def test_a_denial_raised_after_the_stream_opens_is_the_403_error_in_the_stream(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.ERROR):
+        response, message = _post(
+            _server(on=False), "raised", {}, is_async=True, meta={"progressToken": "p"}
+        )
+
+    assert response.status_code == 200, message
+    assert message["error"] == {"code": -32006, "message": "Insufficient permission"}
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
+
+
 def _meta_of(route: Route) -> dict[str, Any]:
     return {"meta": {"progressToken": "p"}} if route is _streamed else {}
+
+
+def test_build_mcp_config_carries_the_option_to_the_server() -> None:
+    with _setting(False):
+        server = make_server(config=build_mcp_config(denials_as_tool_errors=True))
+    server.register_tool(_scoped(), name="show", description="d")
+
+    assert _denied_with(_sync(server, "show", DENIED_GROUP)) == "Writes are off"
 
 
 # ---------- what keeps -32006 with the option on ----------

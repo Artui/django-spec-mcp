@@ -294,6 +294,32 @@ def test_an_answered_task_is_judged_under_the_callers_scope(is_async: bool) -> N
     assert result["structuredContent"] == {"row": 7}, result
 
 
+@pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])
+def test_an_answered_task_whose_row_build_cannot_find_completes_not_found(is_async: bool) -> None:
+    world = _World()
+    reads = Parameters.of(Parameter("confirmed", "boolean"))
+    world.server.register_tool(
+        world.spec(service=_confirmed, reads=reads),
+        name="show",
+        description="d",
+        task_policy=TaskPolicy.REQUIRED,
+    )
+    task_id = _wire(world, GROUP_AND_ROW, is_async=is_async)["taskId"]
+    world.server.run_task(task_id)
+    asked = rpc(world.server, is_async, "tasks/get", {"taskId": task_id})["result"]
+    ((key, _request),) = asked["inputRequests"].items()
+    world.raises = Http404()
+
+    answer = {"action": "accept", "content": {"confirmed": True}}
+    params = {"taskId": task_id, "inputResponses": {key: answer}}
+    updated = rpc(world.server, is_async, "tasks/update", params)
+
+    assert "error" not in updated, updated
+    result = world.server.task_store.get(task_id).task.result
+    assert result["isError"] is True, result
+    assert '"not_found"' in result["content"][0]["text"], result
+
+
 # ---------- a call missing one ----------
 
 
