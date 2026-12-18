@@ -167,7 +167,7 @@ def test_invoicing_field_selection_is_per_item_and_refuses_the_envelope() -> Non
 # reads ``result`` and nothing else, so a call answered with a JSON-RPC error
 # fails the script rather than reaching an assertion; ``rpc`` is the whole
 # reply, for the one read that is meant to be an error. The client half is
-# shared by the three scripts that follow; each adds the calls it prints.
+# shared by the scripts that follow; each adds the calls it prints.
 _INVOICING_CLIENT = textwrap.dedent(
     """
     import json
