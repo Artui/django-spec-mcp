@@ -278,6 +278,18 @@ def test_a_task_denied_at_its_admission_is_a_tool_error_and_no_task(is_async: bo
     assert "taskId" not in result, result
 
 
+def test_a_task_its_worker_is_denied_completes_with_the_tool_error() -> None:
+    server = _server()
+    server.register_tool(
+        _plain(_read_only), name="later", description="d", task_policy=TaskPolicy.REQUIRED
+    )
+    task_id = _sync(server, "later", {})["taskId"]
+
+    server.run_task(task_id)
+
+    assert _denied_with(server.task_store.get(task_id).task.result) == "Read only"
+
+
 @pytest.mark.parametrize("route", [_sync, _async], ids=["sync", "async"])
 def test_a_denial_answered_as_a_tool_error_is_not_charged(route: Route) -> None:
     limit = RefusingRateLimit()
