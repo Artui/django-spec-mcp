@@ -79,6 +79,11 @@ def write_off_invoice(*, number: str, reason: str = "") -> None:
     logger.info("Wrote off invoice %s: %s", number, reason)
 
 
+def void_invoice(*, instance: Invoice) -> None:
+    """Delete the invoice ``invoice_by_number`` found; who may is the spec's ``VoidRule``."""
+    instance.delete()
+
+
 def apply_credit(*, instance: Invoice, credit_cents: int) -> Invoice | None:
     """Take ``credit_cents`` off an invoice; ``None`` when the credit settles it.
 
