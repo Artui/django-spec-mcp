@@ -2029,9 +2029,11 @@ validation failure, so declaring the shape's <code>choices</code> on its
 naming it in the server's <a href="../concepts/#exception-map"><code>exception_map=</code></a>, which turns
 this <code>500</code> into a tool result of the project's own.</p>
 <p>A <code>PermissionDenied</code> raised inside the call is the exception: it is a refusal,
-not a server fault, so it is answered <code>-32006</code> under <code>403</code> with the
-<code>WWW-Authenticate</code> challenge, exactly like a permission check that answered
-no, and nothing is logged at <code>ERROR</code>.</p>
+not a server fault, so it is answered <code>-32006</code> under <code>403</code>, exactly like a
+permission check that answered no, and nothing is logged at <code>ERROR</code>. The <code>403</code> carries no
+<code>WWW-Authenticate</code> challenge, since no scope could change the answer; a server that
+<a href="../auth/#denial-as-a-tool-error">answers denials as tool errors</a> gives a <code>permission_denied</code>
+result instead.</p>
 <p>Only Django's <code>PermissionDenied</code> is a refusal. An exception that merely carries a
 403, such as an upstream service's <code>Forbidden</code> error, is a server fault: it is
 logged at <code>ERROR</code> and answered as an internal error (<code>-32603</code>). Raise

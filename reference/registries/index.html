@@ -1304,6 +1304,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#django_spec_mcp.registry.types.kernel_tool_binding.KernelToolBinding.denials_as_tool_errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        denials_as_tool_errors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#django_spec_mcp.registry.types.kernel_tool_binding.KernelToolBinding.always_listed" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2550,6 +2561,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#django_spec_mcp.registry.types.kernel_tool_binding.KernelToolBinding.denials_as_tool_errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        denials_as_tool_errors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#django_spec_mcp.registry.types.kernel_tool_binding.KernelToolBinding.always_listed" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3619,9 +3641,9 @@ tool takes are the spec's parameters, spread at the top level of
 <code>arguments</code> rather than nested under a <code>data</code> key.</p>
 <p>Every other field is a fact of the MCP binding rather than of the operation:
 the scope gate (<code>scopes</code>), <code>rate_limits</code>, <code>server_arguments</code>,
-<code>task_policy</code>, <code>invalidates</code>, <code>dispatch_timeout</code> and
-<code>max_result_bytes</code> are read by the <code>tools/call</code> shell around the
-dispatch, never by the spec.</p>
+<code>task_policy</code>, <code>invalidates</code>, <code>dispatch_timeout</code>,
+<code>denials_as_tool_errors</code> and <code>max_result_bytes</code> are read by the
+<code>tools/call</code> shell around the dispatch, never by the spec.</p>
 
 
 
@@ -3866,6 +3888,33 @@ the payload to say so (see <code>UnboundedListWarning</code>).</p>
         <p><code>paginate=True</code> tools only: whether the page carries <code>total</code>, the rows
 matched across every page, and the <code>outputSchema</code> requires it. <code>UNSET</code>
 defers to the server's <code>INCLUDE_TOTAL</code>.</p>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h3 id="django_spec_mcp.registry.types.kernel_tool_binding.KernelToolBinding.denials_as_tool_errors" class="doc doc-heading">
+            <span class="doc doc-object-name doc-attribute-name">denials_as_tool_errors</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-class-attribute"><code>class-attribute</code></small>
+      <small class="doc doc-label doc-label-instance-attribute"><code>instance-attribute</code></small>
+  </span>
+
+<a href="#django_spec_mcp.registry.types.kernel_tool_binding.KernelToolBinding.denials_as_tool_errors" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">denials_as_tool_errors</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="n">UnsetType</span> <span class="o">=</span> <span class="n">UNSET</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Whether this tool answers a refusal after its <code>scopes</code> check as a
+<code>permission_denied</code> result rather than <code>-32006</code>. <code>UNSET</code> defers to the
+server's <code>DENIALS_AS_TOOL_ERRORS</code>.</p>
 
     </div>
 

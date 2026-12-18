@@ -3973,10 +3973,10 @@ seed under <a href="#pool-seeds">Project-wide seeds</a>.</p>
   answer as a denial, <code>Http404</code> or a <code>DoesNotExist</code> as the tool's not-found, and either one
   leaves a <a href="#who-may-watch-what">subscription</a> ungranted.</li>
 <li><strong><code>build</code> is asked once for a call that runs</strong>, and again in a task's worker, since access
-  may be gone by then. A call admitted with
-  anything but a denial left to report (no row, a service error, a refused row of a <code>many</code>
-  call) may ask it a second time for the answer, so keep it a plain lookup with no side
-  effect. Listing tools never asks it.</li>
+  may be gone by then. A call or resource read whose <code>build</code> finds no row is answered from
+  that first ask, a task's included, which is then never queued. A call admitted with anything else left to
+  report (a service error, a refused row of a <code>many</code> call) may ask it a second time for the
+  answer, so keep it a plain lookup with no side effect. Listing tools never asks it.</li>
 <li><strong>A listing cannot ask a check that waits for the context.</strong> With
   <code>FILTER_LISTINGS_BY_PERMISSIONS</code> on, such a tool is hidden unless it is registered with
   <code>always_listed=True</code> (<a href="../auth/#filtering-listings-by-permissions">Filtering listings</a>).
@@ -5096,10 +5096,12 @@ rather than to a stream, and the client polls for them.</p>
 permission denial found inside could only ride as an in-stream error inside
 a <code>200</code> — losing the <code>403</code> the authorization spec makes normative. The
 permission stack therefore runs once at the transport before the stream is
-opened, so a denied call still gets <code>403</code> and a <code>WWW-Authenticate</code>
-challenge. Its time counts toward
+opened, so a denied call still gets its <code>403</code> (or its <code>permission_denied</code> result, where
+<a href="../auth/#denial-as-a-tool-error">denials are tool errors</a>). Its time counts toward
 <a href="../performance/#what-the-deadline-covers"><code>DISPATCH_TIMEOUT</code></a>, past which the
-stream carries the <code>timeout</code> result. A call refused before any check is asked,
+stream carries the <code>timeout</code> result. A denial made after the stream opens, such as
+a <code>PermissionDenied</code> the service raises, arrives in the stream as <code>-32006</code> (or as the
+<code>permission_denied</code> result where opted in). A call refused before any check is asked,
 for <code>arguments</code> that are not an object or a task it cannot have, opens no
 stream and gets the answer a call without a <code>progressToken</code> gets. That stack is the tool's
 <code>scopes=</code> gate and the spec's own checks, through the kernel's <code>check_call</code>. The admission it makes is
@@ -5981,7 +5983,8 @@ carries the hashed-URI workaround.</p>
 <li>Ask the spec's own checks, through the kernel, of the token's principal
    and the call context, before any rate limit is charged. A refused caller is
    <code>-32006</code> "Insufficient permission", uncharged, and is not told which
-   argument it left out
+   argument it left out; where <a href="../auth/#denial-as-a-tool-error">denials are tool errors</a>,
+   a refusal after the scopes gate is instead a <code>permission_denied</code> result
    (<a href="#how-a-tool-is-called">How a tool is called</a>).</li>
 <li>Charge the tool's rate limits.</li>
 <li><code>dispatch(spec, principal=..., arguments=..., pool_seeds=..., call_context=...,
@@ -6002,7 +6005,11 @@ carries the hashed-URI workaround.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>NotPermitted</code>, <code>PrincipalUnavailable</code></td>
+<td><code>NotPermitted</code></td>
+<td>JSON-RPC <code>-32006</code> "Insufficient permission", or an <code>isError</code> result of type <code>permission_denied</code> where <a href="../auth/#denial-as-a-tool-error">denials are tool errors</a></td>
+</tr>
+<tr>
+<td><code>PrincipalUnavailable</code></td>
 <td>JSON-RPC <code>-32006</code> "Insufficient permission"</td>
 </tr>
 <tr>

@@ -2482,12 +2482,13 @@ signature and called directly.</p>
 </span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>    <span class="n">include_total</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="n">UnsetType</span> <span class="o">=</span> <span class="n">UNSET</span><span class="p">,</span>
 </span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>    <span class="n">max_result_bytes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">UnsetType</span> <span class="o">=</span> <span class="n">UNSET</span><span class="p">,</span>
 </span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>    <span class="n">dispatch_timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">UnsetType</span> <span class="o">=</span> <span class="n">UNSET</span><span class="p">,</span>
-</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>    <span class="n">always_listed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>    <span class="n">rate_limits</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>    <span class="n">scopes</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>    <span class="n">unknown_arguments</span><span class="p">:</span> <span class="n">UnknownArguments</span> <span class="o">=</span> <span class="n">UnknownArguments</span><span class="o">.</span><span class="n">REJECT</span><span class="p">,</span>
-</span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>    <span class="n">server_arguments</span><span class="p">:</span> <span class="n">ServerArguments</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">KernelToolBinding</span>
+</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>    <span class="n">denials_as_tool_errors</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="n">UnsetType</span> <span class="o">=</span> <span class="n">UNSET</span><span class="p">,</span>
+</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>    <span class="n">always_listed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>    <span class="n">rate_limits</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>    <span class="n">scopes</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>    <span class="n">unknown_arguments</span><span class="p">:</span> <span class="n">UnknownArguments</span> <span class="o">=</span> <span class="n">UnknownArguments</span><span class="o">.</span><span class="n">REJECT</span><span class="p">,</span>
+</span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>    <span class="n">server_arguments</span><span class="p">:</span> <span class="n">ServerArguments</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-31"><a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">KernelToolBinding</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2564,6 +2565,14 @@ under the server's <code>pool_seeds</code> and <code>conventions</code>.</p>
 <code>DispatchError</code> as the <code>validation_error</code> result, an
 <code>AdditionalInputRequired</code> as MRTR's <code>input_required</code>, and any other
 <code>ServiceError</code> as the <code>service_error</code> result.</p>
+<p><code>denials_as_tool_errors=True</code> answers every refusal after the <code>scopes</code>
+check (the spec's checks at any stage, its grant and seeds, its
+<code>ContextArguments.build</code>, its preconditions, and Django's <code>PermissionDenied</code>
+raised in the call) as an <code>isError</code> result, <code>{"error": {"type":
+"permission_denied", "message": ...}}</code>, with the refusal's own message, else
+<code>"Insufficient permission"</code>, so a model can tell its user why and go on. A
+<code>scopes</code> refusal and a deactivated principal stay <code>-32006</code>. <code>UNSET</code> defers
+to <code>DENIALS_AS_TOOL_ERRORS</code>.</p>
 
 
     </div>
@@ -2640,9 +2649,11 @@ pagination included. The transport-level checks are not consulted: the
 process. For those, and for tool listing, use <code>acall_tool</code> /
 <code>list_tools</code>.</p>
 <p>A refusal the wire answers <code>-32006</code> (<code>NotPermitted</code>,
-<code>PrincipalUnavailable</code>) is raised for the caller to map to its own
-wire; every other refusal comes back as the <code>isError</code> result the wire
-serves.</p>
+<code>PrincipalUnavailable</code>, Django's <code>PermissionDenied</code>) is raised for the
+caller to map to its own wire; every other refusal comes back as the
+<code>isError</code> result the wire serves. A tool answering denials as tool errors
+(<code>denials_as_tool_errors</code>) returns its <code>permission_denied</code> result instead,
+as the wire does; a deactivated principal is still raised.</p>
 <p><code>request</code> is the caller's own Django request when there is one, and
 the call never writes its user to it: the spec is handed a copy whose
 <code>user</code> is <code>user</code>, so a view handing the request it is serving keeps
@@ -2860,7 +2871,8 @@ pagination of a <code>LIST</code> tool. Returns the wire's result payload (a
       dataclass
   " href="../protocol/#django_spec_mcp.protocol.types.json_rpc_error.JsonRpcError"><code>JsonRpcError</code></a>
 for a protocol fault (unknown tool, malformed <code>arguments</code> shape, denied
-permission).</p>
+permission). A tool answering denials as tool errors (<code>denials_as_tool_errors</code>)
+returns its <code>permission_denied</code> result for a refusal after the <code>scopes</code> gate.</p>
 <p><code>request</code> is the originating Django request when there is one, handled
 as <code>call_tool</code> handles it: the call works on a copy bearing <code>user</code>
 and never writes its user to the handed request. A minimal one is

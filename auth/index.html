@@ -510,6 +510,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#denial-as-a-tool-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A denial as a tool error
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#prompts-and-interactive-views" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1603,6 +1614,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#denial-as-a-tool-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A denial as a tool error
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#prompts-and-interactive-views" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1783,8 +1805,10 @@ to discover your authorization server, and <code>AllowAnyBackend</code> for deve
    not answered as MCP: a <code>PermissionDenied</code> or <code>Http404</code> renders as Django's
    own HTML 403 or 404, and anything else is a 500. From here on
    <code>request.user</code> and <code>request.auser()</code> are the token's principal.</li>
-<li>The binding's scope gate and its spec's permissions are asked; a denial →
-   403, with any required scopes surfaced in the challenge.</li>
+<li>The binding's scope gate and its spec's permissions are asked; a denial →</li>
+<li>A missing scope is named in the challenge; any other denial sends none,
+   or is a <code>permission_denied</code> result on a tool that
+   <a href="#denial-as-a-tool-error">answers denials as tool errors</a>.</li>
 <li>Handler dispatched.</li>
 </ol>
 <h2 id="allowanybackend-dev-only"><code>AllowAnyBackend</code> (dev only)<a class="headerlink" href="#allowanybackend-dev-only" title="Permanent link">&para;</a></h2>
@@ -2008,8 +2032,9 @@ permission is a few lines:</p>
 </span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="p">)</span>
 </span></code></pre></div>
 <p>A check refusing the caller is answered <code>-32006</code> "Insufficient permission"
-with HTTP 403. The challenge names no <code>scope</code>, because no scope the client could
-obtain would change the answer.</p>
+with HTTP 403 and no <code>WWW-Authenticate</code>: a challenge asks the client for a scope,
+and no scope it could obtain would change the answer. A tool can answer it as a
+result instead, below.</p>
 <p><strong>A check that depends on the token</strong> rather than the user, a claim say, asks
 for the call's context by declaring a keyword <code>call_context</code>. Over HTTP its
 <code>"request"</code> is the Django <code>HttpRequest</code>, carrying the backend's <code>TokenInfo</code> as
@@ -2051,6 +2076,43 @@ caller.</p>
 in place of them: on a tool or resource it never satisfies
 <code>REQUIRE_TOOL_PERMISSIONS</code>, which reads the spec's own <code>permissions</code>. A prompt
 has no spec, so there either guard counts.</p>
+<h3 id="denial-as-a-tool-error">A denial as a tool error<a class="headerlink" href="#denial-as-a-tool-error" title="Permanent link">&para;</a></h3>
+<p>A <code>-32006</code> ends the attempt: a client reads it as a protocol fault, and its model never
+learns why. A project whose model should tell its user why, and carry on with something
+else, turns on <code>SPEC_MCP["DENIALS_AS_TOOL_ERRORS"]</code> (or <code>build_mcp_config(
+denials_as_tool_errors=True)</code> for one server), or passes <code>denials_as_tool_errors=True</code> to
+<code>register_tool</code> for one tool. The tool's own word wins either way: <code>False</code> keeps a tool on
+<code>-32006</code> on a server that turned it on, and the keyword is taken from <code>register_tools</code>'
+<code>overrides=</code> too.</p>
+<p>On such a tool, every refusal after the scope gate is answered with HTTP 200 and an
+<code>isError</code> result:</p>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="p">{</span><span class="nt">&quot;error&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;permission_denied&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Writes are off for this group.&quot;</span><span class="p">}}</span>
+</span></code></pre></div>
+<p>That covers the spec's checks at any stage (the class-level check, the target, the
+scope), its grant and seeds, a <code>PermissionDenied</code> or <code>NotPermitted</code> its
+<a href="../concepts/#context-arguments"><code>ContextArguments.build</code></a> raises, its preconditions, and
+Django's <code>PermissionDenied</code> raised anywhere in the call. It holds on a plain call, a
+streamed one, a retry carrying answers, and a call refused at its admission as a task, where
+no task is created. An answer sent to <code>tasks/update</code> is judged the same way: a refusal it
+leads to completes the task with this result. A refusal made at the call's admission (a
+class-level check, <code>build</code>, a grant or a seed) is not charged to the rate limit; one made
+while the call runs (a target check, a precondition, a raised denial) is charged once, as it
+was before.
+<code>call_tool</code> and <code>acall_tool</code> return the same result; with the option off, <code>call_tool</code>
+raises the refusal and <code>acall_tool</code> returns the <code>-32006</code> error, as before.</p>
+<p>The message is the refusal's own: a check's <code>message</code>, the text a <code>NotPermitted</code> or a
+<code>PermissionDenied</code> was raised with, the kernel's default sentence for a <code>NotPermitted</code>
+raised with none; an empty one is <code>"Insufficient permission"</code>. <strong>The project chooses
+what a message reveals.</strong> <code>-32006</code> carries none of it; this result hands it to the caller
+and its model. A row that does not exist is still the tool's <code>not_found</code> result, so the
+answer tells no more about whether a row exists than <code>-32006</code> does. But a target check is
+asked only of a row that was found, so its message reaches a caller who may not read that
+row: a project that cares keeps target checks' messages generic, and the same goes for a
+precondition or a raised denial whose text is computed from the row.</p>
+<p>What stays <code>-32006</code>: a token missing a declared scope (with its <code>insufficient_scope</code>
+challenge, since the client can act on it), a deactivated principal, and a resource read,
+a prompt or a completion, which have no <code>isError</code> result. <code>exception_map=</code> still cannot
+answer a denial: only this option reshapes one.</p>
 <h3 id="prompts-and-interactive-views">Prompts and interactive views<a class="headerlink" href="#prompts-and-interactive-views" title="Permanent link">&para;</a></h3>
 <p>A prompt and an interactive view are not specs, so they are gated where they
 are registered: <code>register_prompt</code> and <code>register_ui_resource</code> take
@@ -2061,22 +2123,22 @@ refusal ending it. A check is asked <code>has_permission(principal, binding)</co
 <code>principal</code> is the token's user, an <code>AnonymousUser</code> when it has none, and
 <code>binding</code> is the prompt's or view's binding standing where a spec would, so a
 check can read its <code>name</code>.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_service_specs</span><span class="w"> </span><span class="kn">import</span> <span class="n">PermissionCheck</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="k">class</span><span class="w"> </span><span class="nc">IsStaff</span><span class="p">(</span><span class="n">PermissionCheck</span><span class="p">):</span>
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>    <span class="n">message</span> <span class="o">=</span> <span class="s2">&quot;Staff only.&quot;</span>
-</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>
-</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">has_permission</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">principal</span><span class="p">,</span> <span class="n">spec</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">principal</span><span class="o">.</span><span class="n">is_staff</span><span class="p">)</span>
-</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>
-</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>
-</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="n">server</span><span class="o">.</span><span class="n">register_prompt</span><span class="p">(</span>
-</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;summarise-ledger&quot;</span><span class="p">,</span>
-</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a>    <span class="n">render</span><span class="o">=</span><span class="n">render_summary</span><span class="p">,</span>
-</span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a>    <span class="n">permissions</span><span class="o">=</span><span class="p">[</span><span class="n">IsStaff</span><span class="p">()],</span>
-</span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a>    <span class="n">scopes</span><span class="o">=</span><span class="s2">&quot;ledger:read&quot;</span><span class="p">,</span>
-</span><span id="__span-7-16"><a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_service_specs</span><span class="w"> </span><span class="kn">import</span> <span class="n">PermissionCheck</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="k">class</span><span class="w"> </span><span class="nc">IsStaff</span><span class="p">(</span><span class="n">PermissionCheck</span><span class="p">):</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>    <span class="n">message</span> <span class="o">=</span> <span class="s2">&quot;Staff only.&quot;</span>
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>
+</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">has_permission</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">principal</span><span class="p">,</span> <span class="n">spec</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">principal</span><span class="o">.</span><span class="n">is_staff</span><span class="p">)</span>
+</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a>
+</span><span id="__span-8-10"><a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a>
+</span><span id="__span-8-11"><a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="n">server</span><span class="o">.</span><span class="n">register_prompt</span><span class="p">(</span>
+</span><span id="__span-8-12"><a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;summarise-ledger&quot;</span><span class="p">,</span>
+</span><span id="__span-8-13"><a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a>    <span class="n">render</span><span class="o">=</span><span class="n">render_summary</span><span class="p">,</span>
+</span><span id="__span-8-14"><a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a>    <span class="n">permissions</span><span class="o">=</span><span class="p">[</span><span class="n">IsStaff</span><span class="p">()],</span>
+</span><span id="__span-8-15"><a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a>    <span class="n">scopes</span><span class="o">=</span><span class="s2">&quot;ledger:read&quot;</span><span class="p">,</span>
+</span><span id="__span-8-16"><a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a><span class="p">)</span>
 </span></code></pre></div>
 <p>The same judgement answers <code>prompts/get</code>, <code>resources/read</code>,
 <code>completion/complete</code> and a subscription. With <code>FILTER_LISTINGS_BY_PERMISSIONS</code>
@@ -2127,7 +2189,7 @@ scoping by a URI variable refuses the completion, whether it answers no on the
 missing arguments or raises on them. So does a check reading the context that the
 spec's <a href="../concepts/#context-arguments"><code>context_arguments</code></a> build.</p>
 <h3 id="tools-a-caller-may-not-know-of">Tools a caller may not know of<a class="headerlink" href="#tools-a-caller-may-not-know-of" title="Permanent link">&para;</a></h3>
-<p>A refused call answers <code>-32006</code>, which says the tool is there. Where its name is already
+<p>A refused call answers <code>-32006</code>, or a <code>permission_denied</code> result, which says the tool is there. Where its name is already
 too much, the server's <a href="../concepts/#tool-gate"><code>tool_gate=</code></a> takes the tool out of every
 listing for that caller and answers a call of it as an unknown name, before any check here
 is asked.</p>
@@ -2215,29 +2277,29 @@ both tokens.</p>
 <p>Each server needs its <strong>own</strong> canonical URL. RFC 8707 binds a token to <em>a</em>
 resource, and that binding is what stops a token issued for one resource being
 replayed against another; two servers sharing one URL defeat it:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># urls.py</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">common</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>    <span class="s2">&quot;authorization_server&quot;</span><span class="p">:</span> <span class="s2">&quot;https://idp.example.com&quot;</span><span class="p">,</span>
-</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>    <span class="s2">&quot;scopes_supported&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;invoices:read&quot;</span><span class="p">],</span>
-</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>    <span class="s2">&quot;verify&quot;</span><span class="p">:</span> <span class="n">verify_access_token</span><span class="p">,</span>
-</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="p">}</span>
-</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="n">internal</span> <span class="o">=</span> <span class="n">MCPServer</span><span class="p">(</span>
-</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;internal-mcp&quot;</span><span class="p">,</span>
-</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a>    <span class="n">auth_backend</span><span class="o">=</span><span class="n">BearerBackend</span><span class="p">(</span><span class="n">resource_url</span><span class="o">=</span><span class="s2">&quot;https://example.com/internal/mcp/&quot;</span><span class="p">,</span> <span class="o">**</span><span class="n">common</span><span class="p">),</span>
-</span><span id="__span-8-10"><a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a>    <span class="n">url_namespace</span><span class="o">=</span><span class="s2">&quot;internal-mcp&quot;</span><span class="p">,</span>
-</span><span id="__span-8-11"><a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="p">)</span>
-</span><span id="__span-8-12"><a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="n">public</span> <span class="o">=</span> <span class="n">MCPServer</span><span class="p">(</span>
-</span><span id="__span-8-13"><a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;public-mcp&quot;</span><span class="p">,</span>
-</span><span id="__span-8-14"><a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a>    <span class="n">auth_backend</span><span class="o">=</span><span class="n">BearerBackend</span><span class="p">(</span><span class="n">resource_url</span><span class="o">=</span><span class="s2">&quot;https://example.com/public/mcp/&quot;</span><span class="p">,</span> <span class="o">**</span><span class="n">common</span><span class="p">),</span>
-</span><span id="__span-8-15"><a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a>    <span class="n">url_namespace</span><span class="o">=</span><span class="s2">&quot;public-mcp&quot;</span><span class="p">,</span>
-</span><span id="__span-8-16"><a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a><span class="p">)</span>
-</span><span id="__span-8-17"><a id="__codelineno-8-17" name="__codelineno-8-17" href="#__codelineno-8-17"></a>
-</span><span id="__span-8-18"><a id="__codelineno-8-18" name="__codelineno-8-18" href="#__codelineno-8-18"></a><span class="n">urlpatterns</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="__span-8-19"><a id="__codelineno-8-19" name="__codelineno-8-19" href="#__codelineno-8-19"></a>    <span class="n">path</span><span class="p">(</span><span class="s2">&quot;internal/mcp/&quot;</span><span class="p">,</span> <span class="n">internal</span><span class="o">.</span><span class="n">urls</span><span class="p">),</span>
-</span><span id="__span-8-20"><a id="__codelineno-8-20" name="__codelineno-8-20" href="#__codelineno-8-20"></a>    <span class="n">path</span><span class="p">(</span><span class="s2">&quot;public/mcp/&quot;</span><span class="p">,</span> <span class="n">public</span><span class="o">.</span><span class="n">urls</span><span class="p">),</span>
-</span><span id="__span-8-21"><a id="__codelineno-8-21" name="__codelineno-8-21" href="#__codelineno-8-21"></a>    <span class="o">*</span><span class="n">internal</span><span class="o">.</span><span class="n">well_known_urls</span><span class="p">(),</span>
-</span><span id="__span-8-22"><a id="__codelineno-8-22" name="__codelineno-8-22" href="#__codelineno-8-22"></a>    <span class="o">*</span><span class="n">public</span><span class="o">.</span><span class="n">well_known_urls</span><span class="p">(),</span>
-</span><span id="__span-8-23"><a id="__codelineno-8-23" name="__codelineno-8-23" href="#__codelineno-8-23"></a><span class="p">]</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># urls.py</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">common</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>    <span class="s2">&quot;authorization_server&quot;</span><span class="p">:</span> <span class="s2">&quot;https://idp.example.com&quot;</span><span class="p">,</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>    <span class="s2">&quot;scopes_supported&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;invoices:read&quot;</span><span class="p">],</span>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>    <span class="s2">&quot;verify&quot;</span><span class="p">:</span> <span class="n">verify_access_token</span><span class="p">,</span>
+</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="p">}</span>
+</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="n">internal</span> <span class="o">=</span> <span class="n">MCPServer</span><span class="p">(</span>
+</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;internal-mcp&quot;</span><span class="p">,</span>
+</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a>    <span class="n">auth_backend</span><span class="o">=</span><span class="n">BearerBackend</span><span class="p">(</span><span class="n">resource_url</span><span class="o">=</span><span class="s2">&quot;https://example.com/internal/mcp/&quot;</span><span class="p">,</span> <span class="o">**</span><span class="n">common</span><span class="p">),</span>
+</span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a>    <span class="n">url_namespace</span><span class="o">=</span><span class="s2">&quot;internal-mcp&quot;</span><span class="p">,</span>
+</span><span id="__span-9-11"><a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="p">)</span>
+</span><span id="__span-9-12"><a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="n">public</span> <span class="o">=</span> <span class="n">MCPServer</span><span class="p">(</span>
+</span><span id="__span-9-13"><a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;public-mcp&quot;</span><span class="p">,</span>
+</span><span id="__span-9-14"><a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a>    <span class="n">auth_backend</span><span class="o">=</span><span class="n">BearerBackend</span><span class="p">(</span><span class="n">resource_url</span><span class="o">=</span><span class="s2">&quot;https://example.com/public/mcp/&quot;</span><span class="p">,</span> <span class="o">**</span><span class="n">common</span><span class="p">),</span>
+</span><span id="__span-9-15"><a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a>    <span class="n">url_namespace</span><span class="o">=</span><span class="s2">&quot;public-mcp&quot;</span><span class="p">,</span>
+</span><span id="__span-9-16"><a id="__codelineno-9-16" name="__codelineno-9-16" href="#__codelineno-9-16"></a><span class="p">)</span>
+</span><span id="__span-9-17"><a id="__codelineno-9-17" name="__codelineno-9-17" href="#__codelineno-9-17"></a>
+</span><span id="__span-9-18"><a id="__codelineno-9-18" name="__codelineno-9-18" href="#__codelineno-9-18"></a><span class="n">urlpatterns</span> <span class="o">=</span> <span class="p">[</span>
+</span><span id="__span-9-19"><a id="__codelineno-9-19" name="__codelineno-9-19" href="#__codelineno-9-19"></a>    <span class="n">path</span><span class="p">(</span><span class="s2">&quot;internal/mcp/&quot;</span><span class="p">,</span> <span class="n">internal</span><span class="o">.</span><span class="n">urls</span><span class="p">),</span>
+</span><span id="__span-9-20"><a id="__codelineno-9-20" name="__codelineno-9-20" href="#__codelineno-9-20"></a>    <span class="n">path</span><span class="p">(</span><span class="s2">&quot;public/mcp/&quot;</span><span class="p">,</span> <span class="n">public</span><span class="o">.</span><span class="n">urls</span><span class="p">),</span>
+</span><span id="__span-9-21"><a id="__codelineno-9-21" name="__codelineno-9-21" href="#__codelineno-9-21"></a>    <span class="o">*</span><span class="n">internal</span><span class="o">.</span><span class="n">well_known_urls</span><span class="p">(),</span>
+</span><span id="__span-9-22"><a id="__codelineno-9-22" name="__codelineno-9-22" href="#__codelineno-9-22"></a>    <span class="o">*</span><span class="n">public</span><span class="o">.</span><span class="n">well_known_urls</span><span class="p">(),</span>
+</span><span id="__span-9-23"><a id="__codelineno-9-23" name="__codelineno-9-23" href="#__codelineno-9-23"></a><span class="p">]</span>
 </span></code></pre></div>
 <p>A token minted for <code>public-mcp</code> is now rejected by <code>internal-mcp</code>, each
 server's <code>WWW-Authenticate</code> challenge points at <strong>its own</strong> metadata endpoint,
@@ -2261,7 +2323,7 @@ verifiers do not. If you are writing your own verifier anywhere, validate the
 audience in it.</p>
 </div>
 <h2 id="try-it-with-mcp-inspector">Try it with mcp-inspector<a class="headerlink" href="#try-it-with-mcp-inspector" title="Permanent link">&para;</a></h2>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>npx<span class="w"> </span>@modelcontextprotocol/inspector<span class="w"> </span>--url<span class="w"> </span>http://localhost:8000/mcp/
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>npx<span class="w"> </span>@modelcontextprotocol/inspector<span class="w"> </span>--url<span class="w"> </span>http://localhost:8000/mcp/
 </span></code></pre></div>
 <p>Inspector reads the protected-resource metadata, hits your authorization server's metadata, walks the auth flow, and exercises
 <code>tools/list</code> + <code>tools/call</code>. Common failure modes and where to look:</p>
@@ -2294,8 +2356,8 @@ audience in it.</p>
 <td>Token authenticated, missing one of the per-binding scopes. The body also carries JSON-RPC <code>-32006</code> with <code>data.requiredScopes</code>.</td>
 </tr>
 <tr>
-<td>403 with no <code>scope=</code></td>
-<td>A spec's permission check refused the caller, or a prompt's or view's own check. RFC 6750 defines no error code for that case, so the challenge advertises nothing rather than a scope the client cannot obtain.</td>
+<td>403 with no <code>WWW-Authenticate</code></td>
+<td>A spec's permission check refused the caller, or a prompt's or view's own check. RFC 6750 defines no error code for that case, and no scope the client could obtain would change the answer, so no challenge is sent.</td>
 </tr>
 <tr>
 <td>403 with <code>INVALID_REQUEST</code> (<code>-32600</code>) in the body</td>
