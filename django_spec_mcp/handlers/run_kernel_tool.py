@@ -12,6 +12,7 @@ from django_spec_mcp.handlers.exception_handler_for import exception_handler_for
 from django_spec_mcp.handlers.kernel_utils import (
     KernelAdmission,
     bound_unpaginated_rows,
+    found_no_row,
     not_found_result,
     on_the_wire,
     page_request,
@@ -38,6 +39,8 @@ def run_kernel_tool(
 ) -> dict[str, Any] | JsonRpcError:
     """Dispatch an admitted kernel tool call through ``dispatch`` and render its result."""
     dispatched, page = page_request(binding, arguments, context.config)
+    if found_no_row(admission):
+        return not_found_result(binding).to_dict()
     try:
         dispatched, projection = raw_values_request(binding, dispatched, admission)
         result = dispatch(

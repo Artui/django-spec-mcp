@@ -11,6 +11,27 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Changed
+
+- **A call whose `ContextArguments.build` finds no row asks it once.** The answer is the tool's
+  `not_found` result, as before, now taken from the admission rather than from a second
+  `build` at the run. This holds on both views, a streamed call and `call_tool` /
+  `acall_tool`. A task-augmented call whose `build` finds no row is answered `not_found` at
+  once and is not queued; it used to be queued and answered `not_found` by its worker. A
+  `ServiceNotFound` raised by a check is answered as before.
+- The `django-service-specs` floor is `>=0.47.0`, whose `ContextRowNotFound` names that case.
+
+### Fixed
+
+- **A malformed `raw_values` beside a row `build` cannot find answers `not_found`**, where it
+  answered `service_error` with the message `Not found.`. The service ran in neither case.
+
+### Removed
+
+- The listing's own filter for operation conditions taking `**kwargs` on a tool with context
+  arguments. django-service-specs 0.47.0 leaves such a condition to the call itself, so the
+  listing answers as before.
+
 ## [0.22.1] — 2026-12-16
 
 ### Changed

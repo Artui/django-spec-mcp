@@ -17,6 +17,7 @@ from django_service_specs import (
     RAW_VALUES_ARGUMENT,
     AudienceProjection,
     CallSeeds,
+    ContextRowNotFound,
     DispatchError,
     DispatchResult,
     FileResult,
@@ -625,6 +626,11 @@ def without_raw_values(binding: KernelToolBinding, arguments: dict[str, Any]) ->
     return {name: value for name, value in arguments.items() if name != RAW_VALUES_ARGUMENT}
 
 
+def found_no_row(admission: KernelAdmission) -> bool:
+    """Whether the admission's ``build`` found no row, which the run would only find again."""
+    return isinstance(admission.refusal, ContextRowNotFound)
+
+
 def raw_values_request(
     binding: KernelToolBinding, arguments: dict[str, Any], admission: KernelAdmission
 ) -> tuple[Mapping[str, Any], AudienceProjection]:
@@ -1004,6 +1010,7 @@ __all__ = [
     "present_tool_result",
     "resource_read_result",
     "ran_under",
+    "found_no_row",
     "raw_values_request",
     "resolve_tool_call",
     "resource_refusal",

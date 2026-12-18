@@ -6,7 +6,10 @@ from django_spec_mcp.elicitation.types.resolved_input import ResolvedInput
 from django_spec_mcp.handlers.input_dispatch import refusal_result
 from django_spec_mcp.handlers.kernel_utils import (
     AdmittedCall,
+    KernelAdmission,
     admit_kernel_tool_call,
+    found_no_row,
+    not_found_result,
     tool_call_context,
 )
 from django_spec_mcp.handlers.resolve_call_input import resolve_call_input
@@ -36,8 +39,9 @@ def admit_task_call(
         return forbidden(required_scopes), arguments
 
     prior: ResolvedInput | None = None
+    admission: KernelAdmission | JsonRpcError
     if admitted is not None:
-        prior, arguments = admitted.prior, admitted.arguments
+        prior, arguments, admission = admitted.prior, admitted.arguments, admitted.admission
     else:
         dispatched = tool_call_context(binding, context)
         if params is not None:
@@ -57,6 +61,8 @@ def admit_task_call(
 
     if prior is not None and prior.refused_with is not None:
         return refusal_result(prior.refused_with), arguments
+    if found_no_row(admission):
+        return not_found_result(binding).to_dict(), arguments
 
     return None, arguments
 

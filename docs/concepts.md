@@ -1005,10 +1005,10 @@ seed under [Project-wide seeds](#pool-seeds).
   answer as a denial, `Http404` or a `DoesNotExist` as the tool's not-found, and either one
   leaves a [subscription](#who-may-watch-what) ungranted.
 - **`build` is asked once for a call that runs**, and again in a task's worker, since access
-  may be gone by then. A call admitted with
-  anything but a denial left to report (no row, a service error, a refused row of a `many`
-  call) may ask it a second time for the answer, so keep it a plain lookup with no side
-  effect. Listing tools never asks it.
+  may be gone by then. A call whose `build` finds no row is answered from that first ask,
+  a task's included, which is then never queued. A call admitted with anything else left to
+  report (a service error, a refused row of a `many` call) may ask it a second time for the
+  answer, so keep it a plain lookup with no side effect. Listing tools never asks it.
 - **A listing cannot ask a check that waits for the context.** With
   `FILTER_LISTINGS_BY_PERMISSIONS` on, such a tool is hidden unless it is registered with
   `always_listed=True` ([Filtering listings](auth.md#filtering-listings-by-permissions)).

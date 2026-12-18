@@ -554,8 +554,20 @@ def test_a_row_build_cannot_find_is_the_tools_not_found(route: Route) -> None:
 
     assert result["isError"] is True, result
     assert '"not_found"' in result["content"][0]["text"], result
-    # A refusal that is no denial is admitted, then raised again by the run.
-    assert len(world.asked) == 2
+    assert len(world.asked) == 1
+
+
+@pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])
+def test_a_task_whose_build_finds_no_row_is_answered_at_its_admission(is_async: bool) -> None:
+    world = _World(raises=Http404())
+    world.tool(task_policy=TaskPolicy.REQUIRED)
+
+    result = _wire(world, GROUP_AND_ROW, is_async=is_async)
+
+    assert result["isError"] is True, result
+    assert '"not_found"' in result["content"][0]["text"], result
+    assert "taskId" not in result, result
+    assert len(world.asked) == 1
 
 
 @pytest.mark.parametrize(

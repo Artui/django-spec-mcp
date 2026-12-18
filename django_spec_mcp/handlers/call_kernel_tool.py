@@ -18,6 +18,7 @@ from django_spec_mcp.handlers.kernel_utils import (
     bound_unpaginated_rows,
     call_context,
     copy_request,
+    found_no_row,
     not_found_result,
     page_request,
     principal_of,
@@ -79,6 +80,8 @@ def call_kernel_tool(
             unknown_arguments=binding.unknown_arguments,
             context=context,
         )
+        if found_no_row(admission):
+            return not_found_result(binding)
         dispatched, projection = raw_values_request(binding, dispatched, admission)
         result = dispatch(
             binding.spec,
