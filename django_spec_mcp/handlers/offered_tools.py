@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import inspect
 from collections.abc import Iterable
 from typing import Any
 
@@ -63,24 +62,8 @@ def _kernel_unmet(binding: KernelToolBinding, context: MCPCallContext) -> Afford
         seeds=DEFAULT_POOL_SEEDS if waits else context.pool_seeds,
         call_context=tool_context,
     )
-    spec = _without_catch_alls(binding.spec) if waits else binding.spec
     return unmet_operation_affordance(
-        spec, pool, reserved=context.pool_seeds.reserved, call_context=tool_context
-    )
-
-
-def _without_catch_alls(spec: Any) -> Any:
-    """``spec`` less the conditions taking ``**kwargs``, which the kernel asks without a seed."""
-    dropped = [a for a in operation_affordances(spec) if _takes_the_rest(a.when)]
-    if not dropped:
-        return spec
-    return spec.derive(affordances=[a for a in spec.affordances or () if a not in dropped])
-
-
-def _takes_the_rest(when: Any) -> bool:
-    return any(
-        parameter.kind is inspect.Parameter.VAR_KEYWORD
-        for parameter in inspect.signature(when).parameters.values()
+        binding.spec, pool, reserved=context.pool_seeds.reserved, call_context=tool_context
     )
 
 

@@ -41,9 +41,9 @@ class KernelToolBinding:
 
     Every other field is a fact of the MCP binding rather than of the operation:
     the scope gate (``scopes``), ``rate_limits``, ``server_arguments``,
-    ``task_policy``, ``invalidates``, ``dispatch_timeout`` and
-    ``max_result_bytes`` are read by the ``tools/call`` shell around the
-    dispatch, never by the spec.
+    ``task_policy``, ``invalidates``, ``dispatch_timeout``,
+    ``denials_as_tool_errors`` and ``max_result_bytes`` are read by the
+    ``tools/call`` shell around the dispatch, never by the spec.
     """
 
     name: str
@@ -112,6 +112,10 @@ class KernelToolBinding:
     defers to the server's ``INCLUDE_TOTAL``."""
     max_result_bytes: int | None | UnsetType = UNSET
     dispatch_timeout: float | None | UnsetType = UNSET
+    denials_as_tool_errors: bool | UnsetType = UNSET
+    """Whether this tool answers a refusal after its ``scopes`` check as a
+    ``permission_denied`` result rather than ``-32006``. ``UNSET`` defers to the
+    server's ``DENIALS_AS_TOOL_ERRORS``."""
     always_listed: bool = False
     """Keep this tool in ``tools/list`` whatever would otherwise leave it out:
     ``FILTER_LISTINGS_BY_PERMISSIONS`` dropping it because its spec's checks

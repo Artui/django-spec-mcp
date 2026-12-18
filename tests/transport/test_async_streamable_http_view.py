@@ -353,9 +353,9 @@ async def test_async_permission_denial_is_403_with_a_scope_challenge() -> None:
 
 
 @pytest.mark.django_db(transaction=True)
-async def test_async_spec_check_denial_is_403_with_a_plain_challenge() -> None:
+async def test_async_spec_check_denial_is_403_with_no_challenge() -> None:
     """The kernel's ``NotPermitted`` reaches the wire as the scope gate's denial does."""
     response = await _call_gated("denied")
     assert response.status_code == 403, response.content
     assert response.json()["error"] == {"code": -32006, "message": "Insufficient permission"}
-    assert "scope=" not in response["WWW-Authenticate"]
+    assert "WWW-Authenticate" not in response

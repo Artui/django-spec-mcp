@@ -139,7 +139,7 @@ async def test_a_catch_all_entry_leaves_django_s_denial_a_403(
     )
     assert response.status_code == 403, response.content
     assert response.json()["error"]["code"] == -32006
-    assert "WWW-Authenticate" in response
+    assert "WWW-Authenticate" not in response
 
 
 async def _streamed(server: MCPServer, era: str) -> Any:

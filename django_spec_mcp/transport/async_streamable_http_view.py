@@ -39,6 +39,7 @@ from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.protocol.types.json_rpc_message import JsonRpcMessage
 from django_spec_mcp.protocol.types.json_rpc_notification import JsonRpcNotification
 from django_spec_mcp.protocol.types.json_rpc_request import JsonRpcRequest
+from django_spec_mcp.protocol.types.json_rpc_response import JsonRpcResponse
 from django_spec_mcp.registry.prompt_registry import PromptRegistry
 from django_spec_mcp.registry.resource_registry import ResourceRegistry
 from django_spec_mcp.registry.tool_registry import ToolRegistry
@@ -400,7 +401,7 @@ class AsyncStreamableHttpView(View):
         ):
             return None
 
-        outcome: JsonRpcError | AdmittedCall | None
+        outcome: JsonRpcError | dict[str, Any] | AdmittedCall | None
         try:
             outcome = await preflight_in_time(params, context)
         except asyncio.TimeoutError:  # noqa: UP041
@@ -415,6 +416,8 @@ class AsyncStreamableHttpView(View):
             return challenged_error_response(
                 outcome, request_id=message.id, status=403, backend=self._require_auth_backend()
             )
+        if isinstance(outcome, dict):
+            return JsonResponse(JsonRpcResponse(id=message.id, result=outcome).to_dict())
         admitted: AdmittedCall | None = outcome
 
         def dispatch_with(reporter: ProgressReporter) -> Any:

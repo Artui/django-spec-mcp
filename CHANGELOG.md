@@ -11,6 +11,53 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+## [0.23.0] — 2026-12-18
+
+### Added
+
+- **A denial can be a tool error.** `SPEC_MCP["DENIALS_AS_TOOL_ERRORS"]` (off by default),
+  `build_mcp_config(denials_as_tool_errors=)` and `register_tool(denials_as_tool_errors=)`,
+  where the tool's own word wins. On, a `tools/call` refused after its `scopes` check is
+  answered with HTTP 200 and an `isError` result, `{"error": {"type": "permission_denied",
+  "message": ...}}`, so a model can tell its user why and go on where `-32006` ends the
+  attempt. That covers the spec's checks at any stage, its grant and seeds,
+  `ContextArguments.build`, preconditions and Django's `PermissionDenied` raised in the call,
+  on both views, a streamed call, a retry carrying answers and a task's admission. The message
+  is the refusal's own, else `"Insufficient permission"`, and the project chooses what it
+  reveals: a target check's message reaches a caller who may not read the row. `call_tool`
+  and `acall_tool` return the result too. A missing scope, a deactivated principal, and a
+  resource read, prompt or completion keep `-32006`. Off, a denial is answered as before.
+
+### Changed
+
+- **A call whose `ContextArguments.build` finds no row asks it once.** The answer is the tool's
+  `not_found` result, as before, now taken from the admission rather than from a second
+  `build` at the run. This holds on both views, a streamed call and `call_tool` /
+  `acall_tool`. A task-augmented call whose `build` finds no row is answered `not_found` at
+  once and is not queued; it used to be queued and answered `not_found` by its worker. A
+  `resources/read` of a kernel resource asks it once too, and answers the same
+  resource-not-found error. A `ServiceNotFound` raised by a check is answered as before.
+- The `django-service-specs` floor is `>=0.47.0`, whose `ContextRowNotFound` names that case.
+
+### Fixed
+
+- **A `PermissionDenied` raised inside a streamed call answers `-32006`.** After the stream
+  opens, with `DENIALS_AS_TOOL_ERRORS` off, it answered an in-stream `-32603` "Internal error"
+  and logged a traceback, where every other route answers `-32006`. It now arrives as that
+  `-32006` and logs nothing.
+- **A `403` that names no scope carries no `WWW-Authenticate`.** A denial by a spec's check,
+  a prompt's or a view's sent a bare `Bearer` challenge, which asks the client for a
+  credential that would not change the answer. A missing scope keeps its
+  `insufficient_scope` challenge.
+- **A malformed `raw_values` beside a row `build` cannot find answers `not_found`**, where it
+  answered `service_error` with the message `Not found.`. The service ran in neither case.
+
+### Removed
+
+- The listing's own filter for operation conditions taking `**kwargs` on a tool with context
+  arguments. django-service-specs 0.47.0 leaves such a condition to the call itself, so the
+  listing answers as before.
+
 ## [0.22.1] — 2026-12-16
 
 ### Changed
@@ -1462,7 +1509,8 @@ carries; releases up to 0.54.0 are in
   running. The worker's run now enters below that decision. A client that did
   not declare the extension is still refused `-32021` by a `REQUIRED` tool.
 
-[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.22.1...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/Artui/django-spec-mcp/compare/v0.22.1...v0.23.0
 [0.22.1]: https://github.com/Artui/django-spec-mcp/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/Artui/django-spec-mcp/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/Artui/django-spec-mcp/compare/v0.20.0...v0.21.0

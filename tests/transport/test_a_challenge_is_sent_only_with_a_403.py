@@ -34,7 +34,9 @@ async def _legacy_call(endpoint: Endpoint, method: str, params: dict[str, Any]) 
     )
 
 
-async def test_a_modern_denial_is_a_403_with_a_challenge(endpoint: Endpoint) -> None:
+async def test_a_modern_denial_naming_no_scope_is_a_403_with_no_challenge(
+    endpoint: Endpoint,
+) -> None:
     with endpoint.mount(build_conformance_server()):
         sent = _modern(
             "tools/call",
@@ -43,16 +45,18 @@ async def test_a_modern_denial_is_a_403_with_a_challenge(endpoint: Endpoint) -> 
         )
         response = await endpoint.post(sent["body"], **sent["headers"])
     assert response.status_code == 403, response.content
-    assert response["WWW-Authenticate"].startswith("Bearer")
+    assert "WWW-Authenticate" not in response
 
 
-async def test_a_legacy_denial_is_a_403_with_a_challenge(endpoint: Endpoint) -> None:
+async def test_a_legacy_denial_naming_no_scope_is_a_403_with_no_challenge(
+    endpoint: Endpoint,
+) -> None:
     with endpoint.mount(build_conformance_server()):
         response = await _legacy_call(
             endpoint, "tools/call", {"name": "conformance.gated", "arguments": {}}
         )
     assert response.status_code == 403, response.content
-    assert response["WWW-Authenticate"].startswith("Bearer")
+    assert "WWW-Authenticate" not in response
 
 
 async def test_a_modern_unknown_method_is_a_404_with_no_challenge(endpoint: Endpoint) -> None:

@@ -80,7 +80,7 @@ dependencies = [
     # raise changes what the kernel refuses: the two routes reach one spec, and
     # with only one raised the same selector can be a not-found on one route and
     # an error on the other.
-    "django-service-specs>=0.45.0",
+    "django-service-specs>=0.47.0",
 ]
 
 [project.optional-dependencies]
@@ -249,7 +249,7 @@ root = ["./django_spec_mcp"]
 # block under a new dated heading. Run via `uvx bump-my-version` (no
 # permanent dependency added to the project).
 [tool.bumpversion]
-current_version = "0.22.1"
+current_version = "0.23.0"
 allow_dirty = false
 commit = false
 tag = false

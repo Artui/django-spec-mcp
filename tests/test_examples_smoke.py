@@ -167,7 +167,7 @@ def test_invoicing_field_selection_is_per_item_and_refuses_the_envelope() -> Non
 # reads ``result`` and nothing else, so a call answered with a JSON-RPC error
 # fails the script rather than reaching an assertion; ``rpc`` is the whole
 # reply, for the one read that is meant to be an error. The client half is
-# shared by the three scripts that follow; each adds the calls it prints.
+# shared by the scripts that follow; each adds the calls it prints.
 _INVOICING_CLIENT = textwrap.dedent(
     """
     import json
@@ -542,6 +542,43 @@ _INVOICING_PER_CALLER = _INVOICING_CLIENT + textwrap.dedent(
 
 def _rows(reply: dict) -> list[dict]:
     return reply["result"]["structuredContent"]["items"]
+
+
+_INVOICING_VOID = _INVOICING_CLIENT + textwrap.dedent(
+    """
+    client = Client(HTTP_ORIGIN="http://localhost", HTTP_AUTHORIZATION="Bearer demo-intern")
+    print(json.dumps({
+        "sent": rpc("tools/call", {
+            "name": "invoices.void", "arguments": {"number": "INV-B"}, "_meta": META,
+        }),
+        "unsent": call("invoices.void", {"number": "INV-A"}),
+        "left": sorted(Invoice.objects.values_list("number", flat=True)),
+    }))
+    """
+)
+_SETTING_OFF = 'settings.SPEC_MCP = {**settings.SPEC_MCP, "DENIALS_AS_TOOL_ERRORS": False}\n'
+
+
+@pytest.mark.parametrize("on", [True, False], ids=["on", "off"])
+def test_invoicing_answers_a_refusal_on_the_row_by_its_denials_setting(on: bool) -> None:
+    code = _INVOICING_VOID
+    if not on:
+        code = code.replace("django.setup()\n", _SETTING_OFF + "django.setup()\n", 1)
+    replies = json.loads(_run_in_example("invoicing", code))
+
+    if on:
+        result = replies["sent"]["result"]
+        assert result["isError"] is True, result
+        assert json.loads(result["content"][0]["text"]) == {
+            "error": {
+                "type": "permission_denied",
+                "message": "Only a caller holding invoices:amounts may void a sent invoice.",
+            }
+        }
+    else:
+        assert replies["sent"]["error"] == {"code": -32006, "message": "Insufficient permission"}
+    assert replies["unsent"].get("isError", False) is False, replies
+    assert replies["left"] == ["INV-B"]
 
 
 def test_invoicing_shows_each_caller_its_own_arguments_tools_and_fields() -> None:

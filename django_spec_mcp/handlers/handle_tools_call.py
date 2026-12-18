@@ -13,6 +13,7 @@ from django_spec_mcp.handlers.invalidation_dispatch import (
     render_uncut,
 )
 from django_spec_mcp.handlers.kernel_utils import (
+    KernelAdmission,
     admit_kernel_tool_call,
     resolve_tool_call,
     tool_call_context,
@@ -92,7 +93,7 @@ def _dispatch_tool_call(
         )
 
         admission = admit_kernel_tool_call(binding, arguments_raw, context, dispatched)
-        if isinstance(admission, JsonRpcError):
+        if not isinstance(admission, KernelAdmission):
             return admission, arguments_raw
 
         retry_after: int | None = consume_rate_limits(

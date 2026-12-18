@@ -1005,10 +1005,10 @@ seed under [Project-wide seeds](#pool-seeds).
   answer as a denial, `Http404` or a `DoesNotExist` as the tool's not-found, and either one
   leaves a [subscription](#who-may-watch-what) ungranted.
 - **`build` is asked once for a call that runs**, and again in a task's worker, since access
-  may be gone by then. A call admitted with
-  anything but a denial left to report (no row, a service error, a refused row of a `many`
-  call) may ask it a second time for the answer, so keep it a plain lookup with no side
-  effect. Listing tools never asks it.
+  may be gone by then. A call or resource read whose `build` finds no row is answered from
+  that first ask, a task's included, which is then never queued. A call admitted with anything else left to
+  report (a service error, a refused row of a `many` call) may ask it a second time for the
+  answer, so keep it a plain lookup with no side effect. Listing tools never asks it.
 - **A listing cannot ask a check that waits for the context.** With
   `FILTER_LISTINGS_BY_PERMISSIONS` on, such a tool is hidden unless it is registered with
   `always_listed=True` ([Filtering listings](auth.md#filtering-listings-by-permissions)).
@@ -2118,10 +2118,12 @@ rather than to a stream, and the client polls for them.
     permission denial found inside could only ride as an in-stream error inside
     a `200` — losing the `403` the authorization spec makes normative. The
     permission stack therefore runs once at the transport before the stream is
-    opened, so a denied call still gets `403` and a `WWW-Authenticate`
-    challenge. Its time counts toward
+    opened, so a denied call still gets its `403` (or its `permission_denied` result, where
+    [denials are tool errors](auth.md#denial-as-a-tool-error)). Its time counts toward
     [`DISPATCH_TIMEOUT`](performance.md#what-the-deadline-covers), past which the
-    stream carries the `timeout` result. A call refused before any check is asked,
+    stream carries the `timeout` result. A denial made after the stream opens, such as
+    a `PermissionDenied` the service raises, arrives in the stream as `-32006` (or as the
+    `permission_denied` result where opted in). A call refused before any check is asked,
     for `arguments` that are not an object or a task it cannot have, opens no
     stream and gets the answer a call without a `progressToken` gets. That stack is the tool's
     `scopes=` gate and the spec's own checks, through the kernel's `check_call`. The admission it makes is
@@ -2933,7 +2935,8 @@ The MCP package owns its transport and hands each spec to the kernel's
 5. Ask the spec's own checks, through the kernel, of the token's principal
    and the call context, before any rate limit is charged. A refused caller is
    `-32006` "Insufficient permission", uncharged, and is not told which
-   argument it left out
+   argument it left out; where [denials are tool errors](auth.md#denial-as-a-tool-error),
+   a refusal after the scopes gate is instead a `permission_denied` result
    ([How a tool is called](#how-a-tool-is-called)).
 6. Charge the tool's rate limits.
 7. `dispatch(spec, principal=..., arguments=..., pool_seeds=..., call_context=...,
@@ -2947,7 +2950,8 @@ The MCP package owns its transport and hands each spec to the kernel's
 
     | The kernel raises | The caller gets |
     | --- | --- |
-    | `NotPermitted`, `PrincipalUnavailable` | JSON-RPC `-32006` "Insufficient permission" |
+    | `NotPermitted` | JSON-RPC `-32006` "Insufficient permission", or an `isError` result of type `permission_denied` where [denials are tool errors](auth.md#denial-as-a-tool-error) |
+    | `PrincipalUnavailable` | JSON-RPC `-32006` "Insufficient permission" |
     | `InvalidArguments`, `ServiceValidationError`, a bare `DispatchError` | an `isError` result of type `validation_error` |
     | `AdditionalInputRequired` | MRTR's `input_required` ([elicitation](#asking-the-user-elicitation)) |
     | any other `ServiceError` | an `isError` result of type `service_error` |

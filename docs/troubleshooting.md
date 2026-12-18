@@ -229,9 +229,11 @@ naming it in the server's [`exception_map=`](concepts.md#exception-map), which t
 this `500` into a tool result of the project's own.
 
 A `PermissionDenied` raised inside the call is the exception: it is a refusal,
-not a server fault, so it is answered `-32006` under `403` with the
-`WWW-Authenticate` challenge, exactly like a permission check that answered
-no, and nothing is logged at `ERROR`.
+not a server fault, so it is answered `-32006` under `403`, exactly like a
+permission check that answered no, and nothing is logged at `ERROR`. The `403` carries no
+`WWW-Authenticate` challenge, since no scope could change the answer; a server that
+[answers denials as tool errors](auth.md#denial-as-a-tool-error) gives a `permission_denied`
+result instead.
 
 Only Django's `PermissionDenied` is a refusal. An exception that merely carries a
 403, such as an upstream service's `Forbidden` error, is a server fault: it is

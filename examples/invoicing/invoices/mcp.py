@@ -24,6 +24,7 @@ from django_service_specs import (
     FormValidator,
     Parameter,
     Parameters,
+    PermissionCheck,
     SelectorKind,
     SelectorSpec,
     ServerArguments,
@@ -64,6 +65,7 @@ from invoices.services import (
     mark_invoice_sent,
     reprice_invoices,
     set_invoice_amount,
+    void_invoice,
     write_off_invoice,
 )
 from invoices.shapes import InvoiceOutput, OutstandingTotal, RepriceRow
@@ -87,6 +89,18 @@ BY_NUMBER = SelectorSpec(
 )
 
 INVOICE = DataclassPresenter(InvoiceOutput)
+
+
+class VoidRule(PermissionCheck):
+    """Anyone may void an unsent invoice; a sent one only a caller who sees the amounts."""
+
+    message = "Only a caller holding invoices:amounts may void a sent invoice."
+
+    def has_permission(self, principal, spec):
+        return True
+
+    def has_object_permission(self, principal, spec, target, *, call_context):
+        return not target.sent or call_context.get("sees_amounts", False)
 
 
 def _invoice_already_sent(exc: Exception) -> ToolResult:
@@ -252,6 +266,22 @@ def build_server() -> MCPServer:
         ),
         name="invoices.write_off",
         description="Delete the invoice with the given number, saying why.",
+    )
+
+    server.register_tool(
+        ServiceSpec(
+            service=void_invoice,
+            instance_selector_spec=BY_NUMBER,
+            presenter=INVOICE,
+            allow_none=True,
+            # A refusal that depends on the row, not on a scope the token could
+            # gain. ``DENIALS_AS_TOOL_ERRORS`` (invoicing/settings.py) answers it
+            # as a ``permission_denied`` result carrying this check's message,
+            # which the model reads, rather than a 403 a client takes for auth.
+            permissions=[VoidRule()],
+        ),
+        name="invoices.void",
+        description="Void (delete) an invoice by number. A sent one needs invoices:amounts.",
     )
 
     # ----- Selector tools (reads) -----

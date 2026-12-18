@@ -159,6 +159,12 @@ class MCPConfig:
     default: the schemas are then the same for everyone, and an argument declared to some
     callers only is described as to no caller."""
 
+    denials_as_tool_errors: bool = False
+    """Whether a ``tools/call`` refused after its ``scopes`` check is answered as an
+    ``isError`` result of type ``permission_denied``, carrying the refusal's own message,
+    rather than ``-32006`` under a ``403``. Off by default; a tool's own
+    ``denials_as_tool_errors=`` wins."""
+
     @property
     def modern_protocol_versions(self) -> tuple[str, ...]:
         """The configured versions that carry per-request metadata."""

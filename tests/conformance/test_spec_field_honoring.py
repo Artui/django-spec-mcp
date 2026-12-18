@@ -17,4 +17,4 @@ def test_spec_permissions_deny_anonymous_user(jsonrpc, initialized_session: str)
     body = response.json()
     assert "error" in body
     assert body["error"]["code"] == -32006
-    assert "scope=" not in response["WWW-Authenticate"]
+    assert "WWW-Authenticate" not in response

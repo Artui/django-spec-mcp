@@ -16,7 +16,9 @@ from django_service_specs import (
     DataclassValidator,
     DispatchError,
     InvalidArguments,
+    NotPermitted,
     PermissionCheck,
+    PrincipalUnavailable,
     SelectorKind,
     SelectorSpec,
     ServiceError,
@@ -27,7 +29,13 @@ from django_service_specs import (
 )
 
 from django_spec_mcp import MCPServer
+from django_spec_mcp.config.build_mcp_config import build_mcp_config
+from django_spec_mcp.handlers.answer_kernel_refusal import answer_kernel_refusal
 from django_spec_mcp.handlers.kernel_refusals import KERNEL_REFUSALS
+from django_spec_mcp.handlers.types.kernel_refusal_scene import KernelRefusalScene
+from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
+from django_spec_mcp.protocol.types.tool_result import ToolResult
+from django_spec_mcp.schema.types.agent_conventions import AgentConventions
 from tests.kernel_client import KernelClient
 from tests.testapp.kernel_shapes import InvoiceInput
 from tests.testapp.mcp import build_kernel_server
@@ -284,3 +292,46 @@ def test_a_service_refusal_is_answered_with_its_wire_body(
 ) -> None:
     """``expected`` is what a tool whose service raises ``exc`` serves."""
     assert kernel.call(name) == expected
+
+
+def _scene(*, denials_as_tool_errors: bool) -> KernelRefusalScene:
+    return KernelRefusalScene(
+        arguments={},
+        config=build_mcp_config(),
+        conventions=AgentConventions(),
+        denials_as_tool_errors=denials_as_tool_errors,
+    )
+
+
+@pytest.mark.parametrize(
+    ("message", "said"),
+    [
+        ("Closed for the day", "Closed for the day"),
+        (None, NotPermitted.default_message),
+        ("", "Insufficient permission"),
+    ],
+    ids=["own", "none", "empty"],
+)
+def test_a_denial_is_the_permission_denied_result_where_the_scene_asks(
+    message: str | None, said: str
+) -> None:
+    answer = answer_kernel_refusal(NotPermitted(message), _scene(denials_as_tool_errors=True))
+
+    assert isinstance(answer, ToolResult) and answer.is_error is True, answer
+    text = answer.to_dict()["content"][0]["text"]
+    assert json.loads(text) == {"error": {"type": "permission_denied", "message": said}}
+
+
+def test_a_denial_is_insufficient_permission_where_the_scene_does_not_ask() -> None:
+    answer = answer_kernel_refusal(NotPermitted("Closed"), _scene(denials_as_tool_errors=False))
+
+    assert isinstance(answer, JsonRpcError), answer
+    assert answer.to_dict() == {"code": -32006, "message": "Insufficient permission"}
+
+
+@pytest.mark.parametrize("asks", [False, True], ids=["off", "on"])
+def test_a_deactivated_principal_is_insufficient_permission_on_any_scene(asks: bool) -> None:
+    answer = answer_kernel_refusal(PrincipalUnavailable(), _scene(denials_as_tool_errors=asks))
+
+    assert isinstance(answer, JsonRpcError), answer
+    assert answer.to_dict() == {"code": -32006, "message": "Insufficient permission"}

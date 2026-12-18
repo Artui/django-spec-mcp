@@ -54,4 +54,8 @@ SPEC_MCP: dict[str, object] = {
     # Each caller's ``tools/list`` shows the arguments its own call takes: the
     # intern is not offered the amount filters it would be refused.
     "PER_CALLER_TOOL_SCHEMAS": True,
+    # A refusal made after the scopes check (``invoices.void``'s ``VoidRule``)
+    # is a ``permission_denied`` tool result the model reads, not a ``403``.
+    # ``register_tool(denials_as_tool_errors=...)`` sets it for one tool.
+    "DENIALS_AS_TOOL_ERRORS": True,
 }
