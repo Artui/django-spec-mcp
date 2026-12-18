@@ -4,6 +4,7 @@ from typing import Any
 
 from django_service_specs import (
     DispatchError,
+    DispatchResult,
     FileResult,
     ServiceError,
     ServiceValidationError,
@@ -16,6 +17,7 @@ from django_spec_mcp._compat.acall import acall
 from django_spec_mcp.handlers.cut_result import cut_result
 from django_spec_mcp.handlers.kernel_utils import (
     KernelAdmission,
+    found_no_row,
     ran_under,
     resource_read_result,
     resource_refusal,
@@ -35,6 +37,9 @@ async def read_kernel_resource_async(
     context: MCPCallContext,
 ) -> dict[str, Any] | JsonRpcError:
     """Async sibling of ``read_kernel_resource``, through ``adispatch``."""
+    if found_no_row(admission):
+        missing = DispatchResult(kind="not_found")
+        return resource_read_result(binding, uri, missing, None, context)
     try:
         result = await adispatch(
             binding.spec,

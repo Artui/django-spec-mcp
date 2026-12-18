@@ -590,6 +590,21 @@ def test_a_scope_lost_before_the_worker_runs_is_refused_there(raised: Exception,
 # ---------- a resource names its scope in the URI ----------
 
 
+@pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])
+def test_a_resource_whose_build_finds_no_row_asks_it_once(is_async: bool) -> None:
+    world = _World(raises=Http404())
+    world.card()
+
+    answer = rpc(world.server, is_async, "resources/read", {"uri": "cards://1/7"})
+
+    assert answer["error"] == {
+        "code": -32602,
+        "message": "Resource not found: 'cards://1/7'",
+        "data": {"uri": "cards://1/7"},
+    }
+    assert len(world.asked) == 1
+
+
 def _watched(world: _World) -> Any:
     params = {"notifications": {"resourceSubscriptions": ["cards://1/7"]}}
     return rpc(world.server, True, "subscriptions/listen", params)

@@ -18,7 +18,8 @@ carries; releases up to 0.54.0 are in
   `build` at the run. This holds on both views, a streamed call and `call_tool` /
   `acall_tool`. A task-augmented call whose `build` finds no row is answered `not_found` at
   once and is not queued; it used to be queued and answered `not_found` by its worker. A
-  `ServiceNotFound` raised by a check is answered as before.
+  `resources/read` of a kernel resource asks it once too, and answers the same
+  resource-not-found error. A `ServiceNotFound` raised by a check is answered as before.
 - The `django-service-specs` floor is `>=0.47.0`, whose `ContextRowNotFound` names that case.
 
 ### Fixed

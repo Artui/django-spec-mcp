@@ -4,6 +4,7 @@ from typing import Any
 
 from django_service_specs import (
     DispatchError,
+    DispatchResult,
     ServiceError,
     ServiceValidationError,
     coerce_flat,
@@ -14,6 +15,7 @@ from django_service_specs import (
 from django_spec_mcp.handlers.cut_result import cut_result
 from django_spec_mcp.handlers.kernel_utils import (
     KernelAdmission,
+    found_no_row,
     ran_under,
     resource_read_result,
     resource_refusal,
@@ -33,6 +35,9 @@ def read_kernel_resource(
     context: MCPCallContext,
 ) -> dict[str, Any] | JsonRpcError:
     """Read a kernel resource through ``dispatch``, once the read's gates have answered."""
+    if found_no_row(admission):
+        missing = DispatchResult(kind="not_found")
+        return resource_read_result(binding, uri, missing, None, context)
     try:
         result = dispatch(
             binding.spec,
