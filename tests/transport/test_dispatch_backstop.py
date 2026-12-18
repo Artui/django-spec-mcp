@@ -559,7 +559,7 @@ def _assert_raised_denial(response: Any, caplog: pytest.LogCaptureFixture) -> No
     body = response.json()
     assert body["id"] == REQUEST_ID
     assert body["error"] == {"code": -32006, "message": "Insufficient permission"}
-    assert "WWW-Authenticate" in response
+    assert "WWW-Authenticate" not in response
     assert SECRET not in response.content.decode()
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
 

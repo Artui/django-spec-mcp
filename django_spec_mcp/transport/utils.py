@@ -82,13 +82,10 @@ def raised_denial_error() -> JsonRpcError:
     return JsonRpcError(JsonRpcErrorCode.FORBIDDEN, "Insufficient permission")
 
 
-def _insufficient_scope_challenge(result: JsonRpcError, backend: MCPAuthBackend) -> str:
-    """Build the ``WWW-Authenticate`` challenge for a permission denial."""
-    data: Any = result.data if isinstance(result.data, dict) else {}
-    scopes: list[str] | None = data.get("requiredScopes") or None
-    return backend.www_authenticate_challenge(
-        scopes=scopes, error="insufficient_scope" if scopes else None
-    )
+def _required_scopes(error: JsonRpcError) -> list[str]:
+    """The scopes a refusal names in ``data.requiredScopes``; none for any other."""
+    data: Any = error.data if isinstance(error.data, dict) else {}
+    return data.get("requiredScopes") or []
 
 
 def _modern_error_status(error: JsonRpcError) -> int:
@@ -290,10 +287,13 @@ def modern_header_refusal(
 def challenged_error_response(
     error: JsonRpcError, *, request_id: Any, status: int, backend: MCPAuthBackend
 ) -> JsonResponse:
-    """``error`` under ``status``; a ``403`` also carries the scope challenge."""
+    """``error`` under ``status``; a ``403`` naming scopes also carries their challenge."""
     response = JsonResponse(JsonRpcResponse(id=request_id, error=error).to_dict(), status=status)
-    if status == 403:
-        response["WWW-Authenticate"] = _insufficient_scope_challenge(error, backend)
+    scopes = _required_scopes(error)
+    if status == 403 and scopes:
+        response["WWW-Authenticate"] = backend.www_authenticate_challenge(
+            scopes=scopes, error="insufficient_scope"
+        )
     return response
 
 

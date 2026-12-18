@@ -10,6 +10,7 @@ from django_service_specs import ProgressReporter
 from django_spec_mcp._compat.acall import acall
 from django_spec_mcp.handlers.kernel_utils import (
     AdmittedCall,
+    KernelAdmission,
     admit_kernel_tool_call,
     resolve_tool_call,
     tool_call_context,
@@ -27,7 +28,6 @@ from django_spec_mcp.handlers.utils import (
 )
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.transport.response_stream import build_response_stream
-from django_spec_mcp.types.json_rpc_error_code import JsonRpcErrorCode
 from django_spec_mcp.types.progress_token_meta_key import PROGRESS_TOKEN_META_KEY
 
 
@@ -51,8 +51,8 @@ def can_report_progress(params: dict[str, Any], context: MCPCallContext) -> bool
 
 def preflight_admission(
     method: str, params: Any, context: MCPCallContext
-) -> JsonRpcError | AdmittedCall | None:
-    """Run a tool's permission stack *before* deciding to stream, on the arguments it runs with."""
+) -> JsonRpcError | dict[str, Any] | AdmittedCall | None:
+    """A tool's permission stack asked before streaming; a refusal is its answer, never ``None``."""
     if method != "tools/call" or not isinstance(params, dict):
         return None
     target = resolve_tool_call(params, context)
@@ -67,14 +67,14 @@ def preflight_admission(
     prior = resolve_call_input(binding, params, laid, context)
     merged = apply_tool_server_arguments(binding, prior.arguments, dispatch_context=dispatched)
     admission = admit_kernel_tool_call(binding, merged, context, dispatched)
-    if isinstance(admission, JsonRpcError):
-        return JsonRpcError(JsonRpcErrorCode.FORBIDDEN, "Insufficient permission")
+    if not isinstance(admission, KernelAdmission):
+        return admission
     return AdmittedCall(prior=prior, arguments=merged, admission=admission)
 
 
 async def preflight_in_time(
     params: dict[str, Any], context: MCPCallContext
-) -> JsonRpcError | AdmittedCall | None:
+) -> JsonRpcError | dict[str, Any] | AdmittedCall | None:
     """``preflight_admission`` in a thread, an inline call's within the tool's own deadline."""
     binding: Any = context.tools.get(params["name"])
     asked = acall(preflight_admission, "tools/call", params, context)

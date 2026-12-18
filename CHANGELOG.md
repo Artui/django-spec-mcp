@@ -11,6 +11,21 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Added
+
+- **A denial can be a tool error.** `SPEC_MCP["DENIALS_AS_TOOL_ERRORS"]` (off by default),
+  `build_mcp_config(denials_as_tool_errors=)` and `register_tool(denials_as_tool_errors=)`,
+  where the tool's own word wins. On, a `tools/call` refused after its `scopes` check is
+  answered with HTTP 200 and an `isError` result, `{"error": {"type": "permission_denied",
+  "message": ...}}`, so a model can tell its user why and go on where `-32006` ends the
+  attempt. That covers the spec's checks at any stage, its grant and seeds,
+  `ContextArguments.build`, preconditions and Django's `PermissionDenied` raised in the call,
+  on both views, a streamed call, a retry carrying answers and a task's admission. The message
+  is the refusal's own, else `"Insufficient permission"`, and the project chooses what it
+  reveals: a target check's message reaches a caller who may not read the row. `call_tool`
+  and `acall_tool` return the result too. A missing scope, a deactivated principal, and a
+  resource read, prompt or completion keep `-32006`. Off, a denial is answered as before.
+
 ### Changed
 
 - **A call whose `ContextArguments.build` finds no row asks it once.** The answer is the tool's
@@ -23,6 +38,10 @@ carries; releases up to 0.54.0 are in
 
 ### Fixed
 
+- **A `403` that names no scope carries no `WWW-Authenticate`.** A denial by a spec's check,
+  a prompt's or a view's sent a bare `Bearer` challenge, which asks the client for a
+  credential that would not change the answer. A missing scope keeps its
+  `insufficient_scope` challenge.
 - **A malformed `raw_values` beside a row `build` cannot find answers `not_found`**, where it
   answered `service_error` with the message `Not found.`. The service ran in neither case.
 

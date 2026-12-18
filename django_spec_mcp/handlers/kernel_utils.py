@@ -56,6 +56,7 @@ from django_spec_mcp.elicitation.types.resolved_input import ResolvedInput
 from django_spec_mcp.handlers.answer_kernel_refusal import answer_kernel_refusal
 from django_spec_mcp.handlers.answer_mapped_exception import answer_mapped_exception
 from django_spec_mcp.handlers.cut_result import cut_result
+from django_spec_mcp.handlers.denial_result import denial_result
 from django_spec_mcp.handlers.exception_handler_for import exception_handler_for
 from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.context import MCPCallContext
@@ -552,9 +553,15 @@ def admit_kernel_tool_call(
     arguments: dict[str, Any],
     context: MCPCallContext,
     dispatch_context: dict[str, Any],
-) -> KernelAdmission | JsonRpcError:
+) -> KernelAdmission | JsonRpcError | dict[str, Any]:
     """``admit_kernel_call`` for a ``tools/call`` over the wire, a denial as its answer."""
     dispatched, _page = page_request(binding, arguments, context.config)
+    scene = KernelRefusalScene(
+        arguments=arguments,
+        config=context.config,
+        conventions=context.conventions,
+        denials_as_tool_errors=denies_as_tool_errors(binding, context.config),
+    )
     try:
         return admit_kernel_call(
             binding,
@@ -567,12 +574,26 @@ def admit_kernel_tool_call(
             exception_map=context.exception_map,
         )
     except _DENIALS as exc:
-        return resource_refusal(
-            exc,
-            KernelRefusalScene(
-                arguments=arguments, config=context.config, conventions=context.conventions
-            ),
-        )
+        return on_the_wire(answer_kernel_refusal(exc, scene))
+    except PermissionDenied as exc:
+        denied = denial_as_tool_error(exc, binding, context.config)
+        if denied is None:
+            raise
+        return denied.to_dict()
+
+
+def denies_as_tool_errors(binding: KernelToolBinding, config: MCPConfig) -> bool:
+    """Whether ``binding`` answers a denial after its scopes as a result, else the server does."""
+    return bool(resolve_bound(binding.denials_as_tool_errors, config.denials_as_tool_errors))
+
+
+def denial_as_tool_error(
+    exc: Exception, binding: KernelToolBinding, config: MCPConfig
+) -> ToolResult | None:
+    """Django's ``PermissionDenied`` as the ``permission_denied`` result, on a tool answering so."""
+    if isinstance(exc, PermissionDenied) and denies_as_tool_errors(binding, config):
+        return denial_result(exc)
+    return None
 
 
 def admit_kernel_read(
@@ -956,6 +977,7 @@ def tool_refusal_scene(
             prior, context, admitted_arguments(binding, context.pool_seeds, dispatch_context)
         ),
         span=otel_span,
+        denials_as_tool_errors=denies_as_tool_errors(binding, context.config),
     )
 
 
@@ -1001,6 +1023,8 @@ __all__ = [
     "caller_context",
     "carry_token",
     "copy_request",
+    "denial_as_tool_error",
+    "denies_as_tool_errors",
     "gate_in_time",
     "invalid_arguments_error",
     "not_found_result",

@@ -172,7 +172,7 @@ def test_a_denied_resource_read_keeps_its_403_even_with_a_progress_token(
             },
         )
     assert response.status_code == 403
-    assert "WWW-Authenticate" in response.headers
+    assert ("WWW-Authenticate" in response.headers) is (uri == "scoped://thing")
     assert response.headers["Content-Type"] != "text/event-stream"
     assert json.loads(response.content)["error"]["code"] == -32006
 
