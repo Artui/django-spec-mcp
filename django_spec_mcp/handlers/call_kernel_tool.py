@@ -18,6 +18,8 @@ from django_spec_mcp.handlers.kernel_utils import (
     bound_unpaginated_rows,
     call_context,
     copy_request,
+    denial_as_tool_error,
+    denies_as_tool_errors,
     found_no_row,
     not_found_result,
     page_request,
@@ -97,11 +99,18 @@ def call_kernel_tool(
         handler = exception_handler_for(exc, exception_map)
         if handler is not None:
             return answer_mapped_exception(handler, exc, config=config)
+        denied = denial_as_tool_error(exc, binding, config)
+        if denied is not None:
+            return denied
         if not isinstance(exc, DispatchError | ServiceError):
             raise
-        answer = answer_kernel_refusal(
-            exc, KernelRefusalScene(arguments=arguments, config=config, conventions=conventions)
+        scene = KernelRefusalScene(
+            arguments=arguments,
+            config=config,
+            conventions=conventions,
+            denials_as_tool_errors=denies_as_tool_errors(binding, config),
         )
+        answer = answer_kernel_refusal(exc, scene)
         if not isinstance(answer, ToolResult):
             raise
         return answer

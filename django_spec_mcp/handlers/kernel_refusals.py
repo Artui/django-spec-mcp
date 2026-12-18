@@ -15,6 +15,7 @@ from django_service_specs import (
     ServiceValidationError,
 )
 
+from django_spec_mcp.handlers.denial_result import denial_result
 from django_spec_mcp.handlers.input_dispatch import ask_for_input
 from django_spec_mcp.handlers.types.kernel_refusal_scene import KernelRefusalScene
 from django_spec_mcp.handlers.utils import (
@@ -36,10 +37,15 @@ KernelRefusalAnswer = Callable[
 ]
 
 
-def _insufficient_permission(
-    exc: NotPermitted | PrincipalUnavailable, scene: KernelRefusalScene
-) -> JsonRpcError:
-    """``-32006`` with no ``data``: a refusal from inside dispatch names no scope."""
+def _not_permitted(exc: NotPermitted, scene: KernelRefusalScene) -> ToolResult | JsonRpcError:
+    """``-32006`` naming no scope, or the ``permission_denied`` result where the tool asks so."""
+    if scene.denials_as_tool_errors:
+        return denial_result(exc)
+    return forbidden([])
+
+
+def _principal_unavailable(exc: PrincipalUnavailable, scene: KernelRefusalScene) -> JsonRpcError:
+    """``-32006`` naming no scope, whatever the tool asks: the caller cannot act at all."""
     return forbidden([])
 
 
@@ -102,8 +108,8 @@ KERNEL_REFUSALS: Mapping[type[BaseException], KernelRefusalAnswer] = MappingProx
         # asserts its own answer and that it is not the answer of the row below
         # it, which is the answer the refusal falls to with its row deleted:
         # tests/handlers/test_kernel_refusals.py names one per row.
-        NotPermitted: _insufficient_permission,
-        PrincipalUnavailable: _insufficient_permission,
+        NotPermitted: _not_permitted,
+        PrincipalUnavailable: _principal_unavailable,
         InvalidArguments: _invalid_arguments,
         DispatchError: _dispatch_refused,
         # Ahead of ``ServiceError``, which would otherwise answer it.
@@ -117,7 +123,9 @@ KERNEL_REFUSALS: Mapping[type[BaseException], KernelRefusalAnswer] = MappingProx
 )
 """How the kernel path answers each refusal ``dispatch`` raises, in order.
 
-``-32006`` for a denied or deactivated principal, the validation ``isError`` for
+``-32006`` for a denied or deactivated principal (a denial is the ``permission_denied``
+``isError`` instead on a tool answering denials as tool errors, a deactivated principal
+never is), the validation ``isError`` for
 refused input, MRTR's ``input_required`` for a service asking for more, and the
 service ``isError`` for any other ``ServiceError``. The kernel's
 ``unanswered_refusals`` holds the map total from the suite."""

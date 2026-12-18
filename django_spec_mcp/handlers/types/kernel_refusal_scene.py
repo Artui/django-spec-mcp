@@ -17,6 +17,7 @@ class KernelRefusalScene:
     conventions: AgentConventions
     input_round: KernelInputRound | None = None
     span: Any = None
+    denials_as_tool_errors: bool = False
 
 
 __all__ = ["KernelRefusalScene"]

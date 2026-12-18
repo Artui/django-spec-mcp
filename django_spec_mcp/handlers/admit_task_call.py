@@ -39,7 +39,7 @@ def admit_task_call(
         return forbidden(required_scopes), arguments
 
     prior: ResolvedInput | None = None
-    admission: KernelAdmission | JsonRpcError
+    admission: KernelAdmission | JsonRpcError | dict[str, Any]
     if admitted is not None:
         prior, arguments, admission = admitted.prior, admitted.arguments, admitted.admission
     else:
@@ -50,7 +50,7 @@ def admit_task_call(
                 binding, prior.arguments, dispatch_context=dispatched
             )
         admission = admit_kernel_tool_call(binding, arguments, context, dispatched)
-        if isinstance(admission, JsonRpcError):
+        if not isinstance(admission, KernelAdmission):
             return admission, arguments
 
     retry_after: int | None = consume_rate_limits(

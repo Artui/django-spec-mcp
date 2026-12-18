@@ -116,7 +116,7 @@ async def _dispatch_tool_call_async(
             return forbidden(required_scopes), arguments_raw
 
         prior: ResolvedInput
-        admission: KernelAdmission | JsonRpcError
+        admission: KernelAdmission | JsonRpcError | dict[str, Any]
         if admitted is not None:
             prior = admitted.prior
             admission = admitted.admission
@@ -129,7 +129,7 @@ async def _dispatch_tool_call_async(
             admission = await acall(
                 admit_kernel_tool_call, binding, arguments_raw, context, dispatched
             )
-        if isinstance(admission, JsonRpcError):
+        if not isinstance(admission, KernelAdmission):
             return admission, arguments_raw
 
         retry_after: int | None = await acall(

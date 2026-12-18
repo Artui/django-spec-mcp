@@ -31,7 +31,9 @@ The transport flow on every request:
    own HTML 403 or 404, and anything else is a 500. From here on
    `request.user` and `request.auser()` are the token's principal.
 3. The binding's scope gate and its spec's permissions are asked; a denial →
-   403, with any required scopes surfaced in the challenge.
+   403. A missing scope is named in the challenge; any other denial sends none,
+   or is a `permission_denied` result on a tool that
+   [answers denials as tool errors](#denial-as-a-tool-error).
 4. Handler dispatched.
 
 ## `AllowAnyBackend` (dev only)
@@ -267,8 +269,9 @@ server.register_tool(
 ```
 
 A check refusing the caller is answered `-32006` "Insufficient permission"
-with HTTP 403. The challenge names no `scope`, because no scope the client could
-obtain would change the answer.
+with HTTP 403 and no `WWW-Authenticate`: a challenge asks the client for a scope,
+and no scope it could obtain would change the answer. A tool can answer it as a
+result instead, below.
 
 **A check that depends on the token** rather than the user, a claim say, asks
 for the call's context by declaring a keyword `call_context`. Over HTTP its
@@ -318,6 +321,47 @@ The scope gate is a transport check, beside the spec's permissions rather than
 in place of them: on a tool or resource it never satisfies
 `REQUIRE_TOOL_PERMISSIONS`, which reads the spec's own `permissions`. A prompt
 has no spec, so there either guard counts.
+
+### A denial as a tool error { #denial-as-a-tool-error }
+
+A `-32006` ends the attempt: a client reads it as a protocol fault, and its model never
+learns why. A project whose model should tell its user why, and carry on with something
+else, turns on `SPEC_MCP["DENIALS_AS_TOOL_ERRORS"]` (or `build_mcp_config(
+denials_as_tool_errors=True)` for one server), or passes `denials_as_tool_errors=True` to
+`register_tool` for one tool. The tool's own word wins either way: `False` keeps a tool on
+`-32006` on a server that turned it on, and the keyword is taken from `register_tools`'
+`overrides=` too.
+
+On such a tool, every refusal after the scope gate is answered with HTTP 200 and an
+`isError` result:
+
+```json
+{"error": {"type": "permission_denied", "message": "Writes are off for this group."}}
+```
+
+That covers the spec's checks at any stage (the class-level check, the target, the
+scope), its grant and seeds, a `PermissionDenied` or `NotPermitted` its
+[`ContextArguments.build`](concepts.md#context-arguments) raises, its preconditions, and
+Django's `PermissionDenied` raised anywhere in the call. It holds on a plain call, a
+streamed one, a retry carrying answers, and a call refused at its admission as a task, where
+no task is created. A refusal answered so is not charged to the rate limit, as before.
+`call_tool` and `acall_tool` return the same result; with the option off, `call_tool`
+raises the refusal and `acall_tool` returns the `-32006` error, as before.
+
+The message is the refusal's own: a check's `message`, the text a `NotPermitted` or a
+`PermissionDenied` was raised with, the kernel's default sentence for a `NotPermitted`
+raised with none; an empty one is `"Insufficient permission"`. **The project chooses
+what a message reveals.** `-32006` carries none of it; this result hands it to the caller
+and its model. A row that does not exist is still the tool's `not_found` result, so the
+answer tells no more about whether a row exists than `-32006` does. But a target check is
+asked only of a row that was found, so its message reaches a caller who may not read that
+row: a project that cares keeps target checks' messages generic, and the same goes for a
+precondition or a raised denial whose text is computed from the row.
+
+What stays `-32006`: a token missing a declared scope (with its `insufficient_scope`
+challenge, since the client can act on it), a deactivated principal, and a resource read,
+a prompt or a completion, which have no `isError` result. `exception_map=` still cannot
+answer a denial: only this option reshapes one.
 
 ### Prompts and interactive views
 
@@ -407,7 +451,7 @@ spec's [`context_arguments`](concepts.md#context-arguments) build.
 
 ### Tools a caller may not know of
 
-A refused call answers `-32006`, which says the tool is there. Where its name is already
+A refused call answers `-32006`, or a `permission_denied` result, which says the tool is there. Where its name is already
 too much, the server's [`tool_gate=`](concepts.md#tool-gate) takes the tool out of every
 listing for that caller and answers a call of it as an unknown name, before any check here
 is asked.
@@ -572,5 +616,5 @@ Inspector reads the protected-resource metadata, hits your authorization server'
 | 404 at `/.well-known/oauth-protected-resource/<path>` | The root URLconf does not add `*server.well_known_urls()`, or the backend's `resource` path is not the one the client built the URL from. A trailing slash on the client's URL is not the cause: both forms answer. |
 | Token verifies but every call is still 401 | The backend's audience comparison fails: the token's audience is not the server's own resource URL (or the token carries none). |
 | 403 with `error="insufficient_scope"` and `scope=` in the challenge | Token authenticated, missing one of the per-binding scopes. The body also carries JSON-RPC `-32006` with `data.requiredScopes`. |
-| 403 with no `scope=` | A spec's permission check refused the caller, or a prompt's or view's own check. RFC 6750 defines no error code for that case, so the challenge advertises nothing rather than a scope the client cannot obtain. |
+| 403 with no `WWW-Authenticate` | A spec's permission check refused the caller, or a prompt's or view's own check. RFC 6750 defines no error code for that case, and no scope the client could obtain would change the answer, so no challenge is sent. |
 | 403 with `INVALID_REQUEST` (`-32600`) in the body | Not a permission failure — `Origin` rejection. |

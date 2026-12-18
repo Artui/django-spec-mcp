@@ -314,8 +314,8 @@ async def test_the_async_modern_path_matches_the_sync_one() -> None:
 
 
 @pytest.mark.django_db(transaction=True)
-async def test_a_modern_permission_denial_is_403_with_a_challenge_async() -> None:
-    """The status and the challenge survive the era change."""
+async def test_a_modern_permission_denial_is_403_with_no_challenge_async() -> None:
+    """The status survives the era change, and a denial naming no scope sends no challenge."""
     from tests.conformance.mcp import build_conformance_server
     from tests.testapp.urlconf_for import urlconf_for
 
@@ -343,7 +343,7 @@ async def test_a_modern_permission_denial_is_403_with_a_challenge_async() -> Non
             },
         )
     assert response.status_code == 403, response.content
-    assert response.headers["WWW-Authenticate"].startswith("Bearer")
+    assert "WWW-Authenticate" not in response.headers
 
 
 def test_a_broken_meta_reads_as_legacy() -> None:

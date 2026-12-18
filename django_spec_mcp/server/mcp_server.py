@@ -368,6 +368,7 @@ class MCPServer:
         include_total: bool | UnsetType = UNSET,
         max_result_bytes: int | None | UnsetType = UNSET,
         dispatch_timeout: float | None | UnsetType = UNSET,
+        denials_as_tool_errors: bool | UnsetType = UNSET,
         always_listed: bool = False,
         rate_limits: list[Any] | None = None,
         scopes: str | Sequence[str] | None = None,
@@ -457,6 +458,15 @@ class MCPServer:
         ``DispatchError`` as the ``validation_error`` result, an
         ``AdditionalInputRequired`` as MRTR's ``input_required``, and any other
         ``ServiceError`` as the ``service_error`` result.
+
+        ``denials_as_tool_errors=True`` answers every refusal after the ``scopes``
+        check (the spec's checks at any stage, its grant and seeds, its
+        ``ContextArguments.build``, its preconditions, and Django's ``PermissionDenied``
+        raised in the call) as an ``isError`` result, ``{"error": {"type":
+        "permission_denied", "message": ...}}``, with the refusal's own message, else
+        ``"Insufficient permission"``, so a model can tell its user why and go on. A
+        ``scopes`` refusal and a deactivated principal stay ``-32006``. ``UNSET`` defers
+        to ``DENIALS_AS_TOOL_ERRORS``.
         """
         binding = self._kernel_tool_binding(
             spec,
@@ -481,6 +491,7 @@ class MCPServer:
             include_total=include_total,
             max_result_bytes=max_result_bytes,
             dispatch_timeout=dispatch_timeout,
+            denials_as_tool_errors=denials_as_tool_errors,
             always_listed=always_listed,
             rate_limits=rate_limits,
             scopes=scopes,
@@ -515,6 +526,7 @@ class MCPServer:
         include_total: bool | UnsetType = UNSET,
         max_result_bytes: int | None | UnsetType = UNSET,
         dispatch_timeout: float | None | UnsetType = UNSET,
+        denials_as_tool_errors: bool | UnsetType = UNSET,
         always_listed: bool = False,
         rate_limits: list[Any] | None = None,
         scopes: str | Sequence[str] | None = None,
@@ -533,7 +545,7 @@ class MCPServer:
             include_structured_content=include_structured_content,
             default_structured_content=self._config.include_structured_content,
         )
-        binding = kernel_spec_to_tool(
+        built = kernel_spec_to_tool(
             spec,
             name=name,
             description=description,
@@ -561,6 +573,7 @@ class MCPServer:
             unknown_arguments=unknown_arguments,
             server_arguments=server_arguments,
         )
+        binding = replace(built, denials_as_tool_errors=denials_as_tool_errors)
         with _named(f"MCP tool {binding.name!r}"):
             _ = binding.audience_projection
         bound = frozenset(binding.server_arguments.values)
@@ -670,9 +683,11 @@ class MCPServer:
         ``list_tools``.
 
         A refusal the wire answers ``-32006`` (``NotPermitted``,
-        ``PrincipalUnavailable``) is raised for the caller to map to its own
-        wire; every other refusal comes back as the ``isError`` result the wire
-        serves.
+        ``PrincipalUnavailable``, Django's ``PermissionDenied``) is raised for the
+        caller to map to its own wire; every other refusal comes back as the
+        ``isError`` result the wire serves. A tool answering denials as tool errors
+        (``denials_as_tool_errors``) returns its ``permission_denied`` result instead,
+        as the wire does; a deactivated principal is still raised.
 
         ``request`` is the caller's own Django request when there is one, and
         the call never writes its user to it: the spec is handed a copy whose
@@ -842,7 +857,8 @@ class MCPServer:
         ``dict`` carrying ``content`` / ``structuredContent`` / ``isError``), or a
         [`JsonRpcError`][django_spec_mcp.protocol.types.json_rpc_error.JsonRpcError]
         for a protocol fault (unknown tool, malformed ``arguments`` shape, denied
-        permission).
+        permission). A tool answering denials as tool errors (``denials_as_tool_errors``)
+        returns its ``permission_denied`` result for a refusal after the ``scopes`` gate.
 
         ``request`` is the originating Django request when there is one, handled
         as ``call_tool`` handles it: the call works on a copy bearing ``user``
