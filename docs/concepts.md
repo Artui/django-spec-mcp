@@ -2118,8 +2118,8 @@ rather than to a stream, and the client polls for them.
     permission denial found inside could only ride as an in-stream error inside
     a `200` — losing the `403` the authorization spec makes normative. The
     permission stack therefore runs once at the transport before the stream is
-    opened, so a denied call still gets `403` and a `WWW-Authenticate`
-    challenge. Its time counts toward
+    opened, so a denied call still gets its `403` (or its `permission_denied` result, where
+    [denials are tool errors](auth.md#denial-as-a-tool-error)). Its time counts toward
     [`DISPATCH_TIMEOUT`](performance.md#what-the-deadline-covers), past which the
     stream carries the `timeout` result. A call refused before any check is asked,
     for `arguments` that are not an object or a task it cannot have, opens no
@@ -2933,7 +2933,8 @@ The MCP package owns its transport and hands each spec to the kernel's
 5. Ask the spec's own checks, through the kernel, of the token's principal
    and the call context, before any rate limit is charged. A refused caller is
    `-32006` "Insufficient permission", uncharged, and is not told which
-   argument it left out
+   argument it left out; where [denials are tool errors](auth.md#denial-as-a-tool-error),
+   a refusal after the scopes gate is instead a `permission_denied` result
    ([How a tool is called](#how-a-tool-is-called)).
 6. Charge the tool's rate limits.
 7. `dispatch(spec, principal=..., arguments=..., pool_seeds=..., call_context=...,
@@ -2947,7 +2948,8 @@ The MCP package owns its transport and hands each spec to the kernel's
 
     | The kernel raises | The caller gets |
     | --- | --- |
-    | `NotPermitted`, `PrincipalUnavailable` | JSON-RPC `-32006` "Insufficient permission" |
+    | `NotPermitted` | JSON-RPC `-32006` "Insufficient permission", or an `isError` result of type `permission_denied` where [denials are tool errors](auth.md#denial-as-a-tool-error) |
+    | `PrincipalUnavailable` | JSON-RPC `-32006` "Insufficient permission" |
     | `InvalidArguments`, `ServiceValidationError`, a bare `DispatchError` | an `isError` result of type `validation_error` |
     | `AdditionalInputRequired` | MRTR's `input_required` ([elicitation](#asking-the-user-elicitation)) |
     | any other `ServiceError` | an `isError` result of type `service_error` |
