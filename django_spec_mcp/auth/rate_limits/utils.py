@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from typing import Any
 
 from django.http import HttpRequest
@@ -10,9 +11,9 @@ from django_spec_mcp.auth.types.token_info import TokenInfo
 
 
 def default_key(request: HttpRequest, token: TokenInfo) -> str:
-    """The bucket dimension limiters default to: the user or people, else the remote address."""
+    """The user, else the remote address; several people are digested to fit a memcached key."""
     if isinstance(token.user, (ActingFor, Impersonating)):
-        return principal_for_token(token)
+        return f"people:{hashlib.sha256(principal_for_token(token).encode()).hexdigest()}"
     user_id: Any = getattr(token.user, "id", None)
     if user_id is not None:
         return f"u:{user_id}"

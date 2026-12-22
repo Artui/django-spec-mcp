@@ -33,10 +33,11 @@ carries; releases up to 0.54.0 are in
   every method. Sessions, tasks, watched tasks and pending questions belong to all the
   people named, so neither one's own token reaches them. A task looks each person up again,
   asks the policy again, and ends `failed` when one is gone or refused; it takes only people
-  of `AUTH_USER_MODEL`. Such a caller has a rate-limit bucket of its own. No token exchange
-  ships, and a token with a plain user is answered as before. **Upgrade every worker before
-  a backend starts answering a pair or a chain:** a 0.24.0 worker handed such a task fails to
-  look the person up, or with a character `pk` runs it as anonymous with the pair's scopes.
+  of `AUTH_USER_MODEL`. Such a caller has a rate-limit bucket of its own, keyed on a
+  digest of everyone named. No token exchange ships, and a token with a plain user is
+  answered as before. **Upgrade every worker before a backend starts answering a pair or a
+  chain:** a 0.24.0 worker handed such a task fails to look the person up, or with a
+  character `pk` runs it as anonymous with the pair's scopes.
   See
   [A token that names two people](https://artui.github.io/django-spec-mcp/auth/#a-token-that-names-two-people).
 

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import re
 from typing import Any
+from uuid import UUID
 
 from django.contrib.auth.models import AnonymousUser, User
 from django.http import HttpRequest
@@ -34,3 +36,19 @@ def test_a_caller_naming_two_people_has_a_bucket_of_its_own() -> None:
         ActingFor((STAFF, CUSTOMER)),
     ]
     assert len({_bucket(caller) for caller in callers}) == len(callers)
+
+
+def test_the_bucket_of_many_people_is_short_however_long_their_keys_are() -> None:
+    people = [User(pk=UUID(int=number)) for number in range(1, 5)]
+    callers = [
+        ActingFor(people),
+        ActingFor(people[::-1]),
+        ActingFor(people[:2]),
+        Impersonating(people[0], people[1]),
+    ]
+
+    buckets = [_bucket(caller) for caller in callers]
+
+    assert all(re.fullmatch("people:[0-9a-f]{64}", bucket) for bucket in buckets), buckets
+    assert len(set(buckets)) == len(callers)
+    assert _bucket(ActingFor(people)) == buckets[0]
