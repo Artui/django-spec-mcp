@@ -75,7 +75,12 @@ pattern as services and selectors. `request` is the transport's Django
 is the token's principal, the same one `user` is, never a session cookie's
 user, and `AnonymousUser` when the token names no one. Read the arguments from
 the keyword arguments rather than the request: there is no `request.data`, and
-`request.GET` is the MCP endpoint's own query string.
+`request.GET` is the MCP endpoint's own query string. A callable that names `impersonator`
+is handed the person behind an
+[impersonated token](auth.md#a-token-that-names-two-people), and `None` on any other call.
+These names are the server's: an argument a client sends under one never reaches the
+callable, and `register_prompt` raises `ImproperlyConfigured` for a `PromptArgument` or a
+completer under one.
 
 ## Permissions and rate limits
 

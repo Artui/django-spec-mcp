@@ -5,9 +5,11 @@ from typing import Any
 
 from django.core.exceptions import ImproperlyConfigured
 from django_service_specs import (
+    AllOf,
     FilePresenter,
     PermissionCheck,
     SelectorSpec,
+    Unrestricted,
     UnsetType,
     check_permissions,
     file_output,
@@ -61,8 +63,18 @@ def scope_names(label: str, scopes: str | Sequence[str] | None) -> tuple[str, ..
 def binding_checks(
     label: str, permissions: Sequence[PermissionCheck] | None
 ) -> tuple[PermissionCheck, ...]:
-    """A prompt's or a view's ``permissions`` as it holds them."""
-    return check_permissions(permissions, label=label) or ()
+    """A prompt's or a view's ``permissions`` as it holds them, each one ``AllOf`` can ask."""
+    checks = check_permissions(permissions, label=label) or ()
+    for check in checks:
+        if isinstance(check, Unrestricted):
+            continue
+        try:
+            AllOf(check)
+        except ImproperlyConfigured as exc:
+            raise ImproperlyConfigured(
+                f"{label}: permissions holds a {type(check).__name__} that cannot be asked: {exc}"
+            ) from exc
+    return checks
 
 
 def file_presenter(label: str, spec: Any) -> FilePresenter | None:

@@ -68,8 +68,18 @@ A new path that skips one of these is a hole, and no check finds it.
 - **A `ServiceError`'s result: `service_error_result`** (`handlers/utils.py`), which adds the
   `code` of an `ActionUnavailable`. `build_error_tool_result` called directly drops it.
 - **Who a stored thing belongs to: `principal_for_token`**, for tasks, sessions, subscriptions
-  and elicitation state alike.
-- **A binding that is not a spec: `judge_binding`** asks its permissions and scopes.
+  and elicitation state alike. It keys an `Impersonating` and an `ActingFor` on every person.
+- **A binding that is not a spec: `judge_binding`** asks its permissions and scopes, of each link
+  of an `ActingFor` and of an `Impersonating`'s subject.
+- **A new way in: `impersonation_refusal`, before `seat` or `carry_token`.** The subject is on the
+  request from then on, so a hook would run as somebody the policy never admitted. The two views'
+  `_authenticate`, a task's `_worker_context`, `call_kernel_tool` and the server's in-process
+  `list_tools`, `unavailable_tools` and `acall_tool` ask it; `aread_resource` meets it in
+  `judge_binding`.
+- **Whom a task runs as: `carried_principal`**, read back by `build_worker_token`. The `pk` of a
+  pair is `None`, so a record holding that alone would run the task as `AnonymousUser`.
+- **A pool built by hand names `impersonator`** from `impersonator_of`, after what the client sent.
+  A prompt's and a completion's pool take it, `request` and `user` from `server_filled`.
 
 ## Checks asked outside a call
 

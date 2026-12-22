@@ -19,6 +19,7 @@ from django_service_specs import (
     RESERVED_POOL_SEEDS,
     UNSET,
     Affordance,
+    Impersonating,
     Parameters,
     PermissionCheck,
     PoolSeeds,
@@ -50,17 +51,20 @@ from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.handlers.call_kernel_tool import call_kernel_tool
+from django_spec_mcp.handlers.carry_token import carry_token
 from django_spec_mcp.handlers.copy_request import copy_request
 from django_spec_mcp.handlers.declares_operation_conditions import declares_operation_conditions
 from django_spec_mcp.handlers.handle_resources_read_async import handle_resources_read_async
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
 from django_spec_mcp.handlers.handle_tools_list import handle_tools_list
+from django_spec_mcp.handlers.impersonation_refusal import impersonation_refusal
 from django_spec_mcp.handlers.listable_tool_bindings import listable_tool_bindings
 from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
 from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.unavailable_tools import unavailable_tools
 from django_spec_mcp.handlers.unmappable_exceptions import UNMAPPABLE_EXCEPTIONS
+from django_spec_mcp.handlers.utils import forbidden
 from django_spec_mcp.output.resolve_structured_output import resolve_structured_output
 from django_spec_mcp.protocol.build_server_info import build_server_info
 from django_spec_mcp.protocol.types.icon import Icon
@@ -83,6 +87,7 @@ from django_spec_mcp.server.utils import (
     build_ui_tool_meta,
     check_completions_declared,
     check_list_pagination_declared,
+    check_no_server_filled_names,
     check_tool_description_present,
     check_tool_permissions_declared,
 )
@@ -748,6 +753,8 @@ class MCPServer:
         permission filter or an affordance condition that hits the DB raises
         ``SynchronousOnlyOperation`` from a sync call on the loop.
         """
+        if impersonation_refusal(user) is not None:
+            return forbidden([])
         params = {"cursor": cursor} if cursor is not None else None
         return handle_tools_list(
             params,
@@ -774,10 +781,12 @@ class MCPServer:
         event loop. The whole sync handler therefore runs in Django's
         thread-sensitive executor.
         """
-        params = {"cursor": cursor} if cursor is not None else None
-        context = self._call_context(user=user, request=request, scopes=scopes)
-        return await sync_to_async(handle_tools_list, thread_sensitive=True)(
-            params, context, include_unavailable=include_unavailable
+        return await sync_to_async(self.list_tools, thread_sensitive=True)(
+            cursor,
+            user=user,
+            request=request,
+            scopes=scopes,
+            include_unavailable=include_unavailable,
         )
 
     def unavailable_tools(
@@ -807,6 +816,8 @@ class MCPServer:
         Under an event loop use ``aunavailable_tools``; a condition or listing
         permission that queries raises ``SynchronousOnlyOperation`` from here.
         """
+        if impersonation_refusal(user) is not None:
+            return {}
         context = self._call_context(user=user, request=request, scopes=scopes)
         return unavailable_tools(listable_tool_bindings(context), context)
 
@@ -862,6 +873,11 @@ class MCPServer:
         ``scopes`` populate the synthetic token so a tool registered with
         ``scopes=`` is invokable in-process just as it is on the wire.
         """
+        if (
+            isinstance(user, Impersonating)
+            and await sync_to_async(impersonation_refusal)(user) is not None
+        ):
+            return forbidden([])
         params = {"name": name, "arguments": arguments or {}}
         return await handle_tools_call_async(
             params, self._call_context(user=user, request=request, scopes=scopes)
@@ -907,9 +923,9 @@ class MCPServer:
             copy_request(request, self._request_classes) if request is not None else HttpRequest()
         )
         if request is None:
-            http_request.user = user
             http_request.method = "POST"
-        return self._context(http_request, TokenInfo(user=user, scopes=tuple(scopes or ())))
+        token = TokenInfo(user=user, scopes=tuple(scopes or ()))
+        return self._context(carry_token(http_request, token), token)
 
     def run_task(self, task_id: str) -> None:
         """Execute a queued task. **This is what a worker calls.**
@@ -940,15 +956,24 @@ class MCPServer:
                 "to read. Pass task_executor= (which builds a default store) or an "
                 "explicit task_store= when constructing the server."
             )
-        _run_task(store, task_id, context_factory=self._worker_context)
+        _run_task(
+            store,
+            task_id,
+            context_factory=self._worker_context,
+            broker=self._subscription_broker,
+        )
 
     def _worker_context(self, record: TaskRecord) -> MCPCallContext:
-        """The context a task runs under, off the request path."""
+        """The context a task runs under; raises where the people it names may not run it."""
         http_request = HttpRequest()
         http_request.method = "POST"
         token: TokenInfo = build_worker_token(record)
-        http_request.user = token.user
-        return self._context(http_request, token, enforce_rate_limits=False, in_task_worker=True)
+        refused = impersonation_refusal(token.user)
+        if refused is not None:
+            raise refused
+        return self._context(
+            carry_token(http_request, token), token, enforce_rate_limits=False, in_task_worker=True
+        )
 
     def _context(
         self,
@@ -1328,9 +1353,9 @@ class MCPServer:
         [`PromptMessage`][django_spec_mcp.protocol.types.prompt_message.PromptMessage],
         or a coroutine yielding any of those — the dispatch layer normalises the result.
 
-        ``request`` and ``user`` are seeded **over** the client's arguments at
-        ``prompts/get``, so an argument named after one of them never reaches
-        ``render`` in the seed's place.
+        The server fills ``request``, ``user`` and ``impersonator``, over anything a
+        client sends, so a ``PromptArgument`` or a completer under one of those names
+        raises ``ImproperlyConfigured``.
 
         ``permissions`` are kernel ``PermissionCheck``s, the instances a spec
         carries: a prompt is not a spec, so each is asked
@@ -1364,9 +1389,9 @@ class MCPServer:
             always_listed=always_listed,
             completions=dict(completions or {}),
         )
-        check_completions_declared(
-            f"Prompt {name!r}", binding.completions, (arg.name for arg in binding.arguments)
-        )
+        declared = [arg.name for arg in binding.arguments]
+        check_no_server_filled_names(f"Prompt {name!r}", [*declared, *binding.completions])
+        check_completions_declared(f"Prompt {name!r}", binding.completions, declared)
         check_tool_permissions_declared(
             binding.name,
             guarded=bool(binding.permissions or binding.scopes),

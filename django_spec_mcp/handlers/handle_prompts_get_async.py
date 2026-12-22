@@ -8,6 +8,7 @@ from django_spec_mcp._compat.acall import acall
 from django_spec_mcp._compat.span import span
 from django_spec_mcp.handlers.carry_token import carry_token
 from django_spec_mcp.handlers.judge_binding import judge_binding
+from django_spec_mcp.handlers.server_filled import server_filled
 from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import (
     consume_rate_limits,
@@ -42,11 +43,7 @@ async def handle_prompts_get_async(
             return rate_limited(retry_after)
 
         request = carry_token(context.http_request, context.token)
-        pool: dict[str, Any] = {
-            **arguments_raw,
-            "request": request,
-            "user": request.user,
-        }
+        pool: dict[str, Any] = {**arguments_raw, **server_filled(request, context.token)}
         kwargs: dict[str, Any] = resolve_callable_kwargs(binding.render, pool)
         raw: Any = await acall(binding.render, **kwargs)
 

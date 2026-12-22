@@ -6,6 +6,7 @@ from typing import Any
 
 from django.core.exceptions import ImproperlyConfigured
 
+from django_spec_mcp.handlers.server_filled_names import SERVER_FILLED_NAMES
 from django_spec_mcp.registry.resource_registry import ResourceRegistry
 from django_spec_mcp.registry.types.ui_tool_meta import UIToolMeta
 from django_spec_mcp.types.ui_meta_key import UI_META_KEY
@@ -143,6 +144,16 @@ def build_ui_tool_meta(
     return {UI_META_KEY: ui.to_dict()}
 
 
+def check_no_server_filled_names(label: str, names: Iterable[str]) -> None:
+    """Refuse an argument or completer under a name the server fills itself."""
+    for name in names:
+        if name in SERVER_FILLED_NAMES:
+            raise ImproperlyConfigured(
+                f"{label}: the server fills {name!r}, so what a client sends under that name "
+                "never arrives. Rename the argument."
+            )
+
+
 def check_completions_declared(
     label: str,
     completions: dict[str, Any],
@@ -166,6 +177,7 @@ __all__ = [
     "build_ui_tool_meta",
     "check_completions_declared",
     "check_list_pagination_declared",
+    "check_no_server_filled_names",
     "check_tool_description_present",
     "check_tool_permissions_declared",
 ]

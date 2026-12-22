@@ -11,14 +11,64 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+## [0.25.0] — 2026-12-22
+
+### Added
+
+- **A server can keep each tool's `outputSchema` between listings.**
+  `SPEC_MCP["CACHE_OUTPUT_SCHEMA"]` (off by default), also
+  `build_mcp_config(cache_output_schema=)`, asks a presenter for its `output()` once per
+  active language instead of on every `tools/list`, and keeps the schema until the process
+  restarts. Do not turn it on when a tool's fields or choices are read from the database or
+  from settings: the listed schema would go stale, and a client may refuse a
+  valid `structuredContent`. `inputSchema` is still described on every listing. See
+  [Keeping `outputSchema` between listings](https://artui.github.io/django-spec-mcp/performance/#cache-output-schema).
+
+- **A token may name two people.** An auth backend may answer the kernel's `Impersonating` or
+  `ActingFor` as `TokenInfo.user`, for a token that says who is behind it, such as in the `act`
+  claim of RFC 8693. For an `Impersonating`, `request.user` and `user` are the subject in a
+  tool, a resource, a view, a prompt and a completion, and code that names `impersonator` is
+  handed the actor. A prompt's or a view's permission check is offered `impersonator` by the
+  kernel's rule, as a spec's check is, so one behind `functools.wraps` is handed what the
+  wrapper takes. The kernel's `SERVICE_SPECS_IMPERSONATION_POLICY` is asked on every
+  request before the subject is seated, and a refused token is `-32006` with HTTP 403 for
+  every method. Sessions, tasks, watched tasks and pending questions belong to all the
+  people named, so neither one's own token reaches them. A task looks each person up again,
+  asks the policy again, and ends `failed` when one is gone or refused; it takes only people
+  of `AUTH_USER_MODEL`. Such a caller has a rate-limit bucket of its own, keyed on a
+  digest of everyone named. No token exchange ships, and a token with a plain user is
+  answered as before. **Upgrade every worker before a backend starts answering a pair or a
+  chain:** a 0.24.0 worker handed such a task fails to look the person up, or with a
+  character `pk` runs it as anonymous with the pair's scopes.
+  See
+  [A token that names two people](https://artui.github.io/django-spec-mcp/auth/#a-token-that-names-two-people).
+
 ### Changed
 
+- **The kernel floor is `django-service-specs>=0.50.0`**, up from 0.48.0, for `Impersonating`.
+  The kernel hands the actor to a spec as `impersonator`, so it refuses a spec whose own
+  parameter has that name.
+- **`register_prompt` refuses an argument the server fills.** A `PromptArgument` or a
+  completer named `request`, `user` or `impersonator` raises `ImproperlyConfigured`, since
+  what a client sends under that name never arrives. `impersonator` is new among them. A
+  render or completer that names one to receive it is unaffected.
+- **A prompt or a view refuses at registration a permission check with an extra keyword named
+  for what the kernel passes by position**: `principal` or `spec`, `target` on
+  `has_object_permission`, `scope` on `has_scope_permission`. Rename the keyword.
 - **One export per module, named for it.** Eighteen modules are renamed for what they export,
   such as `auth.audience` to `auth.audience_matches`, and ten that held several exports are
   split, such as `handlers.kernel_utils` and `transport.sse_response`. Every import path of
   0.24.0 still works, since the old modules re-export the same names. Logger
   names are unchanged. What moves is the place to patch in a test, which is the module that
   now defines the function reading the name.
+
+### Fixed
+
+- **A chain is asked about link by link on a prompt and a view.** For an `ActingFor`, a check
+  was handed the whole chain instead of each person in it.
+- **A task whose worker cannot build the call's context ends `failed`** instead of staying
+  `working` until it expires. Its `statusMessage` is a fixed sentence that says nothing of
+  the cause; the exception is logged and reaches the worker.
 
 ### Removed
 
@@ -1547,7 +1597,8 @@ carries; releases up to 0.54.0 are in
   running. The worker's run now enters below that decision. A client that did
   not declare the extension is still refused `-32021` by a `REQUIRED` tool.
 
-[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/Artui/django-spec-mcp/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/Artui/django-spec-mcp/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/Artui/django-spec-mcp/compare/v0.22.1...v0.23.0
 [0.22.1]: https://github.com/Artui/django-spec-mcp/compare/v0.22.0...v0.22.1

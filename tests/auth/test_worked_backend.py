@@ -4,9 +4,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from django.contrib.auth.models import AnonymousUser
+from django.contrib.auth.models import AnonymousUser, User
 from django.test import RequestFactory
 from django.urls import reverse
+from django_service_specs import Impersonating
 
 from django_spec_mcp.auth import TokenInfo
 from django_spec_mcp.auth.types.mcp_auth_backend import MCPAuthBackend
@@ -101,3 +102,31 @@ def test_the_metadata_names_the_resource_and_its_authorization_server() -> None:
         "bearer_methods_supported": ["header"],
         "scopes_supported": ["orders:read"],
     }
+
+
+def _two_people(claims: dict[str, Any]) -> Any:
+    """Run the page's ``token_info`` fence on ``claims``."""
+    fences = _PAGE.read_text().split("```python\n")[1:]
+    (source,) = [f.split("```")[0] for f in fences if "def token_info" in f]
+    namespace: dict[str, Any] = {}
+    exec(compile(source, str(_PAGE), "exec"), namespace)
+    return namespace["token_info"](claims)
+
+
+@pytest.mark.django_db
+def test_the_two_people_example_names_both() -> None:
+    staff, customer = (User.objects.create(username=name) for name in ("staff", "customer"))
+
+    info = _two_people({"sub": customer.pk, "act": {"sub": staff.pk}})
+
+    assert info.user == Impersonating(actor=staff, subject=customer)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("gone", ["sub", "act"])
+def test_the_two_people_example_refuses_a_token_naming_a_deleted_user(gone: str) -> None:
+    kept = User.objects.create(username="kept").pk
+    claims = {"sub": kept, "act": {"sub": kept}}
+    claims[gone] = 0 if gone == "sub" else {"sub": 0}
+
+    assert _two_people(claims) is None

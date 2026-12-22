@@ -151,6 +151,85 @@ their task results. A `None` user, or one that reports `is_authenticated` as fal
 maps to the shared `"anonymous"` principal, so return `AnonymousUser` only for a
 caller who is genuinely unauthenticated.
 
+### A token that names two people { #a-token-that-names-two-people }
+
+`TokenInfo.user` may be one of the kernel's two principals that name several people:
+
+| | `Impersonating(actor=staff, subject=customer)` | `ActingFor((staff, customer))` |
+| --- | --- | --- |
+| Means | the staff member is logged in as the customer | the staff member acts for the customer |
+| Allowed to run | what the customer may, once the project's policy admits the pair | what every one of them may |
+| `user` in a spec, a prompt, a view or a completion | the customer | the whole chain |
+| `request.user` and `request.auser()` | the customer | the whole chain, so code that expects one user fails rather than answer for the wrong one |
+| `impersonator`, for code that names it | the staff member | `None` |
+
+A token says who is behind it in the `act` claim of
+[RFC 8693](https://www.rfc-editor.org/rfc/rfc8693#section-4.1): `sub` is whom the token
+is for, and `act.sub` is who is really using it. A backend that verifies such a token
+reads both and decides which of the two it means. This package issues no such token and
+ships no token exchange:
+
+```python
+from django.contrib.auth import get_user_model
+from django_service_specs import Impersonating
+
+from django_spec_mcp.auth import TokenInfo
+
+
+def token_info(claims) -> TokenInfo | None:
+    """What ``verify`` answers for the claims of a token it has verified."""
+    users = get_user_model().objects
+    user = users.filter(pk=claims["sub"]).first()
+    if user is None:
+        return None
+    if "act" in claims:
+        actor = users.filter(pk=claims["act"]["sub"]).first()
+        if actor is None:
+            return None
+        user = Impersonating(actor=actor, subject=user)
+    return TokenInfo(
+        user=user,
+        scopes=tuple(claims.get("scope", "").split()),
+        audience=claims.get("aud"),
+        raw=claims,
+    )
+```
+
+An actor may have an `act` claim of its own. RFC 8693 keeps those for the record, so do
+not read them as people who may act: only the outermost one is the current actor.
+
+**An impersonation is refused until the project says who may.** The kernel's setting
+`SERVICE_SPECS_IMPERSONATION_POLICY` names a function taking `(actor, subject)`. Every
+request asks it as soon as the backend answers, before the subject is on the request and
+before any `call_context_base=` or `tool_gate=` runs. A token it refuses, or one whose
+actor or subject is deactivated, is answered `-32006` "Insufficient permission" with HTTP
+403 whatever the method, `initialize` and the listings included, with a warning in the
+log. The call then asks it again, as the kernel does on every call, so it is asked
+several times a request: keep it cheap. A spec declaring `allow_impersonation=False`
+refuses an impersonated call that the policy admits.
+
+In process, `call_tool` raises that refusal, `acall_tool`, `aread_resource`, `list_tools`
+and `alist_tools` return the `-32006`, and `unavailable_tools` answers `{}`.
+
+**What the caller stores belongs to the pair or the chain.** A session, a task, a watched
+task and a pending question are owned by all the people together, in order, so the actor's
+own token and the subject's own token are both answered as for an unknown id. Everyone
+named needs a `pk`, as a plain user does. The rate limits that ship give a pair or a chain
+a bucket of its own.
+
+**A right withdrawn** stops the next request, and a queued task when its worker reaches
+it: the task ends `failed`. A stream that is already open is not asked again, and closes
+at `SUBSCRIPTION_MAX_SECONDS` or `SSE_STREAM_MAX_SECONDS`, as it does for a plain user
+whose access is revoked. A call that is already running finishes.
+
+A task looks its people up again in `AUTH_USER_MODEL`. When one of them is not a user, an
+API client in a chain say, the call is refused with `ImproperlyConfigured` before a task
+is created.
+
+**Upgrade every worker before a backend starts answering a pair or a chain.** A 0.24.0
+worker handed such a task fails to look the person up, or, where the user model has a
+character `pk`, runs it as anonymous with the scopes of the pair's token.
+
 ### Where a client finds the metadata
 
 A client looks for the RFC 9728 document in two places, in this order:
@@ -363,7 +442,8 @@ row: a project that cares keeps target checks' messages generic, and the same go
 precondition or a raised denial whose text is computed from the row.
 
 What stays `-32006`: a token missing a declared scope (with its `insufficient_scope`
-challenge, since the client can act on it), a deactivated principal, and a resource read,
+challenge, since the client can act on it), a deactivated principal, an
+[impersonation](#a-token-that-names-two-people) the project's policy refuses, and a resource read,
 a prompt or a completion, which have no `isError` result. `exception_map=` still cannot
 answer a denial: only this option reshapes one.
 
@@ -377,7 +457,10 @@ then a deactivated caller is refused, then each check in order, the first
 refusal ending it. A check is asked `has_permission(principal, binding)`:
 `principal` is the token's user, an `AnonymousUser` when it has none, and
 `binding` is the prompt's or view's binding standing where a spec would, so a
-check can read its `name`.
+check can read its `name`. For a token that
+[names two people](#a-token-that-names-two-people), an `ActingFor` is asked about link by
+link and the first refusal refuses it, and an `Impersonating` is asked about its subject,
+after the policy.
 
 ```python
 from django_service_specs import PermissionCheck
@@ -415,7 +498,7 @@ would be a truthy coroutine nothing awaits, and an empty list, which reads as a
 gate and admits everyone, are each refused. Leave `permissions=` out for no
 checks, or declare `[Unrestricted()]`. A check that answers a coroutine anyway
 at call time is refused there by the kernel's `sync_answer`. Only the
-principal and the binding are passed: the keywords a spec's check may opt into,
+principal and the binding are passed, and `impersonator` to a check that names it: the keywords a spec's check may opt into,
 such as `arguments` or `call_context`, are the kernel's to offer at dispatch,
 so a check that requires one cannot gate a prompt.
 

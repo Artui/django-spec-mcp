@@ -80,6 +80,27 @@ A few specific things that can show up at scale:
   adds ~1 ms per `notify`. Acceptable for nearly all use cases; if you
   do hit a hot path, batch notifications.
 
+## Keeping `outputSchema` between listings { #cache-output-schema }
+
+Every `tools/list` asks each listed tool's presenter for its `output()` again, which
+for nested serializers is most of the listing's time. The in-process `server.list_tools()`
+pays it too. `SPEC_MCP["CACHE_OUTPUT_SCHEMA"] = True` resolves each schema once and
+keeps it, and `build_mcp_config(cache_output_schema=)` sets it for one server:
+
+```python
+server = MCPServer(name="internal", config=build_mcp_config(cache_output_schema=True))
+```
+
+It is off by default, because `outputSchema` is a contract: a client may refuse a
+`structuredContent` that does not match it. A kept schema stays **until the process
+restarts**, so leave this off when a tool's output reads its fields or its choices from
+the database or from settings. With it on, a choice added later is missing from the
+listed schema, and a client can refuse a valid result that holds it.
+
+A schema is kept per active language, so translated labels and titles still follow the
+request. Each process keeps its own. `inputSchema` is never kept: it depends on the caller
+and on the server's `pool_seeds=`.
+
 ## What the package bounds
 
 Inbound work has been bounded since the beginning — `MAX_REQUEST_BYTES` rejects
