@@ -80,9 +80,12 @@ def _day(entry: dict[str, Any]) -> dict[str, Any]:
     return entry["outputSchema"]["properties"]["items"]["items"]["properties"]["day"]
 
 
-def test_off_by_default_and_a_server_may_turn_it_on() -> None:
+def test_the_setting_is_off_by_default_and_a_server_may_differ(settings: Any) -> None:
     assert build_mcp_config().cache_output_schema is False
     assert build_mcp_config(cache_output_schema=True).cache_output_schema is True
+    settings.SPEC_MCP = {**settings.SPEC_MCP, "CACHE_OUTPUT_SCHEMA": True}
+    assert build_mcp_config().cache_output_schema is True
+    assert build_mcp_config(cache_output_schema=False).cache_output_schema is False
 
 
 def test_off_every_listing_resolves_the_schema() -> None:

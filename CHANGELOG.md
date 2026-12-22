@@ -14,10 +14,11 @@ carries; releases up to 0.54.0 are in
 ### Added
 
 - **A server can keep each tool's `outputSchema` between listings.**
-  `build_mcp_config(cache_output_schema=True)` (off by default) asks a presenter for its
-  `output()` once per active language instead of on every `tools/list`, and keeps the schema
-  until the process restarts. Do not turn it on when a tool's fields or choices are read from
-  the database or from settings: the listed schema would go stale, and a client may refuse a
+  `SPEC_MCP["CACHE_OUTPUT_SCHEMA"]` (off by default), also
+  `build_mcp_config(cache_output_schema=)`, asks a presenter for its `output()` once per
+  active language instead of on every `tools/list`, and keeps the schema until the process
+  restarts. Do not turn it on when a tool's fields or choices are read from the database or
+  from settings: the listed schema would go stale, and a client may refuse a
   valid `structuredContent`. `inputSchema` is still described on every listing. See
   [Keeping `outputSchema` between listings](https://artui.github.io/django-spec-mcp/performance/#cache-output-schema).
 

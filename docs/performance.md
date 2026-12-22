@@ -84,7 +84,8 @@ A few specific things that can show up at scale:
 
 Every `tools/list` asks each listed tool's presenter for its `output()` again, which
 for nested serializers is most of the listing's time. The in-process `server.list_tools()`
-pays it too. `cache_output_schema=True` resolves each schema once and keeps it:
+pays it too. `SPEC_MCP["CACHE_OUTPUT_SCHEMA"] = True` resolves each schema once and
+keeps it, and `build_mcp_config(cache_output_schema=)` sets it for one server:
 
 ```python
 server = MCPServer(name="internal", config=build_mcp_config(cache_output_schema=True))
