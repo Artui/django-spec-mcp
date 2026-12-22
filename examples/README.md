@@ -55,6 +55,8 @@ npx @modelcontextprotocol/inspector
   do what); `job_status/` uses `AllowAnyBackend` for simplicity. Production
   deployments use an `MCPAuthBackend` of their own that verifies their
   authorization server's tokens; `docs/auth.md` walks through one.
+- Each mounts `InMemorySessionStore`, which suits a single process; the default
+  `DjangoCacheSessionStore` works across workers.
 - SQLite is used for portability. Swap `DATABASES` in the example's
   `settings.py` for Postgres/MySQL when adapting to your stack.
 - Each example registers its specs imperatively in `mcp.py` to keep the

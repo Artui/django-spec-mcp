@@ -23,12 +23,7 @@ TOOL: str = "rows.delete"
 
 @dataclass
 class DeleteRows:
-    """What ``rows.delete`` takes: the count, and the two answers it may ask for.
-
-    Both answers are declared like any argument, with the defaults that make
-    them optional, because the answer comes back as an ordinary argument and
-    the closed argument set admits only what the spec declares.
-    """
+    """``rows.delete``'s count and answers, declared since the argument set is closed."""
 
     count: int
     confirmed: bool = False

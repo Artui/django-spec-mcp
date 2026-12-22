@@ -1,5 +1,3 @@
-"""URL conf — mounts the MCP server at ``/mcp/`` and its metadata at the origin."""
-
 from __future__ import annotations
 
 from django.urls import path

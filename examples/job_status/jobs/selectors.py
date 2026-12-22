@@ -10,9 +10,5 @@ def list_jobs() -> QuerySet[Job]:
 
 
 def get_job(*, job_id: str) -> QuerySet[Job]:
-    """The job ``jobs://{job_id}`` names: a RETRIEVE the kernel resolves to one row.
-
-    Returned as a queryset, so a job that does not exist is the kernel's
-    not-found rather than an exception of this selector's own.
-    """
+    """A queryset, so a job that does not exist is the kernel's not-found."""
     return Job.objects.filter(pk=job_id)

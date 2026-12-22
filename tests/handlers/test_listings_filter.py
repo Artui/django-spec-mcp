@@ -55,23 +55,14 @@ class _ForProject(PermissionCheck):
 
 
 class _NeedsArgument(PermissionCheck):
-    """Admits a call whose ``x`` is 1, and raises ``TypeError`` on a listing's ``None``.
-
-    The intolerant twin of ``_ForProject``: it reads ``arguments`` without
-    guarding for the absent mapping a listing hands, as a check written for the
-    call alone does.
-    """
+    """``_ForProject`` without the guard: a listing's ``None`` raises ``TypeError``."""
 
     def has_permission(self, principal: Any, spec: Any, *, arguments: Any) -> bool:  # noqa: ARG002
         return bool(arguments["x"] == 1)
 
 
 class _ScopeRefusesNone(PermissionCheck):
-    """Admits every class-level question and refuses a scope of ``None``.
-
-    ``None`` is the scope of a call acting on no existing row, which is what a
-    create asks, so a call to a create-shaped spec under this check is refused.
-    """
+    """Refuses a scope of ``None``, which is what a create-shaped call asks."""
 
     def has_permission(self, principal: Any, spec: Any) -> bool:  # noqa: ARG002
         return True

@@ -1,5 +1,3 @@
-"""Minimal Django settings for the job-status MCP example."""
-
 from __future__ import annotations
 
 from pathlib import Path

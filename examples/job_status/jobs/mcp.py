@@ -1,9 +1,3 @@
-"""MCP wiring for the job-status example.
-
-Each operation is a ``django_service_specs`` spec, mounted with
-``register_tool`` and ``register_resource``.
-"""
-
 from __future__ import annotations
 
 import django_filters
@@ -33,10 +27,7 @@ JOB = DataclassPresenter(JobOutput)
 
 class JobFilterSet(django_filters.FilterSet):
     status = django_filters.ChoiceFilter(choices=Job.STATUS_CHOICES)
-    # The tool's only ordering channel: the kernel reads an ``OrderingFilter``
-    # as an array choosing among its public names, so a model asking for the
-    # newest jobs first sends ``ordering: ["-created"]``, the vocabulary an
-    # HTTP caller uses too.
+    # Read as an array of public names: newest first is ``ordering: ["-created"]``.
     ordering = django_filters.OrderingFilter(fields=(("created_at", "created"),))
 
     class Meta:
@@ -48,11 +39,7 @@ def build_server() -> MCPServer:
     server = MCPServer(
         name="job-status-example",
         version="0.0.1",
-        # Dev-only: accepts any caller. A mounted server has no default
-        # backend, so production passes one of its own (docs/auth.md).
         auth_backend=AllowAnyBackend(),
-        # Fine for single-process dev. The default DjangoCacheSessionStore
-        # works across workers.
         session_store=InMemorySessionStore(),
     )
 
@@ -63,11 +50,7 @@ def build_server() -> MCPServer:
                 [Parameter("duration_seconds", "integer", required=True, minimum=1, maximum=60)]
             ),
             presenter=JOB,
-            # The thread-dispatch happens *after* the HTTP response is
-            # written, so a transaction here would commit too early. The
-            # example uses ``atomic=False`` for that reason; production
-            # workers usually publish to a queue, where this concern
-            # disappears.
+            # ``atomic=False``: the worker thread must see the row, so no transaction holds it.
             atomic=False,
             permissions=OPEN,
         ),
@@ -75,8 +58,6 @@ def build_server() -> MCPServer:
         description="Start a job and return immediately with its id.",
     )
 
-    # A resource is as reachable as a tool, so it declares its permissions the
-    # same way. The URI template's ``job_id`` is the spec's read.
     server.register_resource(
         SelectorSpec(
             kind=SelectorKind.RETRIEVE,
