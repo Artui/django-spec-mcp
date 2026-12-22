@@ -6,6 +6,7 @@ from typing import Any
 from django_spec_mcp.auth.principal_for_token import principal_for_token
 from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.protocol.types.task import Task
+from django_spec_mcp.tasks.carried_principal import carried_principal
 from django_spec_mcp.tasks.types.task_executor import TaskExecutor
 from django_spec_mcp.tasks.types.task_record import TaskRecord
 from django_spec_mcp.tasks.types.task_store import TaskStore
@@ -39,7 +40,7 @@ def create_task(
         tool_name=tool_name,
         arguments=arguments,
         principal_id=principal_for_token(token),
-        user_pk=getattr(token.user, "pk", None),
+        user_pk=carried_principal(token.user),
         scopes=tuple(token.scopes),
         audience=token.audience,
         can_elicit=can_elicit,

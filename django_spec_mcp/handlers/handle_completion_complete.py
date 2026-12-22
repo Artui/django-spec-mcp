@@ -11,6 +11,7 @@ from django_spec_mcp._compat.span import span
 from django_spec_mcp.handlers.admits_without_arguments import admits_without_arguments
 from django_spec_mcp.handlers.caller_context import caller_context
 from django_spec_mcp.handlers.carry_token import carry_token
+from django_spec_mcp.handlers.impersonator_of import impersonator_of
 from django_spec_mcp.handlers.judge_binding import judge_binding
 from django_spec_mcp.handlers.principal_of import principal_of
 from django_spec_mcp.handlers.resource_refusal import resource_refusal
@@ -93,6 +94,7 @@ def handle_completion_complete(
             **{key: v for key, v in resolved_siblings.items() if key not in RESERVED_POOL_SEEDS},
             "request": request,
             "user": request.user,
+            "impersonator": impersonator_of(context.token.user),
             "value": value,
             "arguments": resolved_siblings,
         }

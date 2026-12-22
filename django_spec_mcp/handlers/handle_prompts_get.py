@@ -6,6 +6,7 @@ from django_service_specs import resolve_callable_kwargs
 
 from django_spec_mcp._compat.span import span
 from django_spec_mcp.handlers.carry_token import carry_token
+from django_spec_mcp.handlers.impersonator_of import impersonator_of
 from django_spec_mcp.handlers.judge_binding import judge_binding
 from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import (
@@ -45,6 +46,7 @@ def handle_prompts_get(
             **arguments_raw,
             "request": request,
             "user": request.user,
+            "impersonator": impersonator_of(context.token.user),
         }
         kwargs: dict[str, Any] = resolve_callable_kwargs(binding.render, pool)
         raw: Any = binding.render(**kwargs)

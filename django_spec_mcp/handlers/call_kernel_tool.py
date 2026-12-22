@@ -20,6 +20,7 @@ from django_spec_mcp.handlers.denial_as_tool_error import denial_as_tool_error
 from django_spec_mcp.handlers.denies_as_tool_errors import denies_as_tool_errors
 from django_spec_mcp.handlers.exception_handler_for import exception_handler_for
 from django_spec_mcp.handlers.found_no_row import found_no_row
+from django_spec_mcp.handlers.impersonation_refusal import impersonation_refusal
 from django_spec_mcp.handlers.not_found_result import not_found_result
 from django_spec_mcp.handlers.page_request import page_request
 from django_spec_mcp.handlers.present_kernel_result import present_kernel_result
@@ -52,6 +53,9 @@ def call_kernel_tool(
     caller_hooks: CallerHooks,
 ) -> ToolResult:
     """The in-process ``call_tool`` of the tool ``name``, through ``dispatch``."""
+    refused = impersonation_refusal(user)
+    if refused is not None:
+        raise refused
     binding = tools.get(name)
     if binding is None and caller_hooks.tool_gate is None:
         raise _unknown_tool(name)

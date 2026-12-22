@@ -16,7 +16,8 @@ class TokenInfo:
 
     Attributes:
         user: The resolved Django user, or an ``AnonymousUser`` equivalent.
-            ``Any`` because the user model is project-defined.
+            ``Any`` because the user model is project-defined. The kernel's
+            ``Impersonating`` or ``ActingFor`` for a token naming two people or more.
         scopes: OAuth scopes proven by the bearer token.
         audience: The resource or resources the token was issued for: a JWT's
             ``aud``, which may be an array, or django-oauth-toolkit's

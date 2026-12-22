@@ -60,7 +60,9 @@ counter doesn't grow unbounded.
 ## Custom keys
 
 The default `FixedWindowRateLimit` keys per authenticated user (or
-`REMOTE_ADDR` for anonymous requests). Override with a callable:
+`REMOTE_ADDR` for anonymous requests). A token that
+[names two people](../auth.md#a-token-that-names-two-people) has a bucket of its own, and a
+`key` of yours reads `token.user.subject` or `token.user.chain` for one. Override with a callable:
 
 ```python
 def per_org_key(request, token) -> str:

@@ -14,7 +14,7 @@ from django.http import (
 )
 from django.utils.decorators import classonlymethod
 from django.views import View
-from django_service_specs import DEFAULT_POOL_SEEDS, PoolSeeds, ProgressReporter
+from django_service_specs import DEFAULT_POOL_SEEDS, Impersonating, PoolSeeds, ProgressReporter
 
 from django_spec_mcp._compat.acall import acall
 from django_spec_mcp.auth.principal_for_token import principal_for_token
@@ -25,6 +25,7 @@ from django_spec_mcp.handlers.base_in_time import base_in_time
 from django_spec_mcp.handlers.declares_tasks_extension import declares_tasks_extension
 from django_spec_mcp.handlers.gate_in_time import gate_in_time
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
+from django_spec_mcp.handlers.impersonation_refusal import impersonation_refusal
 from django_spec_mcp.handlers.missing_capability_error import missing_capability_error
 from django_spec_mcp.handlers.task_refusal import task_refusal
 from django_spec_mcp.handlers.types.admitted_call import AdmittedCall
@@ -80,6 +81,7 @@ from django_spec_mcp.transport.utils import (
     params_dict,
     raised_denial_error,
     read_message,
+    refused_impersonation_response,
     seat_anonymous,
     session_rejection,
     unauthenticated_response,
@@ -182,10 +184,12 @@ class AsyncStreamableHttpView(View):
         if negotiated is None:
             return unsupported_version_response(getattr(message, "id", None))
 
-        token = await self._authenticate(http_request)
+        token = await self._authenticate(http_request, getattr(message, "id", None))
         if token is None:
             logger.warning("Authentication failed for %s", http_request.path)
             return unauthenticated_response(self._require_auth_backend(), http_request)
+        if isinstance(token, HttpResponse):
+            return token
 
         store = self._require_session_store()
         session_id: str | None = http_request.headers.get(_SESSION_HEADER)
@@ -242,9 +246,11 @@ class AsyncStreamableHttpView(View):
         if refused is not None:
             return refused
 
-        token = await self._authenticate(http_request)
+        token = await self._authenticate(http_request, getattr(message, "id", None))
         if token is None:
             return unauthenticated_response(self._require_auth_backend(), http_request)
+        if isinstance(token, HttpResponse):
+            return token
 
         context: MCPCallContext = self._context(
             http_request,
@@ -286,6 +292,8 @@ class AsyncStreamableHttpView(View):
         token = await self._authenticate(http_request)
         if token is None:
             return unauthenticated_response(self._require_auth_backend(), http_request)
+        if isinstance(token, HttpResponse):
+            return token
 
         config: MCPConfig = self._require_config()
         if (
@@ -328,6 +336,8 @@ class AsyncStreamableHttpView(View):
         token = await self._authenticate(http_request)
         if token is None:
             return unauthenticated_response(self._require_auth_backend(), http_request)
+        if isinstance(token, HttpResponse):
+            return token
         session_id: str | None = http_request.headers.get(_SESSION_HEADER)
         if session_id:
             store = self._require_session_store()
@@ -462,13 +472,19 @@ class AsyncStreamableHttpView(View):
         """A ``405`` naming the methods this view routes, as RFC 9110 requires."""
         return HttpResponseNotAllowed(allowed_methods(self))
 
-    async def _authenticate(self, http_request: HttpRequest) -> Any:
-        """Resolve the caller's token; on success the request is the token's."""
+    async def _authenticate(self, http_request: HttpRequest, request_id: Any = None) -> Any:
+        """Resolve the caller's token, now on the request, or the 403 of a refused impersonation."""
         backend = self._require_auth_backend()
         seat_anonymous(http_request)
         token: Any = await acall(backend.authenticate, http_request)
-        if token is not None:
-            carry_principal(http_request, token)
+        if token is None:
+            return None
+        if (
+            isinstance(token.user, Impersonating)
+            and await acall(impersonation_refusal, token.user) is not None
+        ):
+            return refused_impersonation_response(http_request, backend, request_id, logger)
+        carry_principal(http_request, token)
         return token
 
     def _require_tools(self) -> ToolRegistry:

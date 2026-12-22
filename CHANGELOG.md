@@ -22,14 +22,36 @@ carries; releases up to 0.54.0 are in
   valid `structuredContent`. `inputSchema` is still described on every listing. See
   [Keeping `outputSchema` between listings](https://artui.github.io/django-spec-mcp/performance/#cache-output-schema).
 
+- **A token may name two people.** An auth backend may answer the kernel's `Impersonating` or
+  `ActingFor` as `TokenInfo.user`, for a token that says who is behind it, such as in the `act`
+  claim of RFC 8693. For an `Impersonating`, `request.user` and `user` are the subject in a
+  tool, a resource, a view, a prompt and a completion, and code that names `impersonator` is
+  handed the actor. The kernel's `SERVICE_SPECS_IMPERSONATION_POLICY` is asked on every
+  request before the subject is seated, and a refused token is `-32006` with HTTP 403 for
+  every method. Sessions, tasks, watched tasks and pending questions belong to all the
+  people named, so neither one's own token reaches them. A task looks each person up again,
+  asks the policy again, and ends `failed` when one is gone or refused; it takes only people
+  of `AUTH_USER_MODEL`. Such a caller has a rate-limit bucket of its own. No token exchange
+  ships, and a token with a plain user is answered as before. See
+  [A token that names two people](https://artui.github.io/django-spec-mcp/auth/#a-token-that-names-two-people).
+
 ### Changed
 
+- **`impersonator` is the server's name on a prompt and a completion**, as `user` and `request`
+  are: an argument a client sends under it no longer reaches the callable.
 - **One export per module, named for it.** Eighteen modules are renamed for what they export,
   such as `auth.audience` to `auth.audience_matches`, and ten that held several exports are
   split, such as `handlers.kernel_utils` and `transport.sse_response`. Every import path of
   0.24.0 still works, since the old modules re-export the same names. Logger
   names are unchanged. What moves is the place to patch in a test, which is the module that
   now defines the function reading the name.
+
+### Fixed
+
+- **A chain is asked about link by link on a prompt and a view.** For an `ActingFor`, a check
+  was handed the whole chain instead of each person in it.
+- **A task whose worker cannot build the call's context ends `failed`** instead of staying
+  `working` until it expires.
 
 ### Removed
 

@@ -20,6 +20,7 @@ from django_spec_mcp.auth.principal_for_token import principal_for_token
 from django_spec_mcp.auth.types.mcp_auth_backend import MCPAuthBackend
 from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.handlers.dispatch import dispatch
+from django_spec_mcp.handlers.impersonation_refusal import impersonation_refusal
 from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
 from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
@@ -55,6 +56,7 @@ from django_spec_mcp.transport.utils import (
     params_dict,
     raised_denial_error,
     read_message,
+    refused_impersonation_response,
     seat_anonymous,
     session_rejection,
     unauthenticated_response,
@@ -176,10 +178,12 @@ class StreamableHttpView(View):
         if negotiated is None:
             return unsupported_version_response(getattr(message, "id", None))
 
-        token = self._authenticate(http_request)
+        token = self._authenticate(http_request, getattr(message, "id", None))
         if token is None:
             logger.warning("Authentication failed for %s", http_request.path)
             return unauthenticated_response(self._require_auth_backend(), http_request)
+        if isinstance(token, HttpResponse):
+            return token
 
         store = self._require_session_store()
         session_id: str | None = http_request.headers.get(_SESSION_HEADER)
@@ -239,9 +243,11 @@ class StreamableHttpView(View):
         if refused is not None:
             return refused
 
-        token = self._authenticate(http_request)
+        token = self._authenticate(http_request, getattr(message, "id", None))
         if token is None:
             return unauthenticated_response(self._require_auth_backend(), http_request)
+        if isinstance(token, HttpResponse):
+            return token
 
         context: MCPCallContext = self._context(
             http_request,
@@ -279,6 +285,8 @@ class StreamableHttpView(View):
         token = self._authenticate(http_request)
         if token is None:
             return unauthenticated_response(self._require_auth_backend(), http_request)
+        if isinstance(token, HttpResponse):
+            return token
         session_id: str | None = http_request.headers.get(_SESSION_HEADER)
         if session_id:
             store = self._require_session_store()
@@ -323,13 +331,16 @@ class StreamableHttpView(View):
         """A ``405`` naming the methods this view routes, as RFC 9110 requires."""
         return HttpResponseNotAllowed(allowed_methods(self))
 
-    def _authenticate(self, http_request: HttpRequest) -> Any:
-        """Resolve the caller's token; on success the request is the token's."""
+    def _authenticate(self, http_request: HttpRequest, request_id: Any = None) -> Any:
+        """Resolve the caller's token, now on the request, or the 403 of a refused impersonation."""
         backend: MCPAuthBackend = self._require_auth_backend()
         seat_anonymous(http_request)
         token: Any = _reject_awaitable_token(backend.authenticate(http_request), backend=backend)
-        if token is not None:
-            carry_principal(http_request, token)
+        if token is None:
+            return None
+        if impersonation_refusal(token.user) is not None:
+            return refused_impersonation_response(http_request, backend, request_id, logger)
+        carry_principal(http_request, token)
         return token
 
     def _require_tools(self) -> ToolRegistry:

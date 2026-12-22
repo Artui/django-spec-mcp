@@ -230,6 +230,16 @@ def unauthenticated_response(backend: MCPAuthBackend, request: HttpRequest) -> H
     return build_unauthenticated_response(backend.www_authenticate_challenge(error=error))
 
 
+def refused_impersonation_response(
+    http_request: HttpRequest, backend: MCPAuthBackend, request_id: Any, logger: logging.Logger
+) -> JsonResponse:
+    """The ``403`` for a token whose actor may not be its subject, as any denial's."""
+    logger.warning("Impersonation refused for %s", http_request.path)
+    return challenged_error_response(
+        raised_denial_error(), request_id=request_id, status=403, backend=backend
+    )
+
+
 def unsupported_version_response(request_id: Any = None) -> JsonResponse:
     """The ``400`` for a legacy request whose version header did not negotiate."""
     return error_response(
@@ -334,6 +344,7 @@ __all__ = [
     "params_dict",
     "raised_denial_error",
     "read_message",
+    "refused_impersonation_response",
     "seat_anonymous",
     "session_rejection",
     "unauthenticated_response",
