@@ -25,8 +25,8 @@ from django_spec_mcp import (
 from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.handlers.handle_tools_call import handle_tools_call
 from django_spec_mcp.handlers.handle_tools_list import handle_tools_list
-from django_spec_mcp.handlers.types.context import MCPCallContext
-from django_spec_mcp.output.tool_result import build_tool_result
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
+from django_spec_mcp.output.build_tool_result import build_tool_result
 from django_spec_mcp.transport.in_memory_session_store import InMemorySessionStore
 from tests.utils import make_server
 

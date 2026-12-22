@@ -17,9 +17,9 @@ from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.handlers.handle_initialize import handle_initialize
 from django_spec_mcp.output.build_content_blocks import build_content_blocks
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
+from django_spec_mcp.transport.build_response_stream import _StreamReporter
 from django_spec_mcp.transport.in_memory_session_store import InMemorySessionStore
 from django_spec_mcp.transport.negotiate_protocol_version import negotiate_protocol_version
-from django_spec_mcp.transport.response_stream import _StreamReporter
 from django_spec_mcp.types.tool_content_kind import ToolContentKind
 
 MODERN = "2026-07-28"

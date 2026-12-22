@@ -143,7 +143,7 @@ The MCP package keeps the surface minimal in v1:
 
 ## Without `[otel]` installed
 
-The package's `_compat/tracing.span(...)` helper falls back to a no-op span
+The package's `_compat/span.py` helper falls back to a no-op span
 when `opentelemetry.trace` is not importable. Handlers can call it
 unconditionally — there's no branch in dispatch code, no runtime cost, and
 no import-time failure. The smoke job in CI runs the package without any

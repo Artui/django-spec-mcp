@@ -22,13 +22,13 @@ from django_spec_mcp.elicitation.sign_request_state import sign_request_state
 from django_spec_mcp.elicitation.types.request_state import RequestState
 from django_spec_mcp.handlers.handle_tools_call import handle_tools_call
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
-from django_spec_mcp.handlers.kernel_utils import AdmittedCall
+from django_spec_mcp.handlers.maybe_create_task import maybe_create_task
 from django_spec_mcp.handlers.resolve_call_input import resolve_call_input
-from django_spec_mcp.handlers.task_dispatch import maybe_create_task
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.admitted_call import AdmittedCall
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
-from django_spec_mcp.transport.progress_dispatch import preflight_admission
+from django_spec_mcp.transport.preflight_admission import preflight_admission
 from django_spec_mcp.types.elicitation_key import ELICITATION_KEY
 from django_spec_mcp.types.json_rpc_error_code import JsonRpcErrorCode
 from django_spec_mcp.types.request_state_salt import REQUEST_STATE_SALT

@@ -8,9 +8,10 @@ from django_service_specs import AudienceProjection, DispatchResult, ServiceVali
 from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.handlers.answer_mapped_exception import answer_mapped_exception
 from django_spec_mcp.handlers.exception_handler_for import exception_handler_for
-from django_spec_mcp.handlers.kernel_utils import KernelPageRequest, present_tool_result
+from django_spec_mcp.handlers.present_tool_result import present_tool_result
 from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
+from django_spec_mcp.handlers.types.kernel_page_request import KernelPageRequest
 from django_spec_mcp.handlers.utils import rendering_refusal_result
 from django_spec_mcp.protocol.types.tool_result import ToolResult
 from django_spec_mcp.registry.tool_registry import ToolRegistry

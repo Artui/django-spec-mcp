@@ -10,7 +10,7 @@ from django_service_specs import DataclassValidator, PermissionCheck, ServiceSpe
 from django_spec_mcp import MCPServer, TaskPolicy
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
-from django_spec_mcp.transport import progress_dispatch
+from django_spec_mcp.transport import preflight_in_time
 from django_spec_mcp.types.elicitation_key import ELICITATION_KEY
 from tests.tasks.conftest import RecordingExecutor
 from tests.utils import make_server, rpc
@@ -125,7 +125,7 @@ def test_the_checks_get_what_a_slow_gate_left_of_the_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     given: list[float] = []
-    bounded = progress_dispatch.run_with_deadline
+    bounded = preflight_in_time.run_with_deadline
 
     async def recorded(work: Any, seconds: Any) -> Any:
         given.append(seconds)
@@ -135,7 +135,7 @@ def test_the_checks_get_what_a_slow_gate_left_of_the_limit(
         time.sleep(0.3)
         return True
 
-    monkeypatch.setattr(progress_dispatch, "run_with_deadline", recorded)
+    monkeypatch.setattr(preflight_in_time, "run_with_deadline", recorded)
     _World(limit=20, check=0, gate=gate).call({"progressToken": "p"})
 
     assert len(given) == 1

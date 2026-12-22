@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.test import override_settings
 
-from django_spec_mcp._compat import tracing
+from django_spec_mcp._compat import span
 from django_spec_mcp.auth.rate_limits import (
     fixed_window_rate_limit,
     sliding_window_rate_limit,
@@ -46,7 +46,7 @@ def test_the_signing_salt_is_this_packages() -> None:
 
 
 def test_the_tracer_is_named_for_the_package() -> None:
-    assert tracing._TRACER_NAME == "django_spec_mcp"
+    assert span._TRACER_NAME == "django_spec_mcp"
 
 
 def test_the_settings_key_is_spec_mcp() -> None:

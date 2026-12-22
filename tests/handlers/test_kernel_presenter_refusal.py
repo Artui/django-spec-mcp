@@ -23,7 +23,7 @@ from django_spec_mcp.handlers.handle_resources_read_async import handle_resource
 from django_spec_mcp.handlers.handle_tools_call import handle_tools_call
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
-from django_spec_mcp.schema.agent_conventions import PAGED_QUERY_PARAM_SCOPE_WITH_TOTAL
+from django_spec_mcp.schema.append_agent_conventions import PAGED_QUERY_PARAM_SCOPE_WITH_TOTAL
 from django_spec_mcp.schema.types.agent_conventions import AgentConventions
 from django_spec_mcp.types.json_rpc_error_code import JsonRpcErrorCode
 from tests.utils import make_server, tool_error

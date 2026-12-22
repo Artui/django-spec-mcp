@@ -4,10 +4,10 @@ from typing import Any
 
 from django_service_specs import resolve_callable_kwargs
 
-from django_spec_mcp._compat.tracing import span
+from django_spec_mcp._compat.span import span
+from django_spec_mcp.handlers.carry_token import carry_token
 from django_spec_mcp.handlers.judge_binding import judge_binding
-from django_spec_mcp.handlers.kernel_utils import carry_token
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import (
     consume_rate_limits,
     forbidden,

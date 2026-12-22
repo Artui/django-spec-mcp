@@ -7,17 +7,15 @@ from typing import Any
 
 from django_service_specs import RESERVED_POOL_SEEDS, NotPermitted, resolve_callable_kwargs
 
-from django_spec_mcp._compat.tracing import span
+from django_spec_mcp._compat.span import span
+from django_spec_mcp.handlers.admits_without_arguments import admits_without_arguments
+from django_spec_mcp.handlers.caller_context import caller_context
+from django_spec_mcp.handlers.carry_token import carry_token
 from django_spec_mcp.handlers.judge_binding import judge_binding
-from django_spec_mcp.handlers.kernel_utils import (
-    admits_without_arguments,
-    caller_context,
-    carry_token,
-    principal_of,
-    resource_refusal,
-)
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.principal_of import principal_of
+from django_spec_mcp.handlers.resource_refusal import resource_refusal
 from django_spec_mcp.handlers.types.kernel_refusal_scene import KernelRefusalScene
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import (
     consume_rate_limits,
     forbidden,

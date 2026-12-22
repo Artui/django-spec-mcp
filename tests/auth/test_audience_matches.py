@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from django_spec_mcp.auth.audience import audience_matches
+from django_spec_mcp.auth.audience_matches import audience_matches
 
 
 def test_unset_expected_disables_enforcement() -> None:

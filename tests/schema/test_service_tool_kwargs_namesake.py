@@ -22,7 +22,7 @@ from django_spec_mcp import MCPServer
 from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.handlers.handle_tools_call import handle_tools_call
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from tests.testapp.kernel_shapes import InvoiceOutput
 from tests.testapp.models import Invoice
 from tests.utils import make_server

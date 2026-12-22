@@ -18,7 +18,7 @@ from django_spec_mcp import MCPServer
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
 from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.handlers.handle_resources_read import handle_resources_read
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import resource_not_found_code
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from tests.testapp.kernel_shapes import InvoiceOutput

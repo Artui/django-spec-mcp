@@ -4,9 +4,10 @@ from typing import Any
 
 from django_spec_mcp._compat.acall import acall
 from django_spec_mcp.handlers.handle_tasks_update import handle_tasks_update
-from django_spec_mcp.handlers.kernel_utils import tool_call_context, tool_named
-from django_spec_mcp.handlers.tasks_utils import read_task_answer
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.read_task_answer import read_task_answer
+from django_spec_mcp.handlers.tool_call_context import tool_call_context
+from django_spec_mcp.handlers.tool_named import tool_named
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import answer_in_time, judge_tool_permissions
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 

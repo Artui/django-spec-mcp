@@ -45,7 +45,7 @@ _VIEW_LOGGERS: dict[bool, str] = {
     False: "django_spec_mcp.transport.streamable_http_view",
     True: "django_spec_mcp.transport.async_streamable_http_view",
 }
-_STREAM_LOGGER = "django_spec_mcp.transport.response_stream"
+_STREAM_LOGGER = "django_spec_mcp.transport.build_response_stream"
 
 
 # ----- a server whose tools fail in the ways a dispatch can -----

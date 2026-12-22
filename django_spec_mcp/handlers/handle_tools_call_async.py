@@ -6,29 +6,23 @@ from typing import Any
 from asgiref.sync import sync_to_async
 
 from django_spec_mcp._compat.acall import acall
-from django_spec_mcp._compat.tracing import span
+from django_spec_mcp._compat.span import span
 from django_spec_mcp.elicitation.types.resolved_input import ResolvedInput
-from django_spec_mcp.handlers.input_dispatch import (
-    refusal_result,
-)
-from django_spec_mcp.handlers.invalidation_dispatch import (
-    announce_invalidations_async,
-    render_uncut,
-)
-from django_spec_mcp.handlers.kernel_utils import (
-    AdmittedCall,
-    KernelAdmission,
-    admit_kernel_tool_call,
-    base_in_time,
-    caller_context,
-    gate_in_time,
-    resolve_tool_call,
-    tool_call_context,
-)
+from django_spec_mcp.handlers.admit_kernel_tool_call import admit_kernel_tool_call
+from django_spec_mcp.handlers.announce_invalidations_async import announce_invalidations_async
+from django_spec_mcp.handlers.base_in_time import base_in_time
+from django_spec_mcp.handlers.caller_context import caller_context
+from django_spec_mcp.handlers.gate_in_time import gate_in_time
+from django_spec_mcp.handlers.maybe_create_task import maybe_create_task
+from django_spec_mcp.handlers.refusal_result import refusal_result
+from django_spec_mcp.handlers.render_uncut import render_uncut
 from django_spec_mcp.handlers.resolve_call_input import resolve_call_input
+from django_spec_mcp.handlers.resolve_tool_call import resolve_tool_call
 from django_spec_mcp.handlers.run_kernel_tool_async import run_kernel_tool_async
-from django_spec_mcp.handlers.task_dispatch import maybe_create_task
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.tool_call_context import tool_call_context
+from django_spec_mcp.handlers.types.admitted_call import AdmittedCall
+from django_spec_mcp.handlers.types.kernel_admission import KernelAdmission
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import (
     apply_tool_server_arguments,
     consume_rate_limits,

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from django_spec_mcp.handlers.admits_tool import admits_tool
+from django_spec_mcp.handlers.caller_context import caller_context
 from django_spec_mcp.handlers.is_binding_listable import is_binding_listable
-from django_spec_mcp.handlers.kernel_utils import admits_tool, caller_context
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 
 

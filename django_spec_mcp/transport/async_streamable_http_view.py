@@ -18,19 +18,19 @@ from django_service_specs import DEFAULT_POOL_SEEDS, PoolSeeds, ProgressReporter
 
 from django_spec_mcp._compat.acall import acall
 from django_spec_mcp.auth.principal_for_token import principal_for_token
-from django_spec_mcp.auth.types.auth_backend import MCPAuthBackend
+from django_spec_mcp.auth.types.mcp_auth_backend import MCPAuthBackend
 from django_spec_mcp.config.types.mcp_config import MCPConfig
-from django_spec_mcp.handlers.async_dispatch import adispatch
+from django_spec_mcp.handlers.adispatch import adispatch
+from django_spec_mcp.handlers.base_in_time import base_in_time
+from django_spec_mcp.handlers.declares_tasks_extension import declares_tasks_extension
+from django_spec_mcp.handlers.gate_in_time import gate_in_time
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
-from django_spec_mcp.handlers.kernel_utils import AdmittedCall, base_in_time, gate_in_time
+from django_spec_mcp.handlers.missing_capability_error import missing_capability_error
 from django_spec_mcp.handlers.task_refusal import task_refusal
-from django_spec_mcp.handlers.tasks_utils import (
-    declares_tasks_extension,
-    missing_capability_error,
-)
+from django_spec_mcp.handlers.types.admitted_call import AdmittedCall
 from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
-from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import answer_in_time, tool_past_deadline
 from django_spec_mcp.observability.get_logger import get_logger
 from django_spec_mcp.protocol.types.implementation import Implementation
@@ -51,15 +51,13 @@ from django_spec_mcp.subscriptions.types.subscription_broker import Subscription
 from django_spec_mcp.subscriptions.types.subscription_filter import SubscriptionFilter
 from django_spec_mcp.tasks.types.task_executor import TaskExecutor
 from django_spec_mcp.tasks.types.task_store import TaskStore
+from django_spec_mcp.transport.build_sse_response import build_sse_response
+from django_spec_mcp.transport.build_subscription_stream import build_subscription_stream
+from django_spec_mcp.transport.can_report_progress import can_report_progress
 from django_spec_mcp.transport.negotiate_protocol_version import negotiate_protocol_version
-from django_spec_mcp.transport.progress_dispatch import (
-    can_report_progress,
-    preflight_in_time,
-    progress_token,
-    stream_with_progress,
-)
-from django_spec_mcp.transport.sse_response import build_sse_response
-from django_spec_mcp.transport.subscription_stream import build_subscription_stream
+from django_spec_mcp.transport.preflight_in_time import preflight_in_time
+from django_spec_mcp.transport.progress_token import progress_token
+from django_spec_mcp.transport.stream_with_progress import stream_with_progress
 from django_spec_mcp.transport.types.request_metadata import RequestMetadata
 from django_spec_mcp.transport.types.session_store import SessionStore
 from django_spec_mcp.transport.types.sse_broker import SSEBroker

@@ -28,12 +28,12 @@ from django_service_specs import (
 import django_spec_mcp
 from django_spec_mcp import MCP_TRANSPORT, SubscriptionFilter
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
+from django_spec_mcp.handlers.call_context import call_context as build_context
 from django_spec_mcp.handlers.handle_completion_complete import handle_completion_complete
 from django_spec_mcp.handlers.handle_resources_read import handle_resources_read
 from django_spec_mcp.handlers.handle_tools_call import handle_tools_call
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
 from django_spec_mcp.handlers.handle_tools_list import handle_tools_list
-from django_spec_mcp.handlers.kernel_utils import call_context as build_context
 from django_spec_mcp.subscriptions.grant_subscription import grant_subscription
 from tests.utils import call_context, make_server
 

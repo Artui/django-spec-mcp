@@ -21,13 +21,11 @@ from django_service_specs import (
 
 from django_spec_mcp import MCPServer
 from django_spec_mcp.auth.types.token_info import TokenInfo
+from django_spec_mcp.handlers.admit_kernel_tool_call import admit_kernel_tool_call
 from django_spec_mcp.handlers.handle_tools_call import handle_tools_call
-from django_spec_mcp.handlers.kernel_utils import (
-    KernelAdmission,
-    admit_kernel_tool_call,
-    tool_call_context,
-)
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.tool_call_context import tool_call_context
+from django_spec_mcp.handlers.types.kernel_admission import KernelAdmission
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.transport.in_memory_session_store import InMemorySessionStore
 from tests.testapp.urlconf_for import urlconf_for
 from tests.utils import MODERN, make_server, post_in_era, tool_error

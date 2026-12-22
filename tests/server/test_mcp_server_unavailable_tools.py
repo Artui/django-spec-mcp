@@ -21,7 +21,7 @@ from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from tests.testapp.models import Invoice
 from tests.utils import make_server
 
-_POOL = "django_spec_mcp.handlers.offered_tools.seeded_pool"
+_POOL = "django_spec_mcp.handlers.answer_operation_conditions.seeded_pool"
 """Where a pass looks ``seeded_pool`` up, so a spy there sees every pool it builds."""
 
 _HOP = "django_spec_mcp.server.mcp_server.sync_to_async"

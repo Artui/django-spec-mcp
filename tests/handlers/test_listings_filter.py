@@ -28,7 +28,7 @@ from django_spec_mcp.handlers.handle_resources_templates_list import (
     handle_resources_templates_list,
 )
 from django_spec_mcp.handlers.handle_tools_list import handle_tools_list
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.registry.types.prompt_binding import PromptBinding
 from tests.kernel_client import KernelClient
 from tests.testapp.auth_backend import HeaderAuthBackend

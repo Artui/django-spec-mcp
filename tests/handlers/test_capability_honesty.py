@@ -10,9 +10,10 @@ from django_service_specs import SelectorKind, SelectorSpec, ServiceSpec, Unrest
 
 from django_spec_mcp import MCPServer
 from django_spec_mcp.auth.types.token_info import TokenInfo
-from django_spec_mcp.handlers.handle_initialize import build_capabilities, handle_initialize
+from django_spec_mcp.handlers.build_capabilities import build_capabilities
+from django_spec_mcp.handlers.handle_initialize import handle_initialize
 from django_spec_mcp.handlers.handle_server_discover import handle_server_discover
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.subscriptions.in_memory_subscription_broker import (
     InMemorySubscriptionBroker,
 )

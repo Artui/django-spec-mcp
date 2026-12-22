@@ -14,8 +14,8 @@ from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.handlers.handle_prompts_get import handle_prompts_get
 from django_spec_mcp.handlers.handle_prompts_get_async import handle_prompts_get_async
 from django_spec_mcp.handlers.handle_prompts_list import handle_prompts_list
-from django_spec_mcp.handlers.render_prompt_messages import normalize_render_result
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.normalize_render_result import normalize_render_result
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.protocol.types.get_prompt_result import GetPromptResult
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.protocol.types.prompt import Prompt

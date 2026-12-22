@@ -44,8 +44,10 @@ from django_spec_mcp.types.ui_meta_key import UI_META_KEY
 from django_spec_mcp.types.ui_permission import UIPermission
 from django_spec_mcp.types.ui_resource_mime_type import UI_RESOURCE_MIME_TYPE
 from django_spec_mcp.types.ui_visibility import UIVisibility
+from django_spec_mcp.types.unguarded_tool_warning import UnguardedToolWarning
 
 __all__ = [
+    "UnguardedToolWarning",
     "CLIENT_CAPABILITIES_META_KEY",
     "CLIENT_INFO_META_KEY",
     "CacheScope",

@@ -15,8 +15,8 @@ from django_service_specs import (
     ServiceValidationError,
 )
 
+from django_spec_mcp.handlers.ask_for_input import ask_for_input
 from django_spec_mcp.handlers.denial_result import denial_result
-from django_spec_mcp.handlers.input_dispatch import ask_for_input
 from django_spec_mcp.handlers.types.kernel_refusal_scene import KernelRefusalScene
 from django_spec_mcp.handlers.utils import (
     forbidden,
@@ -25,7 +25,7 @@ from django_spec_mcp.handlers.utils import (
     validation_error_data,
     validation_error_result,
 )
-from django_spec_mcp.output.error_tool_result import build_error_tool_result
+from django_spec_mcp.output.build_error_tool_result import build_error_tool_result
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.protocol.types.tool_result import ToolResult
 

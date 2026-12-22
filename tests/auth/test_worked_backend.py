@@ -9,7 +9,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 
 from django_spec_mcp.auth import TokenInfo
-from django_spec_mcp.auth.types.auth_backend import MCPAuthBackend
+from django_spec_mcp.auth.types.mcp_auth_backend import MCPAuthBackend
 
 _PAGE = Path(__file__).resolve().parents[2] / "docs" / "auth.md"
 _RESOURCE = "https://example.test/mcp/"
