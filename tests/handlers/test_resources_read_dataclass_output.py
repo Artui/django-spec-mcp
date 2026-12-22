@@ -296,6 +296,19 @@ def test_a_variable_a_provider_always_fills_is_refused() -> None:
     assert "not among" not in message
 
 
+def test_a_variable_the_server_fills_is_named_as_the_uri_template_s() -> None:
+    server = _bare_server()
+    spec = SelectorSpec(
+        kind=SelectorKind.RETRIEVE,
+        selector=_invoice,
+        reads=_PK,
+        kwargs=_provides_the_pk,
+        permissions=OPEN,
+    )
+    with pytest.raises(ImproperlyConfigured, match="uri_template variable: leave it out"):
+        server.register_resource(spec, name="bad", uri_template="bad://{pk}")
+
+
 def test_a_template_naming_both_kinds_of_bad_variable_says_both() -> None:
     """The two clauses are independent: one undeclared variable and one the server fills."""
     server = _bare_server()

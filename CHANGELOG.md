@@ -11,6 +11,24 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Changed
+
+- **Registration asks the kernel whether an argument has two sources.** A context argument
+  named in `server_arguments`, a `uri_template` variable the server fills, and a spec argument
+  named `page` or `limit` on a paged tool, or `raw_values` on a tool that offers it, are
+  refused by the kernel's `check_sources`, so the messages are its own, followed by what
+  takes the name here. They are still `ImproperlyConfigured` naming the tool or resource. A
+  `uri_template` variable that no read declares and a provider fills is now refused as
+  undeclared alone.
+- The `django-service-specs` floor is `>=0.48.0`, the first release with `check_sources`.
+
+### Fixed
+
+- **A binding built by hand is checked for the tool's own arguments.** `server.tools.register`
+  accepted a `KernelToolBinding` with `paginate=True` whose spec takes `page` or `limit`, or
+  one offering `raw_values` whose spec takes that name, and the spec never received the
+  caller's value. It is refused, as `register_tool` refuses it.
+
 ## [0.23.0] — 2026-12-18
 
 ### Added

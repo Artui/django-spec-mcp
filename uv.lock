@@ -393,16 +393,16 @@ wheels = [
 
 [[package]]
 name = "django-service-specs"
-version = "0.47.0"
+version = "0.49.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-types" },
     { name = "django" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fb/31/97d312bd81c096263969148a7dfda2e3700ed0f6b225b5bdc606ee6b548d/django_service_specs-0.47.0.tar.gz", hash = "sha256:372fb49d397eab62c4174fdef4089863c6515e2468f3e33049b426b6446ad471", size = 1199668, upload-time = "2026-12-18T09:07:52.514Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/97/c5/d44f09d80e10ac1be79276036e7174eada22cce6cc91dc7430c9a0a89163/django_service_specs-0.49.0.tar.gz", hash = "sha256:d50d56ee1d706901c21509c1af0b5766b9552358fb0dc9c74cdff337b86d73a4", size = 1229395, upload-time = "2026-12-21T18:29:36.511Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e3/0c/5bd2c1af66f584623b4ed50b18f4103097fb0551011c18a9044e0b8f19e9/django_service_specs-0.47.0-py3-none-any.whl", hash = "sha256:fd460513301a3922db833e1b4b9615b0f97624b024b331f19f74a617dbd88b69", size = 470090, upload-time = "2026-12-18T09:07:50.997Z" },
+    { url = "https://files.pythonhosted.org/packages/e4/81/1cbf574dc69ccedc7c9071074ffaca5132750a57a05970cd12da88566c7e/django_service_specs-0.49.0-py3-none-any.whl", hash = "sha256:477668e35dae3450e5f379073b41b3e60671b4a68bf30190365d55e75c57e9c2", size = 484695, upload-time = "2026-12-21T18:29:34.923Z" },
 ]
 
 [[package]]
@@ -453,7 +453,7 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "django", specifier = ">=4.2" },
-    { name = "django-service-specs", specifier = ">=0.47.0" },
+    { name = "django-service-specs", specifier = ">=0.48.0" },
     { name = "jsonschema", extras = ["format-nongpl"], marker = "extra == 'test'", specifier = ">=4.0.1" },
     { name = "opentelemetry-api", marker = "extra == 'otel'", specifier = ">=1.27" },
     { name = "redis", marker = "extra == 'redis'", specifier = ">=5.0.1" },

@@ -146,7 +146,8 @@ happens to live.
   the server's `call_context_base` entries under the stamp, asking that hook once per
   request; on the event loop it is `acaller_context`, and on an async `tools/call`
   `base_in_time`, which holds the hook to the dispatch deadline. Call the builder bare only where
-  there is no caller: at registration, and for a listed tool's schema unless
+  there is no caller: at registration (`ToolRegistry`, which `handlers/` imports, calls
+  `build_call_context` itself), and for a listed tool's schema unless
   `PER_CALLER_TOOL_SCHEMAS` is on, when `kernel_tool_entry` describes it under
   `caller_context`, as its call is judged, and the page is `private`. `call_kernel_tool`
   has no `MCPCallContext`, so it asks `ask_call_context_base` itself.
@@ -179,9 +180,12 @@ happens to live.
   projection that one returns is what the result is presented with. **A new path that
   dispatches a tool takes it off in both places** and presents with that projection, never
   with `binding.audience_projection`.
-- `check_seeds` and `check_server_arguments` — the registration checks: whether a
-  spec can be called at all under the server's `pool_seeds`, and whether a tool's
-  `server_arguments` can hold for its spec.
+- `check_seeds`, `check_server_arguments` and `check_sources` — the registration checks:
+  whether a spec can be called at all under the server's `pool_seeds`, whether a tool's
+  `server_arguments` can hold for its spec, and whether a name has two sources (the
+  server's, a URI variable's, or a tool's own `page`, `limit` and `raw_values`). The last
+  two are asked of a tool in `ToolRegistry.register`, so a binding built by hand is checked
+  too; an argument the tool itself comes to take is one more `reserved=` there.
 - `resolve_callable_kwargs` — kwarg-pool dispatch for a bare callable. Picks the
   subset of a kwarg pool matching the callable's declared parameters; if the
   callable declares `**kwargs` the entire pool is passed. `seeded_pool` builds
