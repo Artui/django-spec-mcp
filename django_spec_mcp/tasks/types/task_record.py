@@ -40,7 +40,9 @@ class TaskRecord:
         principal_id: The owner, in the form
             ``principal_for_token``
             already produces for sessions.
-        user_pk: Rehydrates the user on the worker.
+        user_pk: Rehydrates the user on the worker. For a token naming two people or
+            more it is a mapping of ``("user", pk)`` pairs, under ``actor`` and
+            ``subject`` or ``acting_for``, so a store keeps it as JSON would.
         scopes: Rebuild the worker's ``TokenInfo`` so its permission checks see
             what the request path saw.
         audience: Rebuilds that ``TokenInfo``'s audience: one URL, or the

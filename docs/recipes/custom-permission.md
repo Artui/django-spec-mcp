@@ -116,8 +116,9 @@ server.register_prompt(
 )
 ```
 
-Only the principal and the binding are passed: a check that requires
-`arguments` or `call_context` cannot gate a prompt. `has_permission` must be a
+Only the principal and the binding are passed, and `impersonator` to a check
+that names it: a check that requires `arguments` or `call_context` cannot gate a
+prompt. `has_permission` must be a
 plain `def`, as on a spec: an `async def` one is refused at registration,
 because its answer would be a truthy coroutine nothing awaits. For OAuth
 scopes, pass `scopes=` beside the checks rather than writing a check that reads

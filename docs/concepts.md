@@ -2457,7 +2457,7 @@ the spec, or the registration distinguishes the two paths.
 
 | | |
 |---|---|
-| Permissions run **twice** | Once before the task is created, so a denied call never reaches the queue and still gets its `403`; once again in the worker, against the same rebuilt token. The task stores the caller's scopes for exactly this reason. The scopes are the ones stored when the task was created: a token revoked or narrowed after that keeps them until the task record expires (`TASK_TTL_MS`). The worker re-reads the user: a deleted or inactive user runs as `AnonymousUser`, so a user-based permission check is asked about an anonymous caller, while a `scopes=` gate still judges the stored scopes. |
+| Permissions run **twice** | Once before the task is created, so a denied call never reaches the queue and still gets its `403`; once again in the worker, against the same rebuilt token. The task stores the caller's scopes for exactly this reason. The scopes are the ones stored when the task was created: a token revoked or narrowed after that keeps them until the task record expires (`TASK_TTL_MS`). The worker re-reads the user: a deleted or inactive user runs as `AnonymousUser`, so a user-based permission check is asked about an anonymous caller, while a `scopes=` gate still judges the stored scopes. A task of a token that [names two people](auth.md#a-token-that-names-two-people) re-reads each of them and asks the impersonation policy again; with one gone, inactive or refused, it ends `failed` and never runs as anyone else. |
 | Rate limits run **once** per request | Consuming a quota is a side effect, so it is charged when the client asks and not again on replay. Charging both would halve every configured limit. An answer to a task that asked is a request too, and pays for its round, as an inline retry does. |
 | A tool error is `completed`, not `failed` | The spec is explicit. A `ServiceError` produces a well-formed result carrying `isError: true`, and that is a task that finished. `failed` means the task machinery broke. |
 | There is no `tasks/list` | Deliberate in the spec: without sessions there is nothing to scope a listing by. Ids are high-entropy and ownership is checked on top — an id belonging to someone else answers exactly as one that never existed. |
@@ -3260,7 +3260,9 @@ authenticates, so everything judged on that request afterwards (a
 prompt's or view's check, a streamed call's pre-flight, a handler, a
 spec's check reading `call_context["request"]`) sees the bearer token's
 principal: never a user `AuthenticationMiddleware` read off a session cookie,
-and an `AnonymousUser` when the token names no one. The backend itself sees an
+and an `AnonymousUser` when the token names no one. For an
+[impersonated token](auth.md#a-token-that-names-two-people) it is the subject, once the
+project's policy has admitted the pair. The backend itself sees an
 anonymous request, so a backend that takes `request.user` for the caller cannot
 be handed a session cookie's user by any page that user visits.
 

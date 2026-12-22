@@ -2,14 +2,17 @@ from __future__ import annotations
 
 from typing import Any
 
+from django_service_specs import Impersonating
+
 
 def seat(request: Any, principal: Any) -> Any:
-    """Set ``principal`` as ``request``'s user, for its sync and async readers both."""
+    """Set ``principal``, an impersonation's subject, as ``request``'s user, sync and async."""
+    user = principal.subject if isinstance(principal, Impersonating) else principal
 
     async def auser() -> Any:
-        return principal
+        return user
 
-    request.user = principal
+    request.user = user
     request.auser = auser
     return request
 

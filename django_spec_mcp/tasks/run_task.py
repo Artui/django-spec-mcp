@@ -9,8 +9,10 @@ from django_spec_mcp.elicitation.fingerprint_request import fingerprint_request
 from django_spec_mcp.elicitation.sign_request_state import sign_request_state
 from django_spec_mcp.elicitation.types.request_state import RequestState
 from django_spec_mcp.handlers.handle_tools_call import handle_tools_call
+from django_spec_mcp.handlers.kernel_denials import KERNEL_DENIALS
 from django_spec_mcp.handlers.tools_call_method import TOOLS_CALL_METHOD
 from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
+from django_spec_mcp.handlers.utils import forbidden
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.subscriptions.types.subscription_broker import SubscriptionBroker
 from django_spec_mcp.tasks.report_task_progress import report_task_progress
@@ -28,6 +30,7 @@ def run_task(
     task_id: str,
     *,
     context_factory: Callable[[TaskRecord], MCPCallContext],
+    broker: SubscriptionBroker | None = None,
 ) -> None:
     """Execute a stored task and record its outcome."""
     record: TaskRecord | None = store.get(task_id)
@@ -35,13 +38,16 @@ def run_task(
         return
     store.save(replace(record, enqueued=False))
 
-    context: MCPCallContext = context_factory(record)
-    context = replace(context, progress=report_task_progress(store, task_id))
-    broker = context.subscriptions
-    if record.can_elicit:
-        context = replace(context, client_capabilities={"elicitation": {}})
+    result: Any
     try:
-        result: Any = handle_tools_call(_replay(record, context), context)
+        context: MCPCallContext = context_factory(record)
+        broker = context.subscriptions
+        context = replace(context, progress=report_task_progress(store, task_id))
+        if record.can_elicit:
+            context = replace(context, client_capabilities={"elicitation": {}})
+        result = handle_tools_call(_replay(record, context), context)
+    except KERNEL_DENIALS:
+        result = forbidden([])
     except Exception as exc:  # noqa: BLE001 — the worker's last line of defence
         transition_task(
             store,
