@@ -176,12 +176,17 @@ from django_service_specs import Impersonating
 from django_spec_mcp.auth import TokenInfo
 
 
-def token_info(claims) -> TokenInfo:
+def token_info(claims) -> TokenInfo | None:
     """What ``verify`` answers for the claims of a token it has verified."""
     users = get_user_model().objects
-    user = users.get(pk=claims["sub"])
+    user = users.filter(pk=claims["sub"]).first()
+    if user is None:
+        return None
     if "act" in claims:
-        user = Impersonating(actor=users.get(pk=claims["act"]["sub"]), subject=user)
+        actor = users.filter(pk=claims["act"]["sub"]).first()
+        if actor is None:
+            return None
+        user = Impersonating(actor=actor, subject=user)
     return TokenInfo(
         user=user,
         scopes=tuple(claims.get("scope", "").split()),
@@ -220,6 +225,10 @@ whose access is revoked. A call that is already running finishes.
 A task looks its people up again in `AUTH_USER_MODEL`. When one of them is not a user, an
 API client in a chain say, the call is refused with `ImproperlyConfigured` before a task
 is created.
+
+**Upgrade every worker before a backend starts answering a pair or a chain.** A 0.24.0
+worker handed such a task fails to look the person up, or, where the user model has a
+character `pk`, runs it as anonymous with the scopes of the pair's token.
 
 ### Where a client finds the metadata
 
