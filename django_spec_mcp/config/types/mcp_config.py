@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from django_spec_mcp.schema.output_schema_memo import OutputSchemaMemo
 from django_spec_mcp.types.modern_protocol_versions import MODERN_PROTOCOL_VERSIONS
 
 
@@ -164,6 +165,17 @@ class MCPConfig:
     ``isError`` result of type ``permission_denied``, carrying the refusal's own message,
     rather than ``-32006`` under a ``403``. Off by default; a tool's own
     ``denials_as_tool_errors=`` wins."""
+
+    cache_output_schema: bool = False
+    """Whether ``tools/list`` resolves each ``outputSchema`` once per language and keeps it
+    until the process restarts. Off by default: a field or a choice read from the database
+    or from settings then stays as it was first listed, and a client may refuse a valid
+    ``structuredContent``."""
+
+    output_schema_memo: OutputSchemaMemo = field(
+        default_factory=OutputSchemaMemo, init=False, repr=False, compare=False
+    )
+    """What ``cache_output_schema`` keeps: state of this config, so of the server holding it."""
 
     @property
     def modern_protocol_versions(self) -> tuple[str, ...]:
