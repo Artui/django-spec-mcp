@@ -5,12 +5,10 @@ from typing import Any
 from django_service_specs import (
     ActingFor,
     AllOf,
-    AnyOf,
     Impersonating,
-    NoneOf,
     PermissionCheck,
+    Unrestricted,
     is_deactivated,
-    resolve_callable_kwargs,
     sync_answer,
 )
 
@@ -35,11 +33,7 @@ def judge_binding(
         return False, []
     for person in _asked_about(principal):
         for check in binding.permissions:
-            answer = sync_answer(
-                check.has_permission(person, binding, **_told(check, impersonator_of(principal))),
-                asked=f"{type(check).__name__}.has_permission",
-            )
-            if not answer:
+            if not _answers(check, person, binding, impersonator_of(principal)):
                 return False, []
     return True, []
 
@@ -51,12 +45,12 @@ def _asked_about(principal: Any) -> tuple[Any, ...]:
     return (principal.subject if isinstance(principal, Impersonating) else principal,)
 
 
-def _told(check: PermissionCheck, actor: Any) -> dict[str, Any]:
-    """``impersonator``, for a check naming it; a combinator hands it on to its own that do."""
-    pool = {"impersonator": actor}
-    if isinstance(check, (AllOf, AnyOf, NoneOf)):
-        return pool
-    return resolve_callable_kwargs(check.has_permission, pool)
+def _answers(check: PermissionCheck, person: Any, binding: Any, actor: Any) -> Any:
+    """The kernel's ``AllOf`` offers ``impersonator``; it refuses to hold ``Unrestricted``."""
+    if isinstance(check, Unrestricted):
+        asked = f"{type(check).__name__}.has_permission"
+        return sync_answer(check.has_permission(person, binding), asked=asked)
+    return AllOf(check).has_permission(person, binding, impersonator=actor)
 
 
 __all__ = ["judge_binding"]

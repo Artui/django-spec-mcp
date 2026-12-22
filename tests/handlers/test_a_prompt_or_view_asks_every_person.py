@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import dataclasses
+import functools
 from collections.abc import Callable
 from typing import Any
 
@@ -9,7 +10,18 @@ from asgiref.sync import async_to_sync
 from django.contrib.auth.models import User
 from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpRequest
-from django_service_specs import ActingFor, AllOf, Impersonating, PermissionCheck, Unrestricted
+from django_service_specs import (
+    ActingFor,
+    AllOf,
+    AnyOf,
+    Impersonating,
+    NoneOf,
+    NotPermitted,
+    PermissionCheck,
+    ServiceSpec,
+    Unrestricted,
+    authorize,
+)
 
 from django_spec_mcp import MCPServer
 from django_spec_mcp.auth.types.token_info import TokenInfo
@@ -217,3 +229,73 @@ def test_a_check_naming_the_impersonator_is_handed_the_actor(
     _refused(call(_ctx(server, Impersonating(STAFF, CUSTOMER))))
     assert not isinstance(call(_ctx(server, CUSTOMER)), JsonRpcError)
     assert not isinstance(call(_ctx(server, ActingFor((STAFF, CUSTOMER)))), JsonRpcError)
+
+
+# ---------- a check behind ``functools.wraps``, or inside a combinator ----------
+
+
+def _refusing_impersonation(method: Callable[..., Any]) -> Callable[..., Any]:
+    @functools.wraps(method)
+    def wrapper(self: Any, principal: Any, spec: Any, *, impersonator: Any = None) -> Any:
+        return impersonator is None and method(self, principal, spec)
+
+    return wrapper
+
+
+def _passing_on(method: Callable[..., Any]) -> Callable[..., Any]:
+    @functools.wraps(method)
+    def wrapper(self: Any, principal: Any, spec: Any) -> Any:
+        return method(self, principal, spec)
+
+    return wrapper
+
+
+class WrapperNamesIt(PermissionCheck):
+    """The wrapper declares ``impersonator``; the method it wraps does not."""
+
+    @_refusing_impersonation
+    def has_permission(self, principal: Any, spec: Any) -> bool:
+        return True
+
+
+class OnlyTheWrappedNamesIt(PermissionCheck):
+    """The method declares ``impersonator``; the wrapper takes no keyword for it."""
+
+    @_passing_on
+    def has_permission(self, principal: Any, spec: Any, *, impersonator: Any = None) -> bool:
+        return impersonator is None
+
+
+def _kernel_admits(check: PermissionCheck, principal: Any) -> bool:
+    spec = ServiceSpec(service=lambda: None, permissions=[check], allow_impersonation=True)
+    try:
+        authorize(spec, principal)
+    except NotPermitted:
+        return False
+    return True
+
+
+@every_call
+@pytest.mark.parametrize(
+    ("check", "plain", "impersonated"),
+    [
+        (WrapperNamesIt(), True, False),
+        (OnlyTheWrappedNamesIt(), True, True),
+        (AllOf(NoImpersonator()), True, False),
+        (AnyOf(NoImpersonator()), True, False),
+        (NoneOf(NoImpersonator()), False, True),
+    ],
+    ids=["wrapper-names-it", "only-the-wrapped-names-it", "all-of", "any-of", "none-of"],
+)
+def test_a_prompt_or_view_answers_a_check_as_the_kernel_does(
+    call: Any, check: PermissionCheck, plain: bool, impersonated: bool, settings: Any
+) -> None:
+    settings.SERVICE_SPECS_IMPERSONATION_POLICY = POLICY
+    server = _server(check)
+    for principal, admitted in ((CUSTOMER, plain), (Impersonating(STAFF, CUSTOMER), impersonated)):
+        assert _kernel_admits(check, principal) is admitted
+        answer = call(_ctx(server, principal))
+        if admitted:
+            assert not isinstance(answer, JsonRpcError), answer
+        else:
+            _refused(answer)

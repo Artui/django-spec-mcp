@@ -26,7 +26,9 @@ carries; releases up to 0.54.0 are in
   `ActingFor` as `TokenInfo.user`, for a token that says who is behind it, such as in the `act`
   claim of RFC 8693. For an `Impersonating`, `request.user` and `user` are the subject in a
   tool, a resource, a view, a prompt and a completion, and code that names `impersonator` is
-  handed the actor. The kernel's `SERVICE_SPECS_IMPERSONATION_POLICY` is asked on every
+  handed the actor. A prompt's or a view's permission check is offered `impersonator` by the
+  kernel's rule, as a spec's check is, so one behind `functools.wraps` is handed what the
+  wrapper takes. The kernel's `SERVICE_SPECS_IMPERSONATION_POLICY` is asked on every
   request before the subject is seated, and a refused token is `-32006` with HTTP 403 for
   every method. Sessions, tasks, watched tasks and pending questions belong to all the
   people named, so neither one's own token reaches them. A task looks each person up again,
