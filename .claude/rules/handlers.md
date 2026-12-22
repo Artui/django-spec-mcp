@@ -77,9 +77,9 @@ A new path that skips one of these is a hole, and no check finds it.
   rate limit is charged, in the listing filter, and for a subscription's grant.
 - A call with no valid arguments is refused exactly when a filtered listing hides the tool, which
   is why `admits_without_arguments` keeps its early return and its `except` clauses.
-- A spec with `context_arguments` is the exception. A check that names the view, the
-  request, `call_context` or a seed, or that needs `arguments`, waits for them, so the listing hides the tool while `refuses_without_arguments` answers the call with its
-  missing argument.
+- A spec with `context_arguments` is the exception. A check that names the view, the request,
+  `call_context` or a seed, or that needs `arguments`, waits for them, so the listing hides the
+  tool while `refuses_without_arguments` answers the call with its missing argument.
 - `AllOf`, `AnyOf` and `NoneOf` count as one check. One that must refuse whatever was sent goes
   in `permissions` beside them, not inside.
 - Registration asks `check_seeds`, `check_server_arguments` and `check_sources`. The last two are
