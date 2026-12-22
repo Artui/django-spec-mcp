@@ -53,9 +53,11 @@ A new path that skips one of these is a hole, and no check finds it.
   deadline still holds the request's one sync thread, so nothing between it and the answer may
   hop to a thread, and its late answer is never kept.
 - **A spec's result: `present`, then `cut_result`**, before anything encodes, measures or stores
-  it. Otherwise the answer carries what the server's `result_cut` withholds. The one reader of
-  the uncut payload is `render_uncut`, for a tool registered with
-  `invalidates_may_reveal_cut_fields=True`, and only the rendered addresses leave it.
+  it, and under the context `ran_under` reads off the result. A fresh `caller_context` lacks what
+  the spec's own `build` added, so the hook would decide on the wrong context. Without the cut,
+  the answer carries what the server's `result_cut` withholds. The one reader of the uncut
+  payload is `render_uncut`, for a tool registered with `invalidates_may_reveal_cut_fields=True`,
+  and only the rendered addresses leave it.
 - **`raw_values` comes off the arguments twice**: by `without_raw_values` where the checks are
   asked, which drops a malformed value too, and by `raw_values_request` where the call is
   dispatched, which refuses it. Present with the projection that one returns, never with
@@ -75,8 +77,8 @@ A new path that skips one of these is a hole, and no check finds it.
   rate limit is charged, in the listing filter, and for a subscription's grant.
 - A call with no valid arguments is refused exactly when a filtered listing hides the tool, which
   is why `admits_without_arguments` keeps its early return and its `except` clauses.
-- A spec with `context_arguments` is the exception. A check that reads what they build waits for
-  them, so the listing hides the tool while `refuses_without_arguments` answers the call with its
+- A spec with `context_arguments` is the exception. A check that names the view, the
+  request, `call_context` or a seed, or that needs `arguments`, waits for them, so the listing hides the tool while `refuses_without_arguments` answers the call with its
   missing argument.
 - `AllOf`, `AnyOf` and `NoneOf` count as one check. One that must refuse whatever was sent goes
   in `permissions` beside them, not inside.

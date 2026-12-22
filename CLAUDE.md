@@ -29,8 +29,9 @@ Style, layering, comment length and the like are checks, in `pyproject.toml` and
   One that a single module needs stays there, with a leading underscore.
 - Types and functionality are apart: a dataclass or a Protocol goes in the `types/` of its
   subpackage, and what works on it goes beside that directory. No check holds this.
-- An enum or a shared constant goes in the root `types/`, one per file, and into the `__all__` of
-  `types/__init__.py`. The package root re-exports only the public ones.
+- An enum, or a constant that belongs to no one subpackage, goes in the root `types/`, one per
+  file, and into the `__all__` of `types/__init__.py`. One about a single subpackage's work, such
+  as `handlers/kernel_denials.py`, has a file of its own there. The package root re-exports only the public ones.
 - `server/` composes everything, and `transport/` never imports it. A view gets its
   collaborators from `MCPServer`, through `as_view(...)`, and never looks one up itself.
 - A module that only re-exports, such as `handlers/kernel_utils.py`, is the old path of a name
@@ -83,6 +84,7 @@ Style, layering, comment length and the like are checks, in `pyproject.toml` and
 - A database test on the async path takes `@pytest.mark.django_db(transaction=True)`.
 - When several checks can refuse the same input, choose one that only the check under test
   refuses, and assert its message.
+- Restructure code that no test reaches rather than mark it `# pragma: no cover`.
 - Coverage sees `if a and b` as one branch. Have a test that fails without each condition.
 
 ## Types
