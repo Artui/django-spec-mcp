@@ -31,7 +31,8 @@ Style, layering, comment length and the like are checks, in `pyproject.toml` and
   subpackage, and what works on it goes beside that directory. No check holds this.
 - An enum, or a constant that belongs to no one subpackage, goes in the root `types/`, one per
   file, and into the `__all__` of `types/__init__.py`. One about a single subpackage's work, such
-  as `handlers/kernel_denials.py`, has a file of its own there. The package root re-exports only the public ones.
+  as `handlers/kernel_denials.py`, has a file of its own there. The package root
+  re-exports only the public ones.
 - `server/` composes everything, and `transport/` never imports it. A view gets its
   collaborators from `MCPServer`, through `as_view(...)`, and never looks one up itself.
 - A module that only re-exports, such as `handlers/kernel_utils.py`, is the old path of a name
