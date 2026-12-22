@@ -94,20 +94,27 @@ class ToolRegistry:
 def _refuse_two_sources(binding: KernelToolBinding, pool_seeds: PoolSeeds) -> None:
     """Refuse, naming the tool, an argument the server or the tool's own options also answer."""
     server = binding.server_arguments
-    _check_sources(
-        binding, "They are named in server_arguments: leave them out.", server_owned=server.names()
-    )
+    if server.names():
+        _check_sources(
+            binding,
+            "They are named in server_arguments: leave them out.",
+            server_owned=server.names(),
+        )
     if binding.paginate:
         _check_sources(
             binding, "paginate=True takes `page` and `limit`.", reserved=PAGING_ARGUMENTS
         )
     if binding.audience_projection.offers_raw_values():
-        _check_sources(
-            binding,
-            f"A formatter declaring raw_on_request takes `{RAW_VALUES_ARGUMENT}`.",
-            reserved={RAW_VALUES_ARGUMENT},
-            call_context=build_call_context(MCP_TRANSPORT, request=None, action=binding.name),
-        )
+        for described_under in (
+            None,
+            build_call_context(MCP_TRANSPORT, request=None, action=binding.name),
+        ):
+            _check_sources(
+                binding,
+                f"A formatter declaring raw_on_request takes `{RAW_VALUES_ARGUMENT}`.",
+                reserved={RAW_VALUES_ARGUMENT},
+                call_context=described_under,
+            )
     try:
         check_server_arguments(binding.spec, server, pool_seeds=pool_seeds)
     except ImproperlyConfigured as exc:
@@ -122,7 +129,8 @@ def _check_sources(
     reserved: Iterable[str] = (),
     call_context: dict[str, Any] | None = None,
 ) -> None:
-    """The kernel's ``check_sources``, its refusal naming the tool and ``why`` the name is taken."""
+    """``check_sources`` naming the tool, and ``why`` for a clash but not a spec's own fault."""
+    binding.spec.parameters(call_context=call_context)
     try:
         check_sources(
             binding.spec,

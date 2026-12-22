@@ -28,6 +28,9 @@ carries; releases up to 0.54.0 are in
   accepted a `KernelToolBinding` with `paginate=True` whose spec takes `page` or `limit`, or
   one offering `raw_values` whose spec takes that name, and the spec never received the
   caller's value. It is refused, as `register_tool` refuses it.
+- **A filter named `raw_values` that `filters_for_call` withholds from a call with no request
+  is refused** on a tool that offers `raw_values`. It registered before, and the filter never
+  received the caller's value.
 
 ## [0.23.0] — 2026-12-18
 
