@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from django.http import HttpRequest
 from django_service_specs import ServiceSpec, Unrestricted
 
 from django_spec_mcp import MCPServer, TaskPolicy
@@ -101,8 +102,6 @@ def context(
     scopes: tuple[str, ...] = (),
 ) -> MCPCallContext:
     """A request context, with or without the tasks extension declared."""
-    from django.http import HttpRequest
-
     http_request = HttpRequest()
     http_request.method = "POST"
     http_request.user = user

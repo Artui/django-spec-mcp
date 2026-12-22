@@ -177,7 +177,7 @@ def test_two_servers_in_one_project_cannot_see_each_others_tasks() -> None:
     "namespace",
     [
         # ``name`` is consumer-supplied prose; memcached rejects spaces and caps
-        pytest.param("My Invoicing Server ✨", id="a-free-form-server-name"),
+        pytest.param("My Invoicing Server \N{SPARKLES}", id="a-free-form-server-name"),
         pytest.param(None, id="no-namespace"),
     ],
 )

@@ -74,7 +74,7 @@ from django_spec_mcp.handlers.utils import (
     validation_error_data,
 )
 from django_spec_mcp.handlers.with_tool_links import with_tool_links
-from django_spec_mcp.observability import get_logger
+from django_spec_mcp.observability.get_logger import get_logger
 from django_spec_mcp.output.encode_json import encode_json
 from django_spec_mcp.output.encode_resource_contents import encode_resource_contents
 from django_spec_mcp.output.error_tool_result import build_error_tool_result

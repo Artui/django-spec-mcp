@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -120,6 +121,4 @@ def test_the_fingerprint_separates_calls() -> None:
 
 def test_the_fingerprint_survives_a_value_json_cannot_encode() -> None:
     """A mismatch would be an annoyance; a TypeError out of a handler would be a 500."""
-    from decimal import Decimal
-
     assert fingerprint_request("tools/call", {"amount": Decimal("1.5")})

@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ImproperlyConfigured
 from django_service_specs import (
     DEFAULT_POOL_SEEDS,
     PermissionCheck,
@@ -480,10 +481,6 @@ def test_running_a_task_that_never_reached_the_queue_is_a_no_op(
 
 def test_run_task_on_a_server_with_no_store_refuses_loudly() -> None:
     """Silence here would look like success: the client would poll a handle forever."""
-    from django.core.exceptions import ImproperlyConfigured
-
-    from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
-
     bare = MCPServer(name="bare", auth_backend=AllowAnyBackend())
     with pytest.raises(ImproperlyConfigured, match="no task store"):
         bare.run_task("anything")

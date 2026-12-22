@@ -8,10 +8,12 @@ import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django_service_specs import PermissionCheck, ServiceSpec, Unrestricted
 
+from django_spec_mcp.conf import DEFAULTS
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.observability import get_logger, session_fingerprint
 from django_spec_mcp.server.mcp_server import MCPServer
 from django_spec_mcp.server.utils import UnguardedToolWarning
+from tests.transport.test_sessionless_legacy import _post_request, _view
 
 
 def _spec(**declared: Any) -> ServiceSpec:
@@ -63,8 +65,6 @@ class TestUnguardedToolsAreRefusedByDefault:
 
     def test_the_shipped_default_is_strict(self) -> None:
         """Pinned against the settings file, because the suite opts *out*."""
-        from django_spec_mcp.conf import DEFAULTS
-
         assert DEFAULTS["REQUIRE_TOOL_PERMISSIONS"] is True
 
     def test_an_unguarded_tool_is_refused(self) -> None:
@@ -122,15 +122,11 @@ class TestObservability:
 
     def test_a_rejected_session_names_its_exact_cause_server_side(self, caplog) -> None:
         """The no-oracle rule constrains the response, not the log."""
-        from tests.transport.test_sessionless_legacy import _post_request, _view
-
         with caplog.at_level(logging.WARNING, logger="django_spec_mcp"):
             _view(sessions=True)(_post_request("ping", session_id="made-up"))
         assert any("session-unknown" in record.getMessage() for record in caplog.records)
 
     def test_a_missing_session_logs_the_other_cause(self, caplog) -> None:
-        from tests.transport.test_sessionless_legacy import _post_request, _view
-
         with caplog.at_level(logging.WARNING, logger="django_spec_mcp"):
             _view(sessions=True)(_post_request("ping"))
         assert any("session-missing" in record.getMessage() for record in caplog.records)

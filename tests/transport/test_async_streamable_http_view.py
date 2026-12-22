@@ -11,6 +11,7 @@ from django.test import AsyncClient, override_settings
 from django_service_specs import PermissionCheck, ServiceSpec, Unrestricted
 
 from django_spec_mcp import MCPServer
+from django_spec_mcp._compat.acall import acall
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.registry.resource_registry import ResourceRegistry
@@ -80,7 +81,7 @@ async def test_async_tools_call_creates_invoice(async_urlconf) -> None:
                 "method": "tools/call",
                 "params": {
                     "name": "invoices.create",
-                    "arguments": {"number": "ASYNC-1", "amount_cents": 250},
+                    "arguments": {"number": "INV-A1", "amount_cents": 250},
                 },
             }
         ),
@@ -89,7 +90,7 @@ async def test_async_tools_call_creates_invoice(async_urlconf) -> None:
     )
     body = response.json()
     assert "result" in body, body
-    assert body["result"]["structuredContent"]["number"] == "ASYNC-1"
+    assert body["result"]["structuredContent"]["number"] == "INV-A1"
 
 
 @pytest.mark.django_db(transaction=True)
@@ -105,7 +106,7 @@ async def test_async_resources_read(async_urlconf) -> None:
                 "method": "tools/call",
                 "params": {
                     "name": "invoices.create",
-                    "arguments": {"number": "ASYNC-2", "amount_cents": 500},
+                    "arguments": {"number": "INV-A2", "amount_cents": 500},
                 },
             }
         ),
@@ -128,7 +129,7 @@ async def test_async_resources_read(async_urlconf) -> None:
         headers={"Mcp-Protocol-Version": "2025-11-25", "Mcp-Session-Id": sid},
     )
     text = read.json()["result"]["contents"][0]["text"]
-    assert json.loads(text)["number"] == "ASYNC-2"
+    assert json.loads(text)["number"] == "INV-A2"
 
 
 async def test_async_get_unknown_session_returns_404(async_urlconf) -> None:
@@ -221,7 +222,6 @@ async def test_async_get_missing_protocol_version_allowed_when_disabled() -> Non
 
 async def test_acall_invokes_async_function_directly() -> None:
     """``acall`` skips the thread hop when the callable is already async."""
-    from django_spec_mcp._compat.acall import acall
 
     async def aproduce(x: int) -> int:
         return x * 2
@@ -230,8 +230,6 @@ async def test_acall_invokes_async_function_directly() -> None:
 
 
 async def test_acall_invokes_sync_function_via_thread() -> None:
-    from django_spec_mcp._compat.acall import acall
-
     def produce(x: int) -> int:
         return x * 2
 

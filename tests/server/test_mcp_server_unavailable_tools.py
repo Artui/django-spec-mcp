@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
+from asgiref.sync import sync_to_async
 from django.db.models import Q
 from django_service_specs import (
     Affordance,
@@ -97,8 +98,6 @@ def _pool_spy(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
 def _hop_spy(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     """Record every function the server hands to the executor, still handing it."""
-    from asgiref.sync import sync_to_async
-
     hops: list[Any] = []
 
     def spy(func: Any, **kwargs: Any) -> Any:

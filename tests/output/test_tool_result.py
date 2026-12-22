@@ -6,6 +6,7 @@ import pytest
 from django_service_specs import UNSET
 
 from django_spec_mcp.output.tool_result import build_tool_result
+from django_spec_mcp.types.tool_content_kind import ToolContentKind
 
 
 @pytest.mark.parametrize(
@@ -94,8 +95,6 @@ def test_opting_out_still_omits_the_key_entirely() -> None:
 
 
 def test_a_resource_link_result_makes_the_same_distinction(monkeypatch) -> None:
-    from django_spec_mcp.types.tool_content_kind import ToolContentKind
-
     res = build_tool_result(
         {"uri": "https://example.test/doc", "name": "doc"},
         content_kind=ToolContentKind.RESOURCE_LINK,

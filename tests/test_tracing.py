@@ -22,6 +22,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
+import django_spec_mcp._compat.tracing as tracing
 from django_spec_mcp import MCPServer, PromptArgument, TaskPolicy
 from django_spec_mcp.handlers.handle_prompts_get import handle_prompts_get
 from django_spec_mcp.handlers.handle_resources_read import handle_resources_read
@@ -134,8 +135,6 @@ def test_validation_rejects_do_not_emit_span(exporter: InMemorySpanExporter) -> 
 
 def test_span_helper_is_noop_without_otel(monkeypatch) -> None:
     """When ``opentelemetry`` isn't importable, ``span()`` yields a no-op."""
-    import django_spec_mcp._compat.tracing as tracing
-
     monkeypatch.setattr(tracing, "_otel_trace", None)
     with tracing.span("mcp.x", attributes={"a": 1}) as s:
         s.set_attribute("k", "v")

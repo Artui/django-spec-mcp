@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from django_spec_mcp.observability import get_logger
+from django_spec_mcp.observability.get_logger import get_logger
 from django_spec_mcp.output.encode_json import encode_json
 
 logger = get_logger(__name__)

@@ -51,6 +51,7 @@ settings.configure(
 )
 django.setup()
 
+from django.http import HttpRequest
 from django.test import Client  # noqa: E402
 from django_service_specs import Parameter, Parameters, ServiceSpec, Unrestricted  # noqa: E402
 
@@ -119,8 +120,6 @@ def _direct() -> None:
 
 
 def _dispatch_factory(server: MCPServer):
-    from django.http import HttpRequest
-
     request = HttpRequest()
     ctx = MCPCallContext(
         http_request=request,

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
+from django.urls import reverse
 from django_service_specs import (
     DataclassPresenter,
     Parameter,
@@ -125,7 +126,7 @@ def test_renaming_a_url_prefix_does_not_drop_sessions() -> None:
 
 def test_free_form_names_produce_usable_cache_keys() -> None:
     """``name`` is consumer-supplied prose, but cache keys must survive backends."""
-    server = MCPServer(name="My Invoicing Server ✨")
+    server = MCPServer(name="My Invoicing Server \N{SPARKLES}")
     session_id = server.session_store.create(principal_id="user:3")
 
     assert server.session_store.owner(session_id) == "user:3"
@@ -160,7 +161,5 @@ def test_url_namespace_is_overridable() -> None:
 
 def test_urls_mount_via_path_and_reverse_namespaced() -> None:
     # tests.testapp.urls mounts path("mcp/", server.urls) (the conftest
-    from django.urls import reverse
-
     assert reverse("mcp:endpoint") == "/mcp/"
     assert reverse("mcp:protected-resource-metadata") == "/mcp/.well-known/oauth-protected-resource"

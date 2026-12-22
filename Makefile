@@ -5,7 +5,7 @@ help:
 	@echo "  init             Sync deps (all groups) and install pre-commit hooks"
 	@echo "  test             Run pytest with coverage (100% required)"
 	@echo "  tool-schemas     Rewrite tests/testapp/tool_schemas.json from tools/list"
-	@echo "  lint             Run ruff check + ty check"
+	@echo "  lint             Run ruff check, ty check and the import layers"
 	@echo "  lint-fix         Auto-fix lint issues with ruff"
 	@echo "  format           Format with ruff"
 	@echo "  format-check     Verify formatting"
@@ -35,6 +35,7 @@ tool-schemas:
 lint:
 	uv run ruff check .
 	uv run ty check django_spec_mcp
+	uv run lint-imports
 
 lint-fix:
 	uv run ruff check --fix .

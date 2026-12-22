@@ -4,6 +4,8 @@ import json
 
 from django.test import Client
 
+from tests.testapp.urls import server
+
 
 def test_initialize_does_not_advertise_prompts_when_none_registered(jsonrpc) -> None:
     """The default test app has no prompts → ``capabilities.prompts`` is omitted."""
@@ -23,8 +25,6 @@ def test_initialize_does_not_advertise_prompts_when_none_registered(jsonrpc) -> 
 
 def test_initialize_advertises_prompts_when_registered(client: Client) -> None:
     """A server with prompts → ``capabilities.prompts`` is present."""
-    from tests.testapp.urls import server
-
     server.register_prompt(name="hello.world", render=lambda **_: "hi")
     try:
         response = client.post(
@@ -51,8 +51,6 @@ def test_initialize_advertises_prompts_when_registered(client: Client) -> None:
 
 def test_prompts_list_and_get_round_trip(jsonrpc, initialized_session: str) -> None:
     """Register a prompt, list it, get it through the live dispatch table."""
-    from tests.testapp.urls import server
-
     server.register_prompt(
         name="echo",
         render=lambda *, who: f"Hello, {who}!",
