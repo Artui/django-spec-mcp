@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import Any
 
 from django.core.exceptions import ImproperlyConfigured
 from django_service_specs import (
@@ -105,6 +106,7 @@ def _refuse_two_sources(binding: KernelToolBinding, pool_seeds: PoolSeeds) -> No
             binding,
             f"A formatter declaring raw_on_request takes `{RAW_VALUES_ARGUMENT}`.",
             reserved={RAW_VALUES_ARGUMENT},
+            call_context=build_call_context(MCP_TRANSPORT, request=None, action=binding.name),
         )
     try:
         check_server_arguments(binding.spec, server, pool_seeds=pool_seeds)
@@ -118,15 +120,15 @@ def _check_sources(
     *,
     server_owned: Iterable[str] = (),
     reserved: Iterable[str] = (),
+    call_context: dict[str, Any] | None = None,
 ) -> None:
     """The kernel's ``check_sources``, its refusal naming the tool and ``why`` the name is taken."""
-    described_under = build_call_context(MCP_TRANSPORT, request=None, action=binding.name)
     try:
         check_sources(
             binding.spec,
             server_owned=server_owned,
             reserved=reserved,
-            call_context=described_under,
+            call_context=call_context,
         )
     except ImproperlyConfigured as exc:
         raise ImproperlyConfigured(f"MCP tool {binding.name!r}: {exc} {why}") from exc
