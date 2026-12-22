@@ -334,7 +334,7 @@ METHODS: dict[str, tuple[str, dict[str, Any]]] = {
 @pytest.mark.parametrize("policy", [None, POLICY], ids=["no-policy", "the-policy-says-no"])
 @pytest.mark.parametrize("asked", METHODS.values(), ids=METHODS)
 def test_a_refused_impersonation_is_refused_before_anyone_is_seated(
-    mount: Any, asked: tuple[str, dict[str, Any]], policy: str | None, settings: Any
+    mount: Any, asked: tuple[str, dict[str, Any]], policy: str | None, settings: Any, caplog: Any
 ) -> None:
     """One answer whatever was asked, and none of the project's code ran as the subject."""
     settings.SERVICE_SPECS_IMPERSONATION_POLICY = policy
@@ -352,6 +352,11 @@ def test_a_refused_impersonation_is_refused_before_anyone_is_seated(
     wire = mount(build_server(backend, call_context_base=base, tool_gate=gate))
     response = wire.ask("customer-as-staff", *asked)
 
+    warned = [r for r in caplog.records if r.getMessage().startswith("Impersonation refused")]
+    assert [(r.levelname, r.getMessage()) for r in warned] == [
+        ("WARNING", "Impersonation refused for /mcp/")
+    ]
+    assert "customer-as-staff" not in caplog.text
     assert response.status_code == 403, response.content
     assert json.loads(response.content) == {
         "jsonrpc": "2.0",

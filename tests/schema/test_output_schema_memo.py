@@ -293,3 +293,13 @@ def test_the_input_schema_still_follows_the_servers_seeds() -> None:
     asked = presenter.asked
     assert "tenant" not in _listed(seeds)["inputSchema"]["properties"]
     assert presenter.asked == asked
+
+
+def test_what_a_config_has_kept_does_not_make_it_differ_from_another() -> None:
+    server = _server(_Counted(), cached=True)
+    twin = build_mcp_config(cache_output_schema=True)
+    assert server.config == twin
+
+    _listed(server)
+
+    assert server.config == twin

@@ -132,3 +132,11 @@ def test_a_proxy_of_a_model_is_the_same_person() -> None:
 def test_anyone_named_with_no_pk_is_refused(user: Any) -> None:
     with pytest.raises(ImproperlyConfigured, match="_Nameless"):
         _key(user)
+
+
+def test_two_kinds_of_one_name_from_two_modules_do_not_share_a_key() -> None:
+    crm, billing = (
+        type("Client", (), {"__module__": module, "pk": 7})() for module in ("crm", "billing")
+    )
+
+    assert _key(ActingFor((User(pk=8), crm))) != _key(ActingFor((User(pk=8), billing)))
