@@ -1674,8 +1674,9 @@ holds no session to lose.</p>
 that are gone: <code>UnknownArguments</code> (import it from the kernel), and
 <code>ArgumentBinding</code>, <code>OutputFormat</code> and <code>ToolKind</code>, which the sections below
 cover.
-<code>django-service-specs</code> <strong>0.48.0</strong> is the kernel release the package
-requires. From 0.48.0 registration asks the kernel's <code>check_sources</code> whether an argument has
+<code>django-service-specs</code> <strong>0.50.0</strong> is the kernel release the package
+requires. From 0.50.0 a token may name two people, through the kernel's <code>Impersonating</code>, and a
+spec parameter may not be named <code>impersonator</code>. From 0.48.0 registration asks the kernel's <code>check_sources</code> whether an argument has
 two sources. From 0.45.0 a field marked <code>HIDDEN</code> is withheld from rows a presenter returns as a
 tuple, as it is from a list. From 0.41.0 a <code>FilterSet</code>'s <code>filters_for_call</code> decides which filters a call may
 send, so one it withholds is neither listed nor accepted. From 0.40.0 a paginated list tool splits off the kernel's <code>PAGING_ARGUMENTS</code>

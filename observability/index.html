@@ -1820,7 +1820,7 @@ whether its handler's result is an error or not.</p>
 </li>
 </ul>
 <h2 id="without-otel-installed">Without <code>[otel]</code> installed<a class="headerlink" href="#without-otel-installed" title="Permanent link">&para;</a></h2>
-<p>The package's <code>_compat/tracing.span(...)</code> helper falls back to a no-op span
+<p>The package's <code>_compat/span.py</code> helper falls back to a no-op span
 when <code>opentelemetry.trace</code> is not importable. Handlers can call it
 unconditionally — there's no branch in dispatch code, no runtime cost, and
 no import-time failure. The smoke job in CI runs the package without any

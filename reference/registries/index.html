@@ -5162,8 +5162,8 @@ and <code>()</code> is refused, as on <code>KernelToolBinding.scopes</code>.</p>
         <p>Argument name to completer callable, powering <code>completion/complete</code>.</p>
 <p>A completer is dispatched through <code>resolve_callable_kwargs</code> against a
 pool of <code>value</code> (the text typed so far), <code>arguments</code> (siblings the
-client has already resolved, also spread by name), <code>request</code> and
-<code>user</code>. It returns an iterable of suggestions — a list, a generator or a
+client has already resolved, also spread by name), <code>request</code>, <code>user</code>
+and <code>impersonator</code>. It returns an iterable of suggestions — a list, a generator or a
 queryset — which the handler slices to the spec's cap rather than
 draining.</p>
 

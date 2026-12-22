@@ -1271,7 +1271,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#django_spec_mcp.auth.types.auth_backend.MCPAuthBackend" class="md-nav__link">
+  <a href="#django_spec_mcp.auth.types.mcp_auth_backend.MCPAuthBackend" class="md-nav__link">
     <span class="md-ellipsis">
       
         MCPAuthBackend
@@ -1326,7 +1326,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#django_spec_mcp.auth.audience.audience_matches" class="md-nav__link">
+  <a href="#django_spec_mcp.auth.audience_matches.audience_matches" class="md-nav__link">
     <span class="md-ellipsis">
       
         audience_matches
@@ -1414,7 +1414,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#django_spec_mcp.auth.unauthenticated_response.build_unauthenticated_response" class="md-nav__link">
+  <a href="#django_spec_mcp.auth.build_unauthenticated_response.build_unauthenticated_response" class="md-nav__link">
     <span class="md-ellipsis">
       
         build_unauthenticated_response
@@ -1425,7 +1425,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#django_spec_mcp.auth.insufficient_scope_response.build_insufficient_scope_response" class="md-nav__link">
+  <a href="#django_spec_mcp.auth.build_insufficient_scope_response.build_insufficient_scope_response" class="md-nav__link">
     <span class="md-ellipsis">
       
         build_insufficient_scope_response
@@ -1606,7 +1606,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#django_spec_mcp.auth.types.auth_backend.MCPAuthBackend" class="md-nav__link">
+  <a href="#django_spec_mcp.auth.types.mcp_auth_backend.MCPAuthBackend" class="md-nav__link">
     <span class="md-ellipsis">
       
         MCPAuthBackend
@@ -1661,7 +1661,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#django_spec_mcp.auth.audience.audience_matches" class="md-nav__link">
+  <a href="#django_spec_mcp.auth.audience_matches.audience_matches" class="md-nav__link">
     <span class="md-ellipsis">
       
         audience_matches
@@ -1749,7 +1749,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#django_spec_mcp.auth.unauthenticated_response.build_unauthenticated_response" class="md-nav__link">
+  <a href="#django_spec_mcp.auth.build_unauthenticated_response.build_unauthenticated_response" class="md-nav__link">
     <span class="md-ellipsis">
       
         build_unauthenticated_response
@@ -1760,7 +1760,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#django_spec_mcp.auth.insufficient_scope_response.build_insufficient_scope_response" class="md-nav__link">
+  <a href="#django_spec_mcp.auth.build_insufficient_scope_response.build_insufficient_scope_response" class="md-nav__link">
     <span class="md-ellipsis">
       
         build_insufficient_scope_response
@@ -1873,11 +1873,11 @@ handed the prompt's or view's binding as the spec, and the same <code>scopes=</c
 
 
 
-<h2 id="django_spec_mcp.auth.types.auth_backend.MCPAuthBackend" class="doc doc-heading">
+<h2 id="django_spec_mcp.auth.types.mcp_auth_backend.MCPAuthBackend" class="doc doc-heading">
             <span class="doc doc-object-name doc-class-name">MCPAuthBackend</span>
 
 
-<a href="#django_spec_mcp.auth.types.auth_backend.MCPAuthBackend" class="headerlink" title="Permanent link">&para;</a></h2>
+<a href="#django_spec_mcp.auth.types.mcp_auth_backend.MCPAuthBackend" class="headerlink" title="Permanent link">&para;</a></h2>
 
 
     <div class="doc doc-contents first">
@@ -1974,7 +1974,8 @@ constructs one, so a backend's <code>__init__</code> may require any arguments.<
             <td>
               <div class="doc-md-description">
                 <p>The resolved Django user, or an <code>AnonymousUser</code> equivalent.
-<code>Any</code> because the user model is project-defined.</p>
+<code>Any</code> because the user model is project-defined. The kernel's
+<code>Impersonating</code> or <code>ActingFor</code> for a token naming two people or more.</p>
               </div>
             </td>
           </tr>
@@ -2067,7 +2068,7 @@ claims dict — for advanced use cases.</p>
 
         <p>An auth backend that can say whether it is able to serve requests.</p>
 <p>Deliberately a <strong>second</strong> protocol rather than a method on
-:class:<code>~django_spec_mcp.auth.types.auth_backend.MCPAuthBackend</code>. Adding
+:class:<code>~django_spec_mcp.auth.types.mcp_auth_backend.MCPAuthBackend</code>. Adding
 it there would make it required, and a backend already written against the
 three-method protocol would stop satisfying it -- so the one thing this
 exists to prevent, a transport mounted with a backend that cannot run,
@@ -2178,11 +2179,11 @@ comparison RFC 8707 asks for, and builds its 401 challenge with
 <div class="doc doc-object doc-function">
 
 
-<h2 id="django_spec_mcp.auth.audience.audience_matches" class="doc doc-heading">
+<h2 id="django_spec_mcp.auth.audience_matches.audience_matches" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">audience_matches</span>
 
 
-<a href="#django_spec_mcp.auth.audience.audience_matches" class="headerlink" title="Permanent link">&para;</a></h2>
+<a href="#django_spec_mcp.auth.audience_matches.audience_matches" class="headerlink" title="Permanent link">&para;</a></h2>
 <div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">audience_matches</span><span class="p">(</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">token_audience</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">expected</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span>
@@ -2489,11 +2490,11 @@ no state across workers.</p>
 <div class="doc doc-object doc-function">
 
 
-<h2 id="django_spec_mcp.auth.unauthenticated_response.build_unauthenticated_response" class="doc doc-heading">
+<h2 id="django_spec_mcp.auth.build_unauthenticated_response.build_unauthenticated_response" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">build_unauthenticated_response</span>
 
 
-<a href="#django_spec_mcp.auth.unauthenticated_response.build_unauthenticated_response" class="headerlink" title="Permanent link">&para;</a></h2>
+<a href="#django_spec_mcp.auth.build_unauthenticated_response.build_unauthenticated_response" class="headerlink" title="Permanent link">&para;</a></h2>
 <div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">build_unauthenticated_response</span><span class="p">(</span><span class="n">challenge</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">HttpResponse</span>
 </span></code></pre></div>
 
@@ -2511,11 +2512,11 @@ payloads to the user see a meaningful message rather than an empty body.</p>
 <div class="doc doc-object doc-function">
 
 
-<h2 id="django_spec_mcp.auth.insufficient_scope_response.build_insufficient_scope_response" class="doc doc-heading">
+<h2 id="django_spec_mcp.auth.build_insufficient_scope_response.build_insufficient_scope_response" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">build_insufficient_scope_response</span>
 
 
-<a href="#django_spec_mcp.auth.insufficient_scope_response.build_insufficient_scope_response" class="headerlink" title="Permanent link">&para;</a></h2>
+<a href="#django_spec_mcp.auth.build_insufficient_scope_response.build_insufficient_scope_response" class="headerlink" title="Permanent link">&para;</a></h2>
 <div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">build_insufficient_scope_response</span><span class="p">(</span><span class="n">challenge</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">HttpResponse</span>
 </span></code></pre></div>
 
@@ -2569,7 +2570,7 @@ advertise different metadata.</p>
 <p>Open to everyone: PRM is a public discovery endpoint, so the view is
 CSRF-exempt and never redirected by <code>LoginRequiredMiddleware</code>, and the MCP
 transport owns its own auth pipeline through
-<a class="autorefs autorefs-internal" title="MCPAuthBackend" href="#django_spec_mcp.auth.types.auth_backend.MCPAuthBackend"><code>MCPAuthBackend</code></a>.
+<a class="autorefs autorefs-internal" title="MCPAuthBackend" href="#django_spec_mcp.auth.types.mcp_auth_backend.MCPAuthBackend"><code>MCPAuthBackend</code></a>.
 The answer is always JSON, because the payload shape is RFC-defined, and an
 <code>Accept</code> header admitting no JSON is refused with a <code>406</code>.</p>
 

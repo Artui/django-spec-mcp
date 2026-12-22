@@ -1711,6 +1711,11 @@ derivation follows it to <code>private</code>.</p>
 <td>Advertise <code>outputSchema</code> on tool definitions.</td>
 </tr>
 <tr>
+<td><code>CACHE_OUTPUT_SCHEMA</code></td>
+<td><code>False</code></td>
+<td>Resolve each tool's <code>outputSchema</code> once per active language and keep it until the process restarts, instead of asking its presenter for <code>output()</code> on every <code>tools/list</code>. Do not turn it on when a tool's fields or choices are read from the database or from settings: the listed schema goes stale, and a client may refuse a valid <code>structuredContent</code>. <code>inputSchema</code> is never kept. <code>build_mcp_config(cache_output_schema=)</code> sets it per server. See <a href="../../performance/#cache-output-schema">Keeping <code>outputSchema</code> between listings</a>.</td>
+</tr>
+<tr>
 <td><code>INCLUDE_VALIDATION_VALUE</code></td>
 <td><code>False</code></td>
 <td>Include the offending <code>arguments</code> dict under <code>value</code> in validation errors: beside <code>detail</code> in a <code>tools/call</code> <code>validation_error</code> result's <code>error</code> object, and in the <code>-32602</code> <code>data</code> that <code>prompts/get</code> and a kernel <code>resources/read</code> answer (for a read, the URI's variables as sent). Off by default — that dict can carry PII or secrets, which would then flow back to the client and into its logs.</td>

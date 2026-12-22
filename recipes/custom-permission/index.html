@@ -1566,8 +1566,9 @@ alike, and can tell them apart by what it is handed.</p>
 </span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>    <span class="n">permissions</span><span class="o">=</span><span class="p">[</span><span class="n">TenantMatches</span><span class="p">(</span><span class="n">tenant_id</span><span class="o">=</span><span class="mi">7</span><span class="p">)],</span>
 </span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="p">)</span>
 </span></code></pre></div>
-<p>Only the principal and the binding are passed: a check that requires
-<code>arguments</code> or <code>call_context</code> cannot gate a prompt. <code>has_permission</code> must be a
+<p>Only the principal and the binding are passed, and <code>impersonator</code> to a check
+that names it: a check that requires <code>arguments</code> or <code>call_context</code> cannot gate a
+prompt. <code>has_permission</code> must be a
 plain <code>def</code>, as on a spec: an <code>async def</code> one is refused at registration,
 because its answer would be a truthy coroutine nothing awaits. For OAuth
 scopes, pass <code>scopes=</code> beside the checks rather than writing a check that reads

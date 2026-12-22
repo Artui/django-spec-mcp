@@ -3277,9 +3277,9 @@ list of
       dataclass
   " href="../protocol/#django_spec_mcp.protocol.types.prompt_message.PromptMessage"><code>PromptMessage</code></a>,
 or a coroutine yielding any of those — the dispatch layer normalises the result.</p>
-<p><code>request</code> and <code>user</code> are seeded <strong>over</strong> the client's arguments at
-<code>prompts/get</code>, so an argument named after one of them never reaches
-<code>render</code> in the seed's place.</p>
+<p>The server fills <code>request</code>, <code>user</code> and <code>impersonator</code>, over anything a
+client sends, so a <code>PromptArgument</code> or a completer under one of those names
+raises <code>ImproperlyConfigured</code>.</p>
 <p><code>permissions</code> are kernel <code>PermissionCheck</code>s, the instances a spec
 carries: a prompt is not a spec, so each is asked
 <code>has_permission(principal, binding)</code> with the prompt's

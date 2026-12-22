@@ -616,6 +616,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cache-output-schema" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keeping outputSchema between listings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-the-package-bounds" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1507,6 +1518,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cache-output-schema" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keeping outputSchema between listings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-the-package-bounds" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1681,6 +1703,21 @@ layer and reports the per-call median.</p>
   adds ~1 ms per <code>notify</code>. Acceptable for nearly all use cases; if you
   do hit a hot path, batch notifications.</li>
 </ul>
+<h2 id="cache-output-schema">Keeping <code>outputSchema</code> between listings<a class="headerlink" href="#cache-output-schema" title="Permanent link">&para;</a></h2>
+<p>Every <code>tools/list</code> asks each listed tool's presenter for its <code>output()</code> again, which
+for nested serializers is most of the listing's time. The in-process <code>server.list_tools()</code>
+pays it too. <code>SPEC_MCP["CACHE_OUTPUT_SCHEMA"] = True</code> resolves each schema once and
+keeps it, and <code>build_mcp_config(cache_output_schema=)</code> sets it for one server:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">server</span> <span class="o">=</span> <span class="n">MCPServer</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;internal&quot;</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">build_mcp_config</span><span class="p">(</span><span class="n">cache_output_schema</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+</span></code></pre></div>
+<p>It is off by default, because <code>outputSchema</code> is a contract: a client may refuse a
+<code>structuredContent</code> that does not match it. A kept schema stays <strong>until the process
+restarts</strong>, so leave this off when a tool's output reads its fields or its choices from
+the database or from settings. With it on, a choice added later is missing from the
+listed schema, and a client can refuse a valid result that holds it.</p>
+<p>A schema is kept per active language, so translated labels and titles still follow the
+request. Each process keeps its own. <code>inputSchema</code> is never kept: it depends on the caller
+and on the server's <code>pool_seeds=</code>.</p>
 <h2 id="what-the-package-bounds">What the package bounds<a class="headerlink" href="#what-the-package-bounds" title="Permanent link">&para;</a></h2>
 <p>Inbound work has been bounded since the beginning — <code>MAX_REQUEST_BYTES</code> rejects
 an oversized body with <code>413</code> before parsing. Outbound work is bounded by three
@@ -1739,12 +1776,12 @@ thread stays hot until the <em>query</em> ends. The deadline buys the client an 
 instead of an open request, though with some middleware
 <a href="#when-the-timeout-answer-arrives">only once the slow work ends</a>; it does not free
 the connection. Set a database-level statement timeout for that half:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">DATABASES</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="s2">&quot;default&quot;</span><span class="p">:</span> <span class="p">{</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>        <span class="c1"># …</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>        <span class="s2">&quot;OPTIONS&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;options&quot;</span><span class="p">:</span> <span class="s2">&quot;-c statement_timeout=30000&quot;</span><span class="p">},</span>  <span class="c1"># PostgreSQL, ms</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="p">}</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">}</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">DATABASES</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="s2">&quot;default&quot;</span><span class="p">:</span> <span class="p">{</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>        <span class="c1"># …</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>        <span class="s2">&quot;OPTIONS&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;options&quot;</span><span class="p">:</span> <span class="s2">&quot;-c statement_timeout=30000&quot;</span><span class="p">},</span>  <span class="c1"># PostgreSQL, ms</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>    <span class="p">}</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>That stops slow queries and nothing else. Other slow work, such as an HTTP call,
 needs a timeout of its own.</p>

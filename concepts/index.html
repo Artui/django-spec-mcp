@@ -3442,6 +3442,13 @@ any argument the spec does not declare.</p>
   reading a missing entry as permission would publish what you meant to withhold. With
   the setting off, a filter an entry admits is accepted on the call and is missing from
   the listed <code>inputSchema</code>.</li>
+<li><strong>Read the caller from <code>request.user</code>, not <code>token.user</code>.</strong> <code>token.user</code> is what the
+  backend answered, so for a
+  <a href="../auth/#a-token-that-names-two-people">token that names two people</a> it is the
+  <code>Impersonating</code> (with <code>.actor</code> and <code>.subject</code>) or the <code>ActingFor</code> (with <code>.chain</code>) itself,
+  and <code>getattr(token.user, "is_external", False)</code> answers the default for either.
+  <code>request.user</code> is the subject of an impersonation. For an <code>ActingFor</code> it is the chain
+  too, so ask about each link of <code>token.user.chain</code>.</li>
 <li><strong>The entries are shared by everything the request asks.</strong> Return immutable values, a
   tuple or a <code>frozenset</code>, and never change one in place: a change made while one callable
   runs is seen by every other that reads the entry.</li>
@@ -3561,8 +3568,8 @@ answers <code>False</code> for does not exist for that caller:</p>
   arguments of the call: it decides what exists, not what a call may do.</li>
 <li><strong>In process it is asked too, under what the token there holds.</strong> <code>call_tool</code>'s token
   carries the user alone, so an entry worked out from <code>token.scopes</code> or <code>token.raw</code>, as
-  the one above is, hides the tool from every <code>call_tool</code>. Work it out from <code>token.user</code>,
-  or use <code>acall_tool</code> with <code>scopes=</code>.</li>
+  the one above is, hides the tool from every <code>call_tool</code>. Work it out from
+  <a href="#call-context-base"><code>request.user</code></a>, or use <code>acall_tool</code> with <code>scopes=</code>.</li>
 <li><strong>It is asked about every tool on every listing</strong>, and once per request about a tool
   called by name, so a gate that queries costs one query per tool per page. Query once in
   <code>call_context_base=</code> and read the entry here.</li>
@@ -5438,7 +5445,7 @@ the spec, or the registration distinguishes the two paths.</p>
 <tbody>
 <tr>
 <td>Permissions run <strong>twice</strong></td>
-<td>Once before the task is created, so a denied call never reaches the queue and still gets its <code>403</code>; once again in the worker, against the same rebuilt token. The task stores the caller's scopes for exactly this reason. The scopes are the ones stored when the task was created: a token revoked or narrowed after that keeps them until the task record expires (<code>TASK_TTL_MS</code>). The worker re-reads the user: a deleted or inactive user runs as <code>AnonymousUser</code>, so a user-based permission check is asked about an anonymous caller, while a <code>scopes=</code> gate still judges the stored scopes.</td>
+<td>Once before the task is created, so a denied call never reaches the queue and still gets its <code>403</code>; once again in the worker, against the same rebuilt token. The task stores the caller's scopes for exactly this reason. The scopes are the ones stored when the task was created: a token revoked or narrowed after that keeps them until the task record expires (<code>TASK_TTL_MS</code>). The worker re-reads the user: a deleted or inactive user runs as <code>AnonymousUser</code>, so a user-based permission check is asked about an anonymous caller, while a <code>scopes=</code> gate still judges the stored scopes. A task of a token that <a href="../auth/#a-token-that-names-two-people">names two people</a> re-reads each of them and asks the impersonation policy again; with one gone, inactive or refused, it ends <code>failed</code> and never runs as anyone else.</td>
 </tr>
 <tr>
 <td>Rate limits run <strong>once</strong> per request</td>
@@ -6309,7 +6316,9 @@ authenticates, so everything judged on that request afterwards (a
 prompt's or view's check, a streamed call's pre-flight, a handler, a
 spec's check reading <code>call_context["request"]</code>) sees the bearer token's
 principal: never a user <code>AuthenticationMiddleware</code> read off a session cookie,
-and an <code>AnonymousUser</code> when the token names no one. The backend itself sees an
+and an <code>AnonymousUser</code> when the token names no one. For an
+<a href="../auth/#a-token-that-names-two-people">impersonated token</a> it is the subject, once the
+project's policy has admitted the pair. The backend itself sees an
 anonymous request, so a backend that takes <code>request.user</code> for the caller cannot
 be handed a session cookie's user by any page that user visits.</p>
 <p><strong>The endpoints are plain Django views.</strong> <code>server.urls</code> and <code>server.async_urls</code>

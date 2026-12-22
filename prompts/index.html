@@ -1602,7 +1602,12 @@ pattern as services and selectors. <code>request</code> is the transport's Djang
 is the token's principal, the same one <code>user</code> is, never a session cookie's
 user, and <code>AnonymousUser</code> when the token names no one. Read the arguments from
 the keyword arguments rather than the request: there is no <code>request.data</code>, and
-<code>request.GET</code> is the MCP endpoint's own query string.</p>
+<code>request.GET</code> is the MCP endpoint's own query string. A callable that names <code>impersonator</code>
+is handed the person behind an
+<a href="../auth/#a-token-that-names-two-people">impersonated token</a>, and <code>None</code> on any other call.
+These names are the server's: an argument a client sends under one never reaches the
+callable, and <code>register_prompt</code> raises <code>ImproperlyConfigured</code> for a <code>PromptArgument</code> or a
+completer under one.</p>
 <h2 id="permissions-and-rate-limits">Permissions and rate limits<a class="headerlink" href="#permissions-and-rate-limits" title="Permanent link">&para;</a></h2>
 <p>A prompt is not a spec, so it is guarded where it is registered: <code>scopes=</code> is
 the same scope gate a tool takes, and <code>permissions=</code> takes the kernel's

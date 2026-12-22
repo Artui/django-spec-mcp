@@ -6772,7 +6772,9 @@ already produces for sessions.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Rehydrates the user on the worker.</p>
+                <p>Rehydrates the user on the worker. For a token naming two people or
+more it is a mapping of <code>("user", pk)</code> pairs, under <code>actor</code> and
+<code>subject</code> or <code>acting_for</code>, so a store keeps it as JSON would.</p>
               </div>
             </td>
           </tr>

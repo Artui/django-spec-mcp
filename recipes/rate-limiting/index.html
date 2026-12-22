@@ -1541,9 +1541,13 @@ clients keep hitting the same limit; the cache counter is per-bucket so the
 counter doesn't grow unbounded.</p>
 <h2 id="custom-keys">Custom keys<a class="headerlink" href="#custom-keys" title="Permanent link">&para;</a></h2>
 <p>The default <code>FixedWindowRateLimit</code> keys per authenticated user (or
-<code>REMOTE_ADDR</code> for anonymous requests). Override with a callable:</p>
+<code>REMOTE_ADDR</code> for anonymous requests). A token that
+<a href="../../auth/#a-token-that-names-two-people">names two people</a> has a bucket of its own, and a
+<code>key</code> of yours reads <code>token.user.subject</code> or <code>token.user.chain</code> for one. What describes a
+user, such as an organisation, is read from <code>request.user</code>: the subject of an impersonation,
+where <code>token.user</code> is the pair. For an <code>ActingFor</code> both are the chain. Override with a callable:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">per_org_key</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">token</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;org:</span><span class="si">{</span><span class="n">token</span><span class="o">.</span><span class="n">user</span><span class="o">.</span><span class="n">organization_id</span><span class="si">}</span><span class="s2">&quot;</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;org:</span><span class="si">{</span><span class="n">request</span><span class="o">.</span><span class="n">user</span><span class="o">.</span><span class="n">organization_id</span><span class="si">}</span><span class="s2">&quot;</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="n">server</span><span class="o">.</span><span class="n">register_tool</span><span class="p">(</span>
