@@ -49,7 +49,7 @@ def test_encode_json_orders_a_mixed_node_by_number_then_by_name() -> None:
     assert list(parsed) == ["1.5", "3", "null", "name"]
 
 
-class _Grade(str, Enum):
+class _Grade(str, Enum):  # noqa: UP042 - StrEnum changes what str() returns
     # Named against their values, so ordering by ``str()`` and by value differ.
     FIRST = "z"
     SECOND = "a"

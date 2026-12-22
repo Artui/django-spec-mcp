@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 
 
-class UIVisibility(str, Enum):
+class UIVisibility(str, Enum):  # noqa: UP042 - StrEnum changes what str() returns
     """Who may call a tool that is linked to an interactive view.
 
     Declared per tool in ``_meta.ui.visibility`` and **enforced by the host**,

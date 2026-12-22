@@ -56,7 +56,7 @@ async def stream_events(
                 return
             try:
                 payload: Any = await asyncio.wait_for(queue.get(), timeout=keepalive_interval)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 yield b": keepalive\n\n"
                 continue
             if (

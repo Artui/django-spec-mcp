@@ -99,7 +99,7 @@ async def test_custom_channel_prefix_isolates_brokers() -> None:
         await broker_a.publish("s", {"src": "a"})
         payload_a = await asyncio.wait_for(qa.get(), timeout=1.0)
         assert payload_a == {"src": "a"}
-        with pytest.raises(asyncio.TimeoutError):
+        with pytest.raises(TimeoutError):
             await asyncio.wait_for(qb.get(), timeout=0.1)
     finally:
         broker_a.unsubscribe("s", qa)

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 from functools import partial
 from typing import Any
 
@@ -90,7 +89,7 @@ async def handle_tools_call_async(
                 resolve_bound(binding.dispatch_timeout, context.config.dispatch_timeout), context
             ),
         )
-    except asyncio.TimeoutError:  # noqa: UP041 — 3.10 keeps this distinct from builtins
+    except TimeoutError:
         return tool_past_deadline(binding.name)
     bounded: dict[str, Any] | JsonRpcError = enforce_result_ceiling(
         dispatched,

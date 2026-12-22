@@ -78,7 +78,7 @@ async def _stream(
         while True:
             try:
                 item: Any = await asyncio.wait_for(queue.get(), timeout=keepalive)
-            except asyncio.TimeoutError:  # noqa: UP041 — 3.10 keeps this distinct
+            except TimeoutError:
                 yield b": keepalive\n\n"
                 continue
             if isinstance(item, _Finished):

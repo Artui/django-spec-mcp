@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 
 
-class IconTheme(str, Enum):
+class IconTheme(str, Enum):  # noqa: UP042 - StrEnum changes what str() returns
     """Which background an [`Icon`][django_spec_mcp.protocol.types.icon.Icon]
     was designed for.
 

@@ -487,7 +487,7 @@ async def test_a_late_hooks_answer_is_sent_at_once_unless_middleware_needs_the_t
         try:
             await asyncio.wait_for(sent.wait(), 1.0)
             sent_while_held = True
-        except asyncio.TimeoutError:  # noqa: UP041
+        except TimeoutError:
             sent_while_held = False
         held.release.set()
         try:
@@ -585,13 +585,10 @@ async def test_an_answer_that_asks_no_hook_waits_for_none(
     assert base.asked == asked
 
 
-@pytest.mark.parametrize("raised", [TimeoutError, asyncio.TimeoutError])
 @pytest.mark.parametrize("method", ["tools/list", "subscriptions/listen"])
-async def test_a_timeout_the_project_raises_is_its_own_failure(
-    method: str, raised: type[Exception], hook: Any
-) -> None:
+async def test_a_timeout_the_project_raises_is_its_own_failure(method: str, hook: Any) -> None:
     def gives_up() -> None:
-        raise raised("a query gave up")
+        raise TimeoutError("a query gave up")
 
     raising = {"condition": gives_up} if method == "tools/list" else {"first": gives_up}
     world = _World(hook({}, holds=False), **raising)

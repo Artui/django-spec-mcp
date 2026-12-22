@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 
 
-class TaskPolicy(str, Enum):
+class TaskPolicy(str, Enum):  # noqa: UP042 - StrEnum changes what str() returns
     """Whether a binding may — or must — answer with a task handle.
 
     **A policy surface, not a wire field.** The shipped extension makes *"the

@@ -7,7 +7,7 @@ name = "django-spec-mcp"
 dynamic = ["version"]
 description = "Serve django-service-specs services and selectors over MCP (Model Context Protocol)."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [
     { name = "Artur Veres", email = "artur8118@gmail.com" },
@@ -27,7 +27,6 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -124,7 +123,7 @@ packages = ["django_spec_mcp"]
 dev = [
     "ruff>=0.9.0",
     "ty>=0.0.32",
-    "pre-commit>=3.8.0; python_version >= '3.11'",
+    "pre-commit>=3.8.0",
     "pytest>=8.0",
     "pytest-django>=4.11.1",
     # 7.0, not 5.0: this suite spawns subprocesses that write their own
@@ -157,7 +156,7 @@ dev = [
     # itself, so it is no extra here.
     "django-filter>=23.1",
     # The tests and the docs declare a ``TypedDict`` from here, as a project on
-    # Python 3.10 does. The kernel requires it at runtime, so nothing about a
+    # Python 3.11 does. The kernel requires it at runtime, so nothing about a
     # consumer's install depends on this line.
     "typing_extensions>=4.14",
     # The ``test`` extra's dependency, declared here too because ``uv sync
@@ -197,7 +196,7 @@ fail_under = 100
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "UP", "B", "SIM", "I", "TID"]

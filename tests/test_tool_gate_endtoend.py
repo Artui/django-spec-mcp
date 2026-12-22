@@ -920,13 +920,12 @@ async def test_a_longer_deadline_or_none_is_the_one_the_dispatch_gets(
     assert _result(await route(world))["structuredContent"] == {"ran": "hidden"}
 
 
-@pytest.mark.parametrize("raised", [TimeoutError, asyncio.TimeoutError])
 @_named([_called, _called_streamed])
 async def test_a_timeout_a_hook_raises_is_that_hooks_failure(
-    route: Any, raised: type[Exception], caplog: pytest.LogCaptureFixture
+    route: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
     def hook(*_: Any) -> Any:
-        raise raised("a query gave up")
+        raise TimeoutError("a query gave up")
 
     failed = await route(_world(None, base=hook))
     assert failed.message["error"]["code"] == -32603

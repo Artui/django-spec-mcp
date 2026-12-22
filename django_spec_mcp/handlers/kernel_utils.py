@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
@@ -254,7 +253,7 @@ async def base_in_time(context: MCPCallContext) -> bool:
             slot.answer = await _asked_in_time(
                 context, ask_call_context_base, hook, request, context.token
             )
-        except asyncio.TimeoutError:  # noqa: UP041
+        except TimeoutError:
             return False
     return True
 
@@ -273,7 +272,7 @@ async def gate_in_time(params: Any, context: MCPCallContext) -> bool:
         asked_under = caller_context(context, name)
         try:
             admitted[name] = await _asked_in_time(context, admits_tool, gate, binding, asked_under)
-        except asyncio.TimeoutError:  # noqa: UP041
+        except TimeoutError:
             logger.exception(
                 "tool_gate outlasted the dispatch deadline, so tool %r is hidden from this caller",
                 name,

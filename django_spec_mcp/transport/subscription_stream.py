@@ -74,7 +74,7 @@ async def _stream(
                 return
             try:
                 payload: Any = await asyncio.wait_for(queue.get(), timeout=keepalive)
-            except asyncio.TimeoutError:  # noqa: UP041 — 3.10 keeps this distinct
+            except TimeoutError:
                 yield b": keepalive\n\n"
                 continue
             yield format_event(_with_subscription_id(payload, request_id))

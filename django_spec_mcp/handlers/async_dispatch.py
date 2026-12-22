@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Awaitable
 from typing import Any
 
@@ -50,7 +49,7 @@ async def _with_deadline(coro: Awaitable[Any], context: MCPCallContext, method: 
     """Apply the server's dispatch deadline, rendering expiry as a JSON-RPC error."""
     try:
         return await run_with_deadline(coro, context.config.dispatch_timeout)
-    except asyncio.TimeoutError:  # noqa: UP041 — 3.10 keeps this distinct from builtins
+    except TimeoutError:
         return past_deadline(method)
 
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 
 
-class ResourceEncoding(str, Enum):
+class ResourceEncoding(str, Enum):  # noqa: UP042 - StrEnum changes what str() returns
     """How a resource's rendered value becomes the ``resources/read`` body.
 
     The rendered value is what the spec's presenter returns (its selector's

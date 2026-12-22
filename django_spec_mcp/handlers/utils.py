@@ -421,7 +421,7 @@ def enforce_result_ceiling(result: Any, *, max_result_bytes: int | None, label: 
 
 
 async def run_with_deadline(coro: Awaitable[Any], seconds: float | None) -> Any:
-    """Await ``coro``, raising ``asyncio.TimeoutError`` past ``seconds``."""
+    """Await ``coro``, raising ``TimeoutError`` past ``seconds``."""
     if seconds is None:
         return await coro
     return await asyncio.wait_for(coro, timeout=seconds)
@@ -458,14 +458,14 @@ async def answer_in_time(
     def kept() -> Any:
         try:
             return ask(*args)
-        except asyncio.TimeoutError as exc:  # noqa: UP041
+        except TimeoutError as exc:
             return exc
 
     try:
         answer = await run_with_deadline(acall(kept), context.config.dispatch_timeout)
-    except asyncio.TimeoutError:  # noqa: UP041
+    except TimeoutError:
         return past_deadline(method)
-    if isinstance(answer, asyncio.TimeoutError):
+    if isinstance(answer, TimeoutError):
         raise answer
     return answer
 

@@ -550,7 +550,7 @@ async def test_run_with_deadline_raises_past_the_deadline() -> None:
         await asyncio.sleep(0.5)
         return "done"  # pragma: no cover - the deadline fires first
 
-    with pytest.raises(asyncio.TimeoutError):
+    with pytest.raises(TimeoutError):
         await run_with_deadline(_work(), 0.01)
 
 

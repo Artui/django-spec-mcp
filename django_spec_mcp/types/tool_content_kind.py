@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 
 
-class ToolContentKind(str, Enum):
+class ToolContentKind(str, Enum):  # noqa: UP042 - StrEnum changes what str() returns
     """What a tool's rendered payload becomes in the result's ``content`` array.
 
     Declared per binding rather than sniffed from the payload, for the same reason as

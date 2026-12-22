@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 
 
-class TaskStatus(str, Enum):
+class TaskStatus(str, Enum):  # noqa: UP042 - StrEnum changes what str() returns
     """Lifecycle of a task, per the extension.
 
     ``WORKING`` and ``INPUT_REQUIRED`` are live; the other three are terminal

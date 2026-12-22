@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import dataclasses
 from collections.abc import Callable, Mapping
 from types import MappingProxyType
@@ -404,7 +403,7 @@ class AsyncStreamableHttpView(View):
         outcome: JsonRpcError | dict[str, Any] | AdmittedCall | None
         try:
             outcome = await preflight_in_time(params, context)
-        except asyncio.TimeoutError:  # noqa: UP041
+        except TimeoutError:
 
             async def abandoned(_reporter: ProgressReporter) -> Any:
                 return tool_past_deadline(params["name"])
