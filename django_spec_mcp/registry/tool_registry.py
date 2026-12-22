@@ -1,17 +1,25 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import Any
+
 from django.core.exceptions import ImproperlyConfigured
 from django_service_specs import (
     DEFAULT_POOL_SEEDS,
+    PAGING_ARGUMENTS,
+    RAW_VALUES_ARGUMENT,
     PoolSeeds,
     SelectorSpec,
     ServiceSpec,
     SpecSource,
+    build_call_context,
     check_server_arguments,
+    check_sources,
     kernel_spec,
 )
 
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
+from django_spec_mcp.types.mcp_transport import MCP_TRANSPORT
 
 
 class ToolRegistry:
@@ -31,9 +39,9 @@ class ToolRegistry:
         self._pool_seeds: PoolSeeds = pool_seeds
 
     def register(self, binding: KernelToolBinding) -> None:
-        """Add ``binding``, refusing a duplicate name or server values that cannot hold.
+        """Add ``binding``, refusing a duplicate name or an argument with two sources.
 
-        The ``server_arguments`` check is made here rather than in the
+        The checks are made here rather than in the
         registrars alone, because a binding built by hand and handed straight to
         ``server.tools.register`` would otherwise reach every ``tools/call``
         unchecked, and fail each one with ``ImproperlyConfigured`` where it
@@ -43,7 +51,7 @@ class ToolRegistry:
         """
         if binding.name in self._bindings:
             raise ValueError(f"Duplicate MCP tool name: {binding.name!r}")
-        _refuse_server_arguments_that_cannot_hold(binding, self._pool_seeds)
+        _refuse_two_sources(binding, self._pool_seeds)
         self._bindings[binding.name] = binding
 
     def get(self, name: str) -> KernelToolBinding | None:
@@ -83,22 +91,57 @@ class ToolRegistry:
         return name in self._bindings
 
 
-def _refuse_server_arguments_that_cannot_hold(
-    binding: KernelToolBinding, pool_seeds: PoolSeeds
-) -> None:
-    """Raise ``ImproperlyConfigured`` naming the tool."""
-    asked = binding.spec.context_arguments
-    taken = sorted(binding.server_arguments.names() & asked.parameters.names()) if asked else []
-    if taken:
-        raise ImproperlyConfigured(
-            f"MCP tool {binding.name!r}: server_arguments names the context argument(s) {taken!r}, "
-            "which the spec's context_arguments ask the caller for. Leave them out of "
-            "server_arguments, or register a spec that does not ask for them."
+def _refuse_two_sources(binding: KernelToolBinding, pool_seeds: PoolSeeds) -> None:
+    """Refuse, naming the tool, an argument the server or the tool's own options also answer."""
+    server = binding.server_arguments
+    if server.names():
+        _check_sources(
+            binding,
+            "They are named in server_arguments: leave them out.",
+            server_owned=server.names(),
         )
+    if binding.paginate:
+        _check_sources(
+            binding, "paginate=True takes `page` and `limit`.", reserved=PAGING_ARGUMENTS
+        )
+    if binding.audience_projection.offers_raw_values():
+        for described_under in (
+            None,
+            build_call_context(MCP_TRANSPORT, request=None, action=binding.name),
+        ):
+            _check_sources(
+                binding,
+                f"A formatter declaring raw_on_request takes `{RAW_VALUES_ARGUMENT}`.",
+                reserved={RAW_VALUES_ARGUMENT},
+                call_context=described_under,
+            )
     try:
-        check_server_arguments(binding.spec, binding.server_arguments, pool_seeds=pool_seeds)
+        check_server_arguments(binding.spec, server, pool_seeds=pool_seeds)
     except ImproperlyConfigured as exc:
         raise ImproperlyConfigured(f"MCP tool {binding.name!r}: {exc}") from exc
+
+
+def _check_sources(
+    binding: KernelToolBinding,
+    why: str,
+    *,
+    server_owned: Iterable[str] = (),
+    reserved: Iterable[str] = (),
+    call_context: dict[str, Any] | None = None,
+) -> None:
+    """``check_sources`` naming the tool, and ``why`` for a clash but not a spec's own fault."""
+    clash = ""
+    try:
+        binding.spec.parameters(call_context=call_context)
+        clash = f" {why}"
+        check_sources(
+            binding.spec,
+            server_owned=server_owned,
+            reserved=reserved,
+            call_context=call_context,
+        )
+    except ImproperlyConfigured as exc:
+        raise ImproperlyConfigured(f"MCP tool {binding.name!r}: {exc}{clash}") from exc
 
 
 __all__ = ["ToolRegistry"]

@@ -7,7 +7,9 @@ from typing import Any
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django_service_specs import (
+    CALL_SEEDS,
     DEFAULT_POOL_SEEDS,
+    RESERVED_POOL_SEEDS,
     DataclassPresenter,
     Parameter,
     Parameters,
@@ -270,8 +272,7 @@ def test_a_variable_named_view_is_refused_as_the_call_s_own(reads: Parameters) -
         )
     assert str(raised.value) == (
         "Resource 'bad': uri_template variable name(s) ['view'] collide with reserved "
-        "transport keys ['call_context', 'collection', 'data', 'instance', 'progress', "
-        "'queryset', 'request', 'result', 'shapes', 'user', 'view']. Rename them."
+        f"transport keys {sorted(RESERVED_POOL_SEEDS | CALL_SEEDS)}. Rename them."
     )
 
 
@@ -294,6 +295,19 @@ def test_a_variable_a_provider_always_fills_is_refused() -> None:
     assert "['pk']" in message
     assert "server fills" in message
     assert "not among" not in message
+
+
+def test_a_variable_the_server_fills_is_named_as_the_uri_template_s() -> None:
+    server = _bare_server()
+    spec = SelectorSpec(
+        kind=SelectorKind.RETRIEVE,
+        selector=_invoice,
+        reads=_PK,
+        kwargs=_provides_the_pk,
+        permissions=OPEN,
+    )
+    with pytest.raises(ImproperlyConfigured, match="uri_template variable: leave it out"):
+        server.register_resource(spec, name="bad", uri_template="bad://{pk}")
 
 
 def test_a_template_naming_both_kinds_of_bad_variable_says_both() -> None:

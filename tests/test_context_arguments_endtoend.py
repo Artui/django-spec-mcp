@@ -732,6 +732,17 @@ def test_a_paging_name_is_refused_on_a_paged_tool_alone(name: str) -> None:
     server.register_tool(_listing_of(name), name="rows", description="d", paginate=False)
 
 
+@pytest.mark.parametrize("name", ["page", "limit"])
+def test_a_paging_name_is_refused_on_a_paged_binding_built_by_hand(name: str) -> None:
+    server = make_server()
+
+    with pytest.raises(ImproperlyConfigured, match=rf"'rows'.*\['{name}'\].*paginate=True"):
+        server.tools.register(
+            KernelToolBinding(name="rows", description="d", spec=_listing_of(name), paginate=True)
+        )
+    assert len(server.tools) == 0
+
+
 def test_a_registered_seeds_name_is_refused() -> None:
     server = make_server(pool_seeds=DEFAULT_POOL_SEEDS.extend(tenant=lambda: 1))
 
@@ -760,6 +771,47 @@ def test_a_name_the_server_answers_is_refused(bound: ServerArguments) -> None:
             )
         )
     assert len(world.server.tools) == 0
+
+
+def test_a_name_the_server_answers_is_refused_saying_where_it_is_named() -> None:
+    world = _World()
+
+    with pytest.raises(ImproperlyConfigured, match="named in server_arguments: leave them out"):
+        world.tool(server_arguments=ServerArguments(values={"group": 1}))
+
+
+class _Group(TypedDict):
+    group: int
+
+
+def _always_group_two() -> _Group:
+    return {"group": 2}
+
+
+def _the_view(*, view: Any) -> Any:
+    return view.kwargs
+
+
+def test_a_context_argument_a_provider_also_names_stays_the_readers() -> None:
+    server = make_server()
+    server.register_resource(
+        SelectorSpec(
+            kind=SelectorKind.RETRIEVE,
+            selector=_the_view,
+            kwargs=_always_group_two,
+            permissions=[Unrestricted()],
+            context_arguments=ContextArguments(
+                parameters=Parameters.of(Parameter("group", "integer", required=True)),
+                build=lambda *, arguments: {"view": SimpleNamespace(kwargs=dict(arguments))},
+            ),
+        ),
+        name="groups",
+        uri_template="groups://{group}",
+    )
+
+    answer = rpc(server, False, "resources/read", {"uri": "groups://1"})
+
+    assert json.loads(answer["result"]["contents"][0]["text"]) == {"group": 1}
 
 
 def test_an_inactive_caller_leaving_one_out_is_refused() -> None:

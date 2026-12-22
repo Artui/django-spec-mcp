@@ -12,6 +12,7 @@ from django_service_specs import (
     DataclassPresenter,
     Parameter,
     Parameters,
+    ServerArguments,
     ServiceSpec,
     Unrestricted,
     ValidationContext,
@@ -244,6 +245,21 @@ def test_a_validator_reading_the_none_request_raises_out_of_the_listing() -> Non
 
     with pytest.raises(AttributeError, match="user"):
         server.list_tools(user=None)
+
+
+def test_server_arguments_are_checked_against_the_spec_as_declared_to_no_call() -> None:
+    server = make_server()
+
+    server.tools.register(
+        KernelToolBinding(
+            name=TOOL,
+            description="d",
+            spec=_spec(_reads_the_request()),
+            server_arguments=ServerArguments(values={"ref": "a"}),
+        )
+    )
+
+    assert TOOL in server.tools
 
 
 def test_a_validator_reading_the_none_request_raises_at_register_tool() -> None:

@@ -36,6 +36,7 @@ from django_service_specs import (
 
 from django_spec_mcp import MCPServer, TaskPolicy
 from django_spec_mcp.output.error_tool_result import build_error_tool_result
+from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 from django_spec_mcp.server.utils import UnboundedListWarning
 from django_spec_mcp.subscriptions.in_memory_subscription_broker import InMemorySubscriptionBroker
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
@@ -555,6 +556,16 @@ def test_a_spec_taking_the_name_is_refused_where_the_tool_offers_it(spec: Any) -
         server.register_tool(offering, name="taken", description="d")
     with pytest.raises(ImproperlyConfigured, match="'taken'.*'raw_values'.*Rename"):
         server.register_tools(registry)
+    assert len(server.tools) == 0
+
+
+@pytest.mark.parametrize("spec", _TAKES_IT.values(), ids=_TAKES_IT.keys())
+def test_a_binding_built_by_hand_taking_the_name_is_refused_too(spec: Any) -> None:
+    server = make_server()
+    offering = spec.derive(presenter=DataclassPresenter(_Invoice), permissions=[Unrestricted()])
+
+    with pytest.raises(ImproperlyConfigured, match="'taken'.*'raw_values'.*raw_on_request"):
+        server.tools.register(KernelToolBinding(name="taken", description="d", spec=offering))
     assert len(server.tools) == 0
 
 

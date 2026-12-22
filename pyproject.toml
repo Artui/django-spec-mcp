@@ -38,7 +38,9 @@ classifiers = [
 dependencies = [
     "django>=4.2",
     # The kernel this package serves, and the one it imports its own names from.
-    # 0.45.0 is the floor: from it ``RAW_VALUES_ARGUMENT`` and ``split_raw_values`` are
+    # 0.48.0 is the floor: from it ``check_sources``, which every tool and resource
+    # registration asks, is there, so below it the server does not import. From 0.45.0
+    # ``RAW_VALUES_ARGUMENT`` and ``split_raw_values`` are
     # there, so below it the server does not import. From it too a ``HIDDEN`` field in a
     # tuple of rows is withheld; ``tests/test_kernel_floor.py`` holds it. From 0.41.0 a
     # ``FilterSet``'s ``filters_for_call`` is asked, so a filter a project withholds from
@@ -80,7 +82,7 @@ dependencies = [
     # raise changes what the kernel refuses: the two routes reach one spec, and
     # with only one raised the same selector can be a not-found on one route and
     # an error on the other.
-    "django-service-specs>=0.47.0",
+    "django-service-specs>=0.48.0",
 ]
 
 [project.optional-dependencies]
@@ -249,7 +251,7 @@ root = ["./django_spec_mcp"]
 # block under a new dated heading. Run via `uvx bump-my-version` (no
 # permanent dependency added to the project).
 [tool.bumpversion]
-current_version = "0.23.0"
+current_version = "0.24.0"
 allow_dirty = false
 commit = false
 tag = false
