@@ -3984,7 +3984,9 @@ seed under <a href="#pool-seeds">Project-wide seeds</a>.</p>
   either: only the call enforces it.</li>
 <li><strong>Registration refuses a name that something else answers</strong>: a registered pool seed, one
   of the tool's <code>server_arguments</code>, or <code>page</code> and <code>limit</code> on a tool registered with
-  <code>paginate=True</code>.</li>
+  <code>paginate=True</code>. The last two are refused by the kernel's
+  <a href="https://artui.github.io/django-service-specs/argument-sources/#at-registration"><code>check_sources</code></a>,
+  on a binding built by hand and passed to <code>server.tools.register</code> too.</li>
 <li><strong>A resource names them in its <code>uri_template</code></strong>, as <code>members://{group}/{id}</code>, like any
   other argument.</li>
 </ul>

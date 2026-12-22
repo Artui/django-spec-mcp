@@ -662,10 +662,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#server_arguments-names-the-context-arguments-or-the-spec-takes-the-arguments" class="md-nav__link">
+  <a href="#are-names-the-server-fills-or-which-the-server-fills" class="md-nav__link">
     <span class="md-ellipsis">
       
-        "server_arguments names the context argument(s)", or "the spec takes the argument(s)"
+        "are names the server fills", or "which the server fills"
       
     </span>
   </a>
@@ -673,10 +673,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#the-spec-takes-the-argument-raw_values" class="md-nav__link">
+  <a href="#which-this-mount-reads-as-its-own-options" class="md-nav__link">
     <span class="md-ellipsis">
       
-        "the spec takes the argument 'raw_values'"
+        "which this mount reads as its own options"
       
     </span>
   </a>
@@ -1702,10 +1702,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#server_arguments-names-the-context-arguments-or-the-spec-takes-the-arguments" class="md-nav__link">
+  <a href="#are-names-the-server-fills-or-which-the-server-fills" class="md-nav__link">
     <span class="md-ellipsis">
       
-        "server_arguments names the context argument(s)", or "the spec takes the argument(s)"
+        "are names the server fills", or "which the server fills"
       
     </span>
   </a>
@@ -1713,10 +1713,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#the-spec-takes-the-argument-raw_values" class="md-nav__link">
+  <a href="#which-this-mount-reads-as-its-own-options" class="md-nav__link">
     <span class="md-ellipsis">
       
-        "the spec takes the argument 'raw_values'"
+        "which this mount reads as its own options"
       
     </span>
   </a>
@@ -1955,17 +1955,28 @@ to override the content back on. The error names the binding that did not.</p>
 <code>max_page_size</code> on a service tool, whose result is never paginated, and
 <code>invalidates</code> on a selector tool, which changes nothing. The spec's class says
 which kind of tool it is; move the knob to the tool it belongs to.</p>
-<h3 id="server_arguments-names-the-context-arguments-or-the-spec-takes-the-arguments">"server_arguments names the context argument(s)", or "the spec takes the argument(s)"<a class="headerlink" href="#server_arguments-names-the-context-arguments-or-the-spec-takes-the-arguments" title="Permanent link">&para;</a></h3>
-<p>Each names an argument that would never hold the caller's value. A tool's
-<code>server_arguments</code> may not name one of its spec's
-<a href="../concepts/#context-arguments"><code>context_arguments</code></a>: leave it out, or register the spec
-without them. On a tool registered with <code>paginate=True</code>, <code>page</code> and <code>limit</code> are the
-pagination's: rename the spec's argument, whether it is a read or a context argument.</p>
-<h3 id="the-spec-takes-the-argument-raw_values">"the spec takes the argument 'raw_values'"<a class="headerlink" href="#the-spec-takes-the-argument-raw_values" title="Permanent link">&para;</a></h3>
-<p>A formatter of the tool's output declares <code>raw_on_request=True</code>, so the tool lists an
-argument of its own called
-<a href="../recipes/agent-audience/#raw-values"><code>raw_values</code></a> and the spec's would never hold the
-caller's value. Rename the spec's argument, or leave <code>raw_on_request</code> off the formatter.</p>
+<h3 id="are-names-the-server-fills-or-which-the-server-fills">"are names the server fills", or "which the server fills"<a class="headerlink" href="#are-names-the-server-fills-or-which-the-server-fills" title="Permanent link">&para;</a></h3>
+<p>Each names an argument that would never hold the caller's value, by the kernel's
+<a href="https://artui.github.io/django-service-specs/argument-sources/">rules for where an argument comes from</a>.</p>
+<ul>
+<li><strong>On a tool</strong>, <code>server_arguments</code> names one of the spec's
+  <a href="../concepts/#context-arguments"><code>context_arguments</code></a>: leave it out of
+  <code>server_arguments</code>, or register the spec without them.</li>
+<li><strong>On a resource</strong>, a <code>uri_template</code> variable names a read that a typed <code>kwargs=</code>
+  provider always fills. The message calls the variable a capture. Leave it out of the
+  <code>uri_template</code>, or let the caller's value stand by dropping the key from the provider.</li>
+</ul>
+<h3 id="which-this-mount-reads-as-its-own-options">"which this mount reads as its own options"<a class="headerlink" href="#which-this-mount-reads-as-its-own-options" title="Permanent link">&para;</a></h3>
+<p>The tool takes an argument of that name itself, before the spec is asked, so the spec's
+would never hold the caller's value. The message ends with which option it is:</p>
+<ul>
+<li><strong><code>page</code> and <code>limit</code></strong>, on a tool registered with <code>paginate=True</code>. Rename the spec's
+  argument, whether it is a read or a context argument.</li>
+<li><strong><code>raw_values</code></strong>, where a formatter of the tool's output declares
+  <code>raw_on_request=True</code> (<a href="../recipes/agent-audience/#raw-values">Raw values</a>). Rename the
+  spec's argument, or leave <code>raw_on_request</code> off the formatter.</li>
+</ul>
+<p>A binding built by hand and passed to <code>server.tools.register</code> is checked for both.</p>
 <h3 id="takes-the-name-the-specs-list-travels-under">"are declared by two sources"<a class="headerlink" href="#takes-the-name-the-specs-list-travels-under" title="Permanent link">&para;</a></h3>
 <p>A <code>ServiceSpec</code> with <code>many=True</code> takes its list under one argument, named by the
 spec's <code>many_argument</code> (default <code>items</code>; see

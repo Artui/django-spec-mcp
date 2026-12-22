@@ -4456,8 +4456,8 @@ refuses a parameter a registered seed occupies.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Add <code>binding</code>, refusing a duplicate name or server values that cannot hold.</p>
-<p>The <code>server_arguments</code> check is made here rather than in the
+        <p>Add <code>binding</code>, refusing a duplicate name or an argument with two sources.</p>
+<p>The checks are made here rather than in the
 registrars alone, because a binding built by hand and handed straight to
 <code>server.tools.register</code> would otherwise reach every <code>tools/call</code>
 unchecked, and fail each one with <code>ImproperlyConfigured</code> where it
