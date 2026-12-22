@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from django_spec_mcp.handlers.kernel_utils import call_context, caller_context
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.call_context import call_context
+from django_spec_mcp.handlers.caller_context import caller_context
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import (
     includes_total,
     paged_scope,
@@ -13,7 +14,7 @@ from django_spec_mcp.handlers.utils import (
 from django_spec_mcp.output.resolve_structured_output import resolve_structured_output
 from django_spec_mcp.protocol.types.tool import Tool
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
-from django_spec_mcp.schema.agent_conventions import append_agent_conventions
+from django_spec_mcp.schema.append_agent_conventions import append_agent_conventions
 from django_spec_mcp.schema.kernel_tool_input_schema import kernel_tool_input_schema
 from django_spec_mcp.schema.kernel_tool_output_schema import kernel_tool_output_schema
 

@@ -75,7 +75,7 @@ URL:
 from django.http import HttpRequest
 
 from django_spec_mcp.auth import TokenInfo, bearer_challenge
-from django_spec_mcp.auth.audience import audience_matches
+from django_spec_mcp.auth.audience_matches import audience_matches
 from django_spec_mcp.auth.types.protected_resource_metadata import ProtectedResourceMetadata
 
 

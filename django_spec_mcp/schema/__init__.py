@@ -1,4 +1,4 @@
-from django_spec_mcp.schema.agent_conventions import (
+from django_spec_mcp.schema.append_agent_conventions import (
     HANDLE_DESCRIPTION,
     PAGED_QUERY_PARAM_SCOPE,
     PAGED_QUERY_PARAM_SCOPE_WITH_TOTAL,

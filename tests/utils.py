@@ -14,10 +14,10 @@ from django_service_specs import Parameter, Parameters, ValidationContext, Valid
 
 from django_spec_mcp import MCPServer
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
-from django_spec_mcp.auth.types.auth_backend import MCPAuthBackend
+from django_spec_mcp.auth.types.mcp_auth_backend import MCPAuthBackend
 from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.conf import get_setting
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.types.tasks_extension_id import TASKS_EXTENSION_ID
 from tests.testapp.urlconf_for import urlconf_for
 

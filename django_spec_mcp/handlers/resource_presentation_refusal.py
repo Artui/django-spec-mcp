@@ -3,7 +3,7 @@ from __future__ import annotations
 from django_service_specs import ServiceValidationError
 
 from django_spec_mcp.config.types.mcp_config import MCPConfig
-from django_spec_mcp.handlers.kernel_utils import invalid_arguments_error
+from django_spec_mcp.handlers.invalid_arguments_error import invalid_arguments_error
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.registry.types.kernel_resource_binding import KernelResourceBinding
 

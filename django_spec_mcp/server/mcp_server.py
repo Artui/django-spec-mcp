@@ -41,27 +41,25 @@ from django_service_specs import ServiceSpec as KernelServiceSpec
 from django_spec_mcp.adapters.check_kernel_spec_guarded import check_kernel_spec_guarded
 from django_spec_mcp.adapters.kernel_selector_to_resource import kernel_selector_to_resource
 from django_spec_mcp.adapters.kernel_spec_to_tool import kernel_spec_to_tool
-from django_spec_mcp.adapters.ui_to_resource import ui_view_to_resource
+from django_spec_mcp.adapters.ui_view_to_resource import ui_view_to_resource
 from django_spec_mcp.adapters.utils import merge_meta
 from django_spec_mcp.auth.protected_resource_metadata_view import ProtectedResourceMetadataView
-from django_spec_mcp.auth.types.auth_backend import MCPAuthBackend
+from django_spec_mcp.auth.types.mcp_auth_backend import MCPAuthBackend
 from django_spec_mcp.auth.types.self_checking import SelfChecking
 from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.handlers.call_kernel_tool import call_kernel_tool
+from django_spec_mcp.handlers.copy_request import copy_request
+from django_spec_mcp.handlers.declares_operation_conditions import declares_operation_conditions
 from django_spec_mcp.handlers.handle_resources_read_async import handle_resources_read_async
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
 from django_spec_mcp.handlers.handle_tools_list import handle_tools_list
-from django_spec_mcp.handlers.kernel_utils import copy_request
 from django_spec_mcp.handlers.listable_tool_bindings import listable_tool_bindings
-from django_spec_mcp.handlers.offered_tools import (
-    declares_operation_conditions,
-    unavailable_tools,
-)
 from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
-from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
+from django_spec_mcp.handlers.unavailable_tools import unavailable_tools
 from django_spec_mcp.handlers.unmappable_exceptions import UNMAPPABLE_EXCEPTIONS
 from django_spec_mcp.output.resolve_structured_output import resolve_structured_output
 from django_spec_mcp.protocol.build_server_info import build_server_info

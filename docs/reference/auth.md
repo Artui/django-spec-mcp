@@ -13,7 +13,7 @@ handed the prompt's or view's binding as the spec, and the same `scopes=`; see
 
 ## Protocols
 
-::: django_spec_mcp.auth.types.auth_backend.MCPAuthBackend
+::: django_spec_mcp.auth.types.mcp_auth_backend.MCPAuthBackend
 ::: django_spec_mcp.auth.types.token_info.TokenInfo
 ::: django_spec_mcp.auth.types.self_checking.SelfChecking
 
@@ -27,7 +27,7 @@ its own compares the token's audience with `audience_matches`, the exact
 comparison RFC 8707 asks for, and builds its 401 challenge with
 `bearer_challenge`.
 
-::: django_spec_mcp.auth.audience.audience_matches
+::: django_spec_mcp.auth.audience_matches.audience_matches
 ::: django_spec_mcp.auth.bearer_challenge.bearer_challenge
 
 ## Rate limits
@@ -39,8 +39,8 @@ comparison RFC 8707 asks for, and builds its 401 challenge with
 
 ## Response helpers
 
-::: django_spec_mcp.auth.unauthenticated_response.build_unauthenticated_response
-::: django_spec_mcp.auth.insufficient_scope_response.build_insufficient_scope_response
+::: django_spec_mcp.auth.build_unauthenticated_response.build_unauthenticated_response
+::: django_spec_mcp.auth.build_insufficient_scope_response.build_insufficient_scope_response
 
 ## Protected Resource Metadata (RFC 9728)
 

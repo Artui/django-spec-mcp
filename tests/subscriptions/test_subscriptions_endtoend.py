@@ -11,12 +11,12 @@ from django.urls import path
 
 from django_spec_mcp import MCPServer, SubscriptionFilter
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
-from django_spec_mcp.handlers.handle_initialize import build_capabilities
+from django_spec_mcp.handlers.build_capabilities import build_capabilities
 from django_spec_mcp.subscriptions.in_memory_subscription_broker import (
     InMemorySubscriptionBroker,
 )
+from django_spec_mcp.transport.build_subscription_stream import _stream
 from django_spec_mcp.transport.in_memory_session_store import InMemorySessionStore
-from django_spec_mcp.transport.subscription_stream import _stream
 from django_spec_mcp.types.subscription_id_meta_key import SUBSCRIPTION_ID_META_KEY
 from tests.subscriptions.kernel_urls import SERVER, thing_spec
 from tests.subscriptions.test_subscription_core import _server

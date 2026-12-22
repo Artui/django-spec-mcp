@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from django_spec_mcp.subscriptions.publish_after_task import publish_task_status
+from django_spec_mcp.subscriptions.publish_task_status import publish_task_status
 from django_spec_mcp.subscriptions.types.subscription_broker import SubscriptionBroker
 from django_spec_mcp.tasks.transition_task import transition_task
 from django_spec_mcp.tasks.types.task_executor import TaskExecutor

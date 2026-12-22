@@ -5,7 +5,7 @@ from typing import Any
 from django_service_specs import is_deactivated, sync_answer
 
 from django_spec_mcp.auth.types.token_info import TokenInfo
-from django_spec_mcp.handlers.kernel_utils import principal_of
+from django_spec_mcp.handlers.principal_of import principal_of
 from django_spec_mcp.handlers.utils import scope_verdict
 from django_spec_mcp.registry.types.prompt_binding import PromptBinding
 from django_spec_mcp.registry.types.resource_binding import ResourceBinding

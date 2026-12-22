@@ -27,4 +27,4 @@ schema an agent sees — field markings project the payload and the advertised
 `outputSchema` from the same declaration.
 
 ::: django_spec_mcp.output.encode_json.encode_json
-::: django_spec_mcp.output.tool_result.build_tool_result
+::: django_spec_mcp.output.build_tool_result.build_tool_result

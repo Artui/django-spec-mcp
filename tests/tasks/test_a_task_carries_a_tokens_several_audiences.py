@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from django.core.cache import cache
 
-from django_spec_mcp.auth.audience import audience_matches
+from django_spec_mcp.auth.audience_matches import audience_matches
 from django_spec_mcp.protocol.types.task import Task
 from django_spec_mcp.tasks.build_worker_token import build_worker_token
 from django_spec_mcp.tasks.django_cache_task_store import DjangoCacheTaskStore

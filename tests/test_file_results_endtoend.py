@@ -22,7 +22,7 @@ from django_service_specs import (
 
 from django_spec_mcp import MCPServer, ToolContentKind
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
-from django_spec_mcp.output.tool_result import build_tool_result
+from django_spec_mcp.output.build_tool_result import build_tool_result
 from tests.testapp.urlconf_for import urlconf_for
 from tests.utils import LEGACY, MODERN, _send, make_server, post_in_era
 

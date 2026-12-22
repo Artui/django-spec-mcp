@@ -9,13 +9,11 @@ from django_service_specs import DEFAULT_POOL_SEEDS, PoolSeeds
 from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.config.types.mcp_config import MCPConfig
+from django_spec_mcp.handlers.admits_without_arguments import admits_without_arguments
+from django_spec_mcp.handlers.call_context import call_context
+from django_spec_mcp.handlers.carry_token import carry_token
 from django_spec_mcp.handlers.judge_binding import judge_binding
-from django_spec_mcp.handlers.kernel_utils import (
-    admits_without_arguments,
-    call_context,
-    carry_token,
-    principal_of,
-)
+from django_spec_mcp.handlers.principal_of import principal_of
 from django_spec_mcp.handlers.runs_on_kernel import runs_on_kernel
 from django_spec_mcp.handlers.utils import scope_verdict
 

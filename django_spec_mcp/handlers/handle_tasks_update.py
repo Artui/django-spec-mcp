@@ -3,14 +3,14 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-from django_spec_mcp._compat.tracing import span
+from django_spec_mcp._compat.span import span
 from django_spec_mcp.handlers.admit_task_call import admit_task_call
-from django_spec_mcp.handlers.kernel_utils import tool_named
-from django_spec_mcp.handlers.tasks_utils import read_task_answer
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.read_task_answer import read_task_answer
+from django_spec_mcp.handlers.tool_named import tool_named
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import span_attrs
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
-from django_spec_mcp.subscriptions.publish_after_task import publish_task_status
+from django_spec_mcp.subscriptions.publish_task_status import publish_task_status
 from django_spec_mcp.tasks.resume_task import resume_task
 from django_spec_mcp.tasks.transition_task import transition_task
 from django_spec_mcp.tasks.types.task_record import TaskRecord

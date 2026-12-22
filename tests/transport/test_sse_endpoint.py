@@ -96,7 +96,7 @@ async def test_published_payload_reaches_open_stream() -> None:
 
     await streaming.aclose()
     # Generator cleanup (unsubscribe) is exercised directly in
-    # ``test_sse_response.py``; Django's StreamingHttpResponse wrapper doesn't
+    # ``test_build_sse_response.py``; Django's StreamingHttpResponse wrapper doesn't
     # always propagate ``aclose`` to the underlying coroutine in deterministic
     # time, so we don't assert on the broker's subscriber set here.
 

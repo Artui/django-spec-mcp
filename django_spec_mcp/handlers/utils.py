@@ -19,12 +19,12 @@ from django_spec_mcp._compat.reject_awaitable import reject_awaitable
 from django_spec_mcp.auth.rate_limits.types.mcp_rate_limit import MCPRateLimit
 from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.config.types.mcp_config import MCPConfig
-from django_spec_mcp.handlers.pagination import paginate
-from django_spec_mcp.handlers.render_prompt_messages import normalize_render_result
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.normalize_render_result import normalize_render_result
+from django_spec_mcp.handlers.paginate import paginate
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.observability.get_logger import get_logger
+from django_spec_mcp.output.build_error_tool_result import build_error_tool_result
 from django_spec_mcp.output.enforce_result_bytes import enforce_result_bytes
-from django_spec_mcp.output.error_tool_result import build_error_tool_result
 from django_spec_mcp.protocol.types.get_prompt_result import GetPromptResult
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.protocol.types.resource_contents import ResourceContents
@@ -33,7 +33,7 @@ from django_spec_mcp.registry.types.kernel_resource_binding import KernelResourc
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 from django_spec_mcp.registry.types.prompt_binding import PromptBinding
 from django_spec_mcp.registry.types.resource_binding import ResourceBinding
-from django_spec_mcp.schema.agent_conventions import (
+from django_spec_mcp.schema.append_agent_conventions import (
     PAGED_QUERY_PARAM_SCOPE,
     PAGED_QUERY_PARAM_SCOPE_WITH_TOTAL,
 )

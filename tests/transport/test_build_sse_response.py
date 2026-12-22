@@ -5,13 +5,11 @@ import json
 
 import pytest
 
+from django_spec_mcp.transport.build_sse_response import build_sse_response
+from django_spec_mcp.transport.format_event import format_event
 from django_spec_mcp.transport.in_memory_sse_broker import InMemorySSEBroker
 from django_spec_mcp.transport.in_memory_sse_replay_buffer import InMemorySSEReplayBuffer
-from django_spec_mcp.transport.sse_response import (
-    build_sse_response,
-    format_event,
-    stream_events,
-)
+from django_spec_mcp.transport.stream_events import stream_events
 
 
 def testformat_event_emits_data_line_with_blank_separator() -> None:

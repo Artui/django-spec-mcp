@@ -5,18 +5,16 @@ from typing import Any, cast
 from django_service_specs import resolve_callable_kwargs, seeded_pool
 
 from django_spec_mcp._compat.acall import acall
-from django_spec_mcp._compat.tracing import span
+from django_spec_mcp._compat.span import span
 from django_spec_mcp._compat.utils import arun_selector_sync_safe
+from django_spec_mcp.handlers.acaller_context import acaller_context
+from django_spec_mcp.handlers.admit_kernel_read import admit_kernel_read
+from django_spec_mcp.handlers.carry_token import carry_token
 from django_spec_mcp.handlers.judge_binding import judge_binding
-from django_spec_mcp.handlers.kernel_utils import (
-    KernelAdmission,
-    acaller_context,
-    admit_kernel_read,
-    carry_token,
-)
 from django_spec_mcp.handlers.read_kernel_resource_async import read_kernel_resource_async
 from django_spec_mcp.handlers.runs_on_kernel import runs_on_kernel
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.kernel_admission import KernelAdmission
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import (
     consume_rate_limits,
     forbidden,

@@ -24,7 +24,7 @@ from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
 from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.handlers.handle_tools_call import handle_tools_call
 from django_spec_mcp.handlers.handle_tools_list import handle_tools_list
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.testing import assert_tool_result_conforms
 from django_spec_mcp.transport.in_memory_session_store import InMemorySessionStore
 from tests.testapp.kernel_shapes import InvoiceOutput

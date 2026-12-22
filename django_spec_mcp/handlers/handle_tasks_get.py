@@ -2,13 +2,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from django_spec_mcp.handlers.tasks_utils import (
-    declares_tasks_extension,
-    missing_capability_error,
-    owned_task,
-    resolve_task_id,
-)
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.declares_tasks_extension import declares_tasks_extension
+from django_spec_mcp.handlers.missing_capability_error import missing_capability_error
+from django_spec_mcp.handlers.owned_task import owned_task
+from django_spec_mcp.handlers.resolve_task_id import resolve_task_id
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 
 

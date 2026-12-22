@@ -14,7 +14,7 @@ from django_service_specs import (
 
 from django_spec_mcp import AgentConventions, MCPServer
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
-from django_spec_mcp.schema.agent_conventions import HANDLE_DESCRIPTION
+from django_spec_mcp.schema.append_agent_conventions import HANDLE_DESCRIPTION
 from tests.testapp.kernel_shapes import InvoiceOutput
 
 

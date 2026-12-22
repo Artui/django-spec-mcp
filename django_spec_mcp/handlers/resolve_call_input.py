@@ -3,8 +3,8 @@ from __future__ import annotations
 from typing import Any
 
 from django_spec_mcp.elicitation.types.resolved_input import ResolvedInput
-from django_spec_mcp.handlers.input_dispatch import resolve_prior_input
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.resolve_prior_input import resolve_prior_input
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 
 

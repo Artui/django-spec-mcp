@@ -6,10 +6,8 @@ from collections.abc import Callable
 import pytest
 from django.http import HttpResponse
 
-from django_spec_mcp.auth.insufficient_scope_response import (
-    build_insufficient_scope_response,
-)
-from django_spec_mcp.auth.unauthenticated_response import build_unauthenticated_response
+from django_spec_mcp.auth.build_insufficient_scope_response import build_insufficient_scope_response
+from django_spec_mcp.auth.build_unauthenticated_response import build_unauthenticated_response
 
 
 @pytest.mark.parametrize(
