@@ -46,7 +46,7 @@ repos:
       # An indented import is a docstring's example: ruff keeps the real ones at the top.
       - id: import-from-the-defining-module
         name: "inside the package, import a name from the module that defines it"
-        entry: '^(from\s+django_spec_mcp(\.(?!(conf|version)\b)\w+)?\s+import|import\s+django_spec_mcp\b)'
+        entry: '^(from\s+django_spec_mcp(\.(?!(conf|version)\b)\w+|(\.\w+)+\.types)?\s+import|import\s+django_spec_mcp\b)'
         language: pygrep
         files: '^django_spec_mcp/.*\.py$'
         exclude: '(^|/)__init__\.py$'

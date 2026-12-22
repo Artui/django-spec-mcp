@@ -134,17 +134,13 @@ def _imports_from_elsewhere() -> set[tuple[str, str, str]]:
     root = Path(django_spec_mcp.__path__[0])
     found = set()
     for path in root.rglob("*.py"):
-        if path.name == "__init__.py" or _module_of(path, root) in _MOVED:
+        if path.name == "__init__.py":
             continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.ImportFrom) and node.module is not None:
                 old = _MOVED.get(node.module.removeprefix("django_spec_mcp."), [])
                 found |= {(path.name, node.module, a.name) for a in node.names if a.name in old}
     return found
-
-
-def _module_of(path: Path, root: Path) -> str:
-    return ".".join(path.relative_to(root).with_suffix("").parts)
 
 
 def test_the_package_itself_never_imports_from_an_old_path() -> None:
