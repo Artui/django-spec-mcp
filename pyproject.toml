@@ -132,7 +132,7 @@ dev = [
     # branch data", raised after the last test has passed, so the run prints a
     # green summary and still exits non-zero. Checked at 5.0.0, 6.0.0, 6.1.0
     # and 6.2.1; only 7.0 survives.
-    "pytest-cov>=7.0",
+    "pytest-cov>=7.0.0",
     "pytest-asyncio>=0.24",
     "flake8-tidy-imports>=4.12.0",
     "django-stubs>=5.0",
