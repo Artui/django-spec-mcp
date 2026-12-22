@@ -127,10 +127,8 @@ jobs:
         run: uv sync --frozen --all-groups --all-extras --python 3.11
       - name: Name the versions that produced
         run: uv pip list
-      # The matrix gates coverage. Here Python 3.11 with redis 5.0.1 leaves lines
-      # after an ``await`` on Redis unrecorded, though the tests assert their result.
       - name: Test
-        run: uv run --no-sync pytest --cov-fail-under=0
+        run: uv run --no-sync pytest
 
       # The step above installs every extra, and an extra can hold a shared
       # dependency *above* the floor being claimed -- masking the lie rather
