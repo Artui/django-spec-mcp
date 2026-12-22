@@ -16,6 +16,8 @@ them onto JSON-RPC. What it does around a call, and which helper each step goes 
   `make lint format-check test docs-build docs-check && uv run pre-commit run --all-files`
 - One test file: `uv run pytest tests/server/test_mcp_server.py --no-cov`. Without `--no-cov` it
   fails the 100% coverage gate, which counts the whole package.
+- A real client against a real server, as `upstream-drift.yml` runs it:
+  `uv run --with 'pydantic-ai-slim[mcp]' --with httpx python scripts/interop_pydantic_ai.py`
 - After a change to what a tool advertises: `make tool-schemas`, and commit the dump.
 
 Style, layering, comment length and the like are checks, in `pyproject.toml` and
