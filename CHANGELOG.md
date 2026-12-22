@@ -59,7 +59,8 @@ carries; releases up to 0.54.0 are in
 - **A chain is asked about link by link on a prompt and a view.** For an `ActingFor`, a check
   was handed the whole chain instead of each person in it.
 - **A task whose worker cannot build the call's context ends `failed`** instead of staying
-  `working` until it expires.
+  `working` until it expires. Its `statusMessage` is a fixed sentence that says nothing of
+  the cause; the exception is logged and reaches the worker.
 
 ### Removed
 

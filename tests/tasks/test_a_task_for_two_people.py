@@ -199,6 +199,7 @@ def test_a_right_withdrawn_stops_a_queued_task(
     assert ended.status == "failed"
     assert ended.result is None
     assert ended.error == {"code": -32006, "message": "Insufficient permission"}
+    assert ended.status_message == "Insufficient permission"
 
 
 def test_a_refused_task_runs_no_hook_as_the_subject(
@@ -224,13 +225,18 @@ def test_a_refused_task_runs_no_hook_as_the_subject(
 
 
 def test_a_policy_that_fails_fails_the_task_rather_than_leave_it_working(
-    tasks: MCPServer, staff: User, customer: User, settings: Any
+    tasks: MCPServer, staff: User, customer: User, settings: Any, caplog: Any
 ) -> None:
     task_id = _create(tasks, Impersonating(staff, customer))
     settings.SERVICE_SPECS_IMPERSONATION_POLICY = "tests.no.such.policy"
-    with pytest.raises(ImproperlyConfigured):
+    with pytest.raises(ImproperlyConfigured, match="tests.no.such.policy"):
         tasks.run_task(task_id)
-    assert tasks.task_store.get(task_id).status == "failed"  # ty: ignore
+    ended = tasks.task_store.get(task_id).task  # ty: ignore
+    assert ended.status == "failed"
+    assert ended.status_message == "The server could not set up this task, so it was not run."
+    (logged,) = [r for r in caplog.records if r.name == "django_spec_mcp.tasks.run_task"]
+    assert logged.getMessage() == f"Could not build the context of task {task_id}"
+    assert logged.exc_info is not None
 
 
 @pytest.mark.parametrize("link", [0, 1])
