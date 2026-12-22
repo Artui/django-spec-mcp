@@ -9,7 +9,7 @@ from fakeredis import FakeAsyncRedis, FakeServer
 import django_spec_mcp.subscriptions.redis_subscription_broker as module
 from django_spec_mcp.subscriptions.redis_subscription_broker import RedisSubscriptionBroker
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.usefixtures("redis_poll_without_cancel")]
 
 
 def _client() -> FakeAsyncRedis:

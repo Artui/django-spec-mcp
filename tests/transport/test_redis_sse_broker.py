@@ -9,6 +9,8 @@ import django_spec_mcp.transport.redis_sse_broker as mod
 from django_spec_mcp.transport.redis_sse_broker import RedisSSEBroker
 from django_spec_mcp.transport.types.sse_broker import SSEBroker
 
+pytestmark = pytest.mark.usefixtures("redis_poll_without_cancel")
+
 
 def _client() -> FakeAsyncRedis:
     """Fresh ``fakeredis`` instance per test — no shared state across tests."""

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import json
+import sys
 from typing import Any
 
 import pytest
 from django.test import Client
+from fakeredis import FakeAsyncRedis
 
 
 @pytest.fixture
@@ -79,3 +81,14 @@ def initialized_session(client: Client) -> str:
     )
     assert response.status_code == 200
     return response["Mcp-Session-Id"]
+
+
+# On 3.11 coverage loses frames that redis 5's ``timeout(0)`` poll cancels through.
+@pytest.fixture
+def redis_poll_without_cancel(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def can_read_destructive(self: Any) -> bool:
+        return await self.can_read(0)
+
+    if sys.version_info < (3, 12):
+        connection = FakeAsyncRedis().connection_pool.connection_class
+        monkeypatch.setattr(connection, "can_read_destructive", can_read_destructive)

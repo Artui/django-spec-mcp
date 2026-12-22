@@ -8,6 +8,8 @@ from fakeredis import FakeAsyncRedis, FakeServer
 import django_spec_mcp.transport.redis_sse_replay_buffer as mod
 from django_spec_mcp.transport.redis_sse_replay_buffer import RedisSSEReplayBuffer
 
+pytestmark = pytest.mark.usefixtures("redis_poll_without_cancel")
+
 
 def _client() -> FakeAsyncRedis:
     """Fresh ``fakeredis`` client per test."""
