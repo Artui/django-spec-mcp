@@ -45,8 +45,10 @@ carries; releases up to 0.54.0 are in
 - **The kernel floor is `django-service-specs>=0.50.0`**, up from 0.48.0, for `Impersonating`.
   The kernel hands the actor to a spec as `impersonator`, so it refuses a spec whose own
   parameter has that name.
-- **`impersonator` is the server's name on a prompt and a completion**, as `user` and `request`
-  are: an argument a client sends under it no longer reaches the callable.
+- **`register_prompt` refuses an argument the server fills.** A `PromptArgument` or a
+  completer named `request`, `user` or `impersonator` raises `ImproperlyConfigured`, since
+  what a client sends under that name never arrives. `impersonator` is new among them. A
+  render or completer that names one to receive it is unaffected.
 - **One export per module, named for it.** Eighteen modules are renamed for what they export,
   such as `auth.audience` to `auth.audience_matches`, and ten that held several exports are
   split, such as `handlers.kernel_utils` and `transport.sse_response`. Every import path of

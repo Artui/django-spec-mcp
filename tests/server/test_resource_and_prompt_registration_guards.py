@@ -143,3 +143,25 @@ def test_an_ordinary_template_variable_still_registers() -> None:
     )
     assert binding.is_template
     assert "key" in binding.completions
+
+
+@pytest.mark.parametrize("filled", ["request", "user", "impersonator"])
+@pytest.mark.parametrize("declared_as", ["argument", "completer"])
+def test_a_prompt_argument_the_server_fills_is_refused(filled: str, declared_as: str) -> None:
+    server = make_server()
+    declared: dict[str, Any] = (
+        {"arguments": [PromptArgument(name="topic"), PromptArgument(name=filled)]}
+        if declared_as == "argument"
+        else {"completions": {filled: lambda: []}}
+    )
+
+    with pytest.raises(ImproperlyConfigured) as raised:
+        server.register_prompt(
+            name="p", render=lambda: "hi", permissions=[Unrestricted()], **declared
+        )
+
+    assert str(raised.value) == (
+        f"Prompt 'p': the server fills {filled!r}, so what a client sends under that name "
+        "never arrives. Rename the argument."
+    )
+    assert server.prompts.all() == []

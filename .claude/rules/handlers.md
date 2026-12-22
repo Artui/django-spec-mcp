@@ -79,6 +79,7 @@ A new path that skips one of these is a hole, and no check finds it.
 - **Whom a task runs as: `carried_principal`**, read back by `build_worker_token`. The `pk` of a
   pair is `None`, so a record holding that alone would run the task as `AnonymousUser`.
 - **A pool built by hand names `impersonator`** from `impersonator_of`, after what the client sent.
+  A prompt's and a completion's pool take it, `request` and `user` from `server_filled`.
 
 ## Checks asked outside a call
 

@@ -87,6 +87,7 @@ from django_spec_mcp.server.utils import (
     build_ui_tool_meta,
     check_completions_declared,
     check_list_pagination_declared,
+    check_no_server_filled_names,
     check_tool_description_present,
     check_tool_permissions_declared,
 )
@@ -1352,9 +1353,9 @@ class MCPServer:
         [`PromptMessage`][django_spec_mcp.protocol.types.prompt_message.PromptMessage],
         or a coroutine yielding any of those — the dispatch layer normalises the result.
 
-        ``request`` and ``user`` are seeded **over** the client's arguments at
-        ``prompts/get``, so an argument named after one of them never reaches
-        ``render`` in the seed's place.
+        The server fills ``request``, ``user`` and ``impersonator``, over anything a
+        client sends, so a ``PromptArgument`` or a completer under one of those names
+        raises ``ImproperlyConfigured``.
 
         ``permissions`` are kernel ``PermissionCheck``s, the instances a spec
         carries: a prompt is not a spec, so each is asked
@@ -1388,9 +1389,9 @@ class MCPServer:
             always_listed=always_listed,
             completions=dict(completions or {}),
         )
-        check_completions_declared(
-            f"Prompt {name!r}", binding.completions, (arg.name for arg in binding.arguments)
-        )
+        declared = [arg.name for arg in binding.arguments]
+        check_no_server_filled_names(f"Prompt {name!r}", [*declared, *binding.completions])
+        check_completions_declared(f"Prompt {name!r}", binding.completions, declared)
         check_tool_permissions_declared(
             binding.name,
             guarded=bool(binding.permissions or binding.scopes),

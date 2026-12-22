@@ -79,7 +79,8 @@ the keyword arguments rather than the request: there is no `request.data`, and
 is handed the person behind an
 [impersonated token](auth.md#a-token-that-names-two-people), and `None` on any other call.
 These names are the server's: an argument a client sends under one never reaches the
-callable.
+callable, and `register_prompt` raises `ImproperlyConfigured` for a `PromptArgument` or a
+completer under one.
 
 ## Permissions and rate limits
 

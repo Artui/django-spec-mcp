@@ -11,10 +11,10 @@ from django_spec_mcp._compat.span import span
 from django_spec_mcp.handlers.admits_without_arguments import admits_without_arguments
 from django_spec_mcp.handlers.caller_context import caller_context
 from django_spec_mcp.handlers.carry_token import carry_token
-from django_spec_mcp.handlers.impersonator_of import impersonator_of
 from django_spec_mcp.handlers.judge_binding import judge_binding
 from django_spec_mcp.handlers.principal_of import principal_of
 from django_spec_mcp.handlers.resource_refusal import resource_refusal
+from django_spec_mcp.handlers.server_filled import server_filled
 from django_spec_mcp.handlers.types.kernel_refusal_scene import KernelRefusalScene
 from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import (
@@ -92,9 +92,7 @@ def handle_completion_complete(
         request = carry_token(context.http_request, context.token)
         pool: dict[str, Any] = {
             **{key: v for key, v in resolved_siblings.items() if key not in RESERVED_POOL_SEEDS},
-            "request": request,
-            "user": request.user,
-            "impersonator": impersonator_of(context.token.user),
+            **server_filled(request, context.token),
             "value": value,
             "arguments": resolved_siblings,
         }
