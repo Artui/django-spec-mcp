@@ -36,6 +36,7 @@ def build_mcp_config(
     sessions_enabled: bool | None = None,
     include_structured_content: bool | None = None,
     include_output_schema: bool | None = None,
+    cache_output_schema: bool = False,
     allowed_origins: tuple[str, ...] | list[str] | None = None,
     max_request_bytes: int | None = None,
     max_progress_notifications: int | None = None,
@@ -82,6 +83,7 @@ def build_mcp_config(
             _given(include_structured_content, "INCLUDE_STRUCTURED_CONTENT")
         ),
         include_output_schema=bool(_given(include_output_schema, "INCLUDE_OUTPUT_SCHEMA")),
+        cache_output_schema=bool(cache_output_schema),
         allowed_origins=tuple(_given(allowed_origins, "ALLOWED_ORIGINS")),
         max_request_bytes=int(_given(max_request_bytes, "MAX_REQUEST_BYTES")),
         max_result_bytes=_nullable_int(_bound(max_result_bytes, "MAX_RESULT_BYTES")),

@@ -262,9 +262,10 @@ layers = [
     "server | testing",
     "adapters | transport",
     "handlers : subscriptions : tasks",
+    "config",
     "output | schema",
     "registry",
-    "_compat | auth | config | elicitation | observability | protocol | ui",
+    "_compat | auth | elicitation | observability | protocol | ui",
     "conf | types",
 ]
 exhaustive = true

@@ -29,8 +29,13 @@ def kernel_tool_entry(binding: KernelToolBinding, context: MCPCallContext) -> di
         default_output_schema=context.config.include_output_schema,
         default_structured_content=context.config.include_structured_content,
     )
+    resolved_schema = (
+        context.config.output_schema_memo.output_schema
+        if context.config.cache_output_schema
+        else kernel_tool_output_schema
+    )
     output_schema = (
-        kernel_tool_output_schema(
+        resolved_schema(
             binding,
             handle_description=render_convention(context.conventions.handle_field_description),
             include_total=include_total,
