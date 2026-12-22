@@ -423,6 +423,13 @@ any argument the spec does not declare.
   reading a missing entry as permission would publish what you meant to withhold. With
   the setting off, a filter an entry admits is accepted on the call and is missing from
   the listed `inputSchema`.
+- **Read the caller from `request.user`, not `token.user`.** `token.user` is what the
+  backend answered, so for a
+  [token that names two people](auth.md#a-token-that-names-two-people) it is the
+  `Impersonating` (with `.actor` and `.subject`) or the `ActingFor` (with `.chain`) itself,
+  and `getattr(token.user, "is_external", False)` answers the default for either.
+  `request.user` is the subject of an impersonation. For an `ActingFor` it is the chain
+  too, so ask about each link of `token.user.chain`.
 - **The entries are shared by everything the request asks.** Return immutable values, a
   tuple or a `frozenset`, and never change one in place: a change made while one callable
   runs is seen by every other that reads the entry.
@@ -550,8 +557,8 @@ server = MCPServer(name="billing", call_context_base=caller_entries, tool_gate=g
   arguments of the call: it decides what exists, not what a call may do.
 - **In process it is asked too, under what the token there holds.** `call_tool`'s token
   carries the user alone, so an entry worked out from `token.scopes` or `token.raw`, as
-  the one above is, hides the tool from every `call_tool`. Work it out from `token.user`,
-  or use `acall_tool` with `scopes=`.
+  the one above is, hides the tool from every `call_tool`. Work it out from
+  [`request.user`](#call-context-base), or use `acall_tool` with `scopes=`.
 - **It is asked about every tool on every listing**, and once per request about a tool
   called by name, so a gate that queries costs one query per tool per page. Query once in
   `call_context_base=` and read the entry here.

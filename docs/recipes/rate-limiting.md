@@ -62,11 +62,13 @@ counter doesn't grow unbounded.
 The default `FixedWindowRateLimit` keys per authenticated user (or
 `REMOTE_ADDR` for anonymous requests). A token that
 [names two people](../auth.md#a-token-that-names-two-people) has a bucket of its own, and a
-`key` of yours reads `token.user.subject` or `token.user.chain` for one. Override with a callable:
+`key` of yours reads `token.user.subject` or `token.user.chain` for one. What describes a
+user, such as an organisation, is read from `request.user`: the subject of an impersonation,
+where `token.user` is the pair. For an `ActingFor` both are the chain. Override with a callable:
 
 ```python
 def per_org_key(request, token) -> str:
-    return f"org:{token.user.organization_id}"
+    return f"org:{request.user.organization_id}"
 
 
 server.register_tool(

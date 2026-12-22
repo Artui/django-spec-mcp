@@ -23,6 +23,7 @@ from django_service_specs import (
 
 from django_spec_mcp import MCPServer
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
+from django_spec_mcp.auth.rate_limits.fixed_window_rate_limit import FixedWindowRateLimit
 from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
@@ -457,6 +458,43 @@ def test_an_operation_condition_is_asked_about_the_subject() -> None:
     assert list(server.unavailable_tools(user=STAFF)) == ["offered_to_customers"]
     listed: Any = server.list_tools(user=PAIR)
     assert "offered_to_customers" in [tool["name"] for tool in listed["tools"]]
+
+
+@pytest.mark.usefixtures("allowed")
+@pytest.mark.parametrize(
+    ("caller", "seated"),
+    [("staff-as-customer", "customer"), ("staff-for-customer", "staff-for-customer")],
+)
+def test_a_hook_reads_the_seated_user_from_the_request_and_everyone_from_the_token(
+    mount: Any, caller: str, seated: str
+) -> None:
+    read: list[tuple[Any, Any, Any]] = []
+
+    def record(request: Any, token: Any) -> None:
+        read.append((request.user, token.user, getattr(token.user, "username", "the default")))
+
+    def base(request: Any, token: Any) -> dict[str, Any]:
+        record(request, token)
+        return {}
+
+    def key(request: Any, token: Any) -> str:
+        record(request, token)
+        return "one-bucket"
+
+    server = build_server(call_context_base=base)
+    server.register_tool(
+        ServiceSpec(service=lambda: {}, permissions=[Unrestricted()], atomic=False),
+        name="limited",
+        rate_limits=[FixedWindowRateLimit(max_calls=10, per_seconds=60, key=key)],
+    )
+    wire = mount(server)
+
+    wire.result(caller, "tools/call", {"name": "limited", "arguments": {}})
+    server.call_tool("who", user=CALLERS[caller])
+
+    expected = (CALLERS[seated], CALLERS[caller], "the default")
+    assert len(read) == 3
+    assert read == [expected] * 3
 
 
 @pytest.mark.usefixtures("allowed")
