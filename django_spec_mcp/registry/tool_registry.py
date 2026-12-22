@@ -130,8 +130,10 @@ def _check_sources(
     call_context: dict[str, Any] | None = None,
 ) -> None:
     """``check_sources`` naming the tool, and ``why`` for a clash but not a spec's own fault."""
-    binding.spec.parameters(call_context=call_context)
+    clash = ""
     try:
+        binding.spec.parameters(call_context=call_context)
+        clash = f" {why}"
         check_sources(
             binding.spec,
             server_owned=server_owned,
@@ -139,7 +141,7 @@ def _check_sources(
             call_context=call_context,
         )
     except ImproperlyConfigured as exc:
-        raise ImproperlyConfigured(f"MCP tool {binding.name!r}: {exc} {why}") from exc
+        raise ImproperlyConfigured(f"MCP tool {binding.name!r}: {exc}{clash}") from exc
 
 
 __all__ = ["ToolRegistry"]

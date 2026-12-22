@@ -165,6 +165,7 @@ def test_a_filter_offered_only_to_a_request_may_not_take_the_tool_s_own_name(
 def test_a_spec_s_own_fault_is_not_blamed_on_the_tool_s_options() -> None:
     server = make_server()
 
-    with pytest.raises(ImproperlyConfigured, match="nowhere") as raised:
+    with pytest.raises(ImproperlyConfigured, match="'rows'.*nowhere") as raised:
         server.tools.register(_binding(_Misnamed, _Row, paginate=False))
     assert "raw_on_request" not in str(raised.value)
+    assert "server_arguments" not in str(raised.value)
