@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from asgiref.sync import async_to_sync
 from django.db import transaction
+from django.test import AsyncClient
 from django_service_specs import ServiceSpec, Unrestricted
 
 from django_spec_mcp import MCPServer, SubscriptionFilter, TaskPolicy
@@ -22,6 +23,7 @@ from django_spec_mcp.tasks.create_task import create_task
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
 from django_spec_mcp.tasks.transition_task import transition_task
 from django_spec_mcp.types.task_status import TaskStatus
+from django_spec_mcp.types.tasks_extension_id import TASKS_EXTENSION_ID
 from tests.tasks.conftest import RecordingExecutor, done
 from tests.utils import call_context
 
@@ -164,8 +166,6 @@ MODERN = "2026-07-28"
 
 
 def _listen(client: Any, task_ids: list[str], *, declares: bool) -> Any:
-    from django_spec_mcp.types.tasks_extension_id import TASKS_EXTENSION_ID
-
     return client.post(
         "/mcp/",
         data=json.dumps(
@@ -192,8 +192,6 @@ def _listen(client: Any, task_ids: list[str], *, declares: bool) -> Any:
 @pytest.mark.urls("tests.subscriptions.kernel_urls")
 async def test_asking_for_task_notifications_without_the_capability_is_an_error() -> None:
     """The spec's one exception to 'refused entries are dropped': this MUST be an error."""
-    from django.test import AsyncClient
-
     response = await _listen(AsyncClient(), ["anything"], declares=False)
     assert response.status_code == 400
     body = json.loads(response.content)
@@ -207,8 +205,6 @@ async def test_asking_for_task_notifications_without_the_capability_is_an_error(
 @pytest.mark.urls("tests.subscriptions.kernel_urls")
 async def test_declaring_the_capability_gets_a_stream_even_with_no_such_task() -> None:
     """The error turns on what the *client declared*, not on anything about the tasks it named."""
-    from django.test import AsyncClient
-
     response = await _listen(AsyncClient(), ["nope"], declares=True)
     assert response.status_code == 200
     frame = json.loads((await anext(response.streaming_content))[len(b"data: ") :].strip())

@@ -10,7 +10,7 @@ from django_service_specs import ServiceSpec, Unrestricted
 
 from django_spec_mcp import MCPServer, TaskPolicy
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
-from django_spec_mcp.handlers.handle_initialize import build_capabilities
+from django_spec_mcp.handlers.build_capabilities import build_capabilities
 from django_spec_mcp.tasks.django_cache_task_store import DjangoCacheTaskStore
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
 from django_spec_mcp.transport.in_memory_session_store import InMemorySessionStore

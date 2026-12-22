@@ -28,6 +28,8 @@ from django_spec_mcp.handlers.handle_resources_templates_list import (
     handle_resources_templates_list,
 )
 from django_spec_mcp.handlers.utils import scope_verdict
+from django_spec_mcp.registry import types
+from django_spec_mcp.registry.types.kernel_resource_binding import KernelResourceBinding
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 from django_spec_mcp.types.resource_encoding import ResourceEncoding
 from django_spec_mcp.types.task_policy import TaskPolicy
@@ -563,9 +565,6 @@ def test_register_tools_registers_nothing_when_an_entry_is_refused(
 
 
 def test_the_kernel_bindings_are_exported_beside_the_others() -> None:
-    from django_spec_mcp.registry import types
-    from django_spec_mcp.registry.types.kernel_resource_binding import KernelResourceBinding
-
     assert types.KernelToolBinding is KernelToolBinding
     assert types.KernelResourceBinding is KernelResourceBinding
     assert {"KernelToolBinding", "KernelResourceBinding"} <= set(types.__all__)

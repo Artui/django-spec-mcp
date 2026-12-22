@@ -3,12 +3,13 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from django.http import HttpRequest
 from django_service_specs import ServiceSpec, Unrestricted
 
 from django_spec_mcp import MCPServer, TaskPolicy
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
 from django_spec_mcp.auth.types.token_info import TokenInfo
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
 from django_spec_mcp.transport.in_memory_session_store import InMemorySessionStore
 from django_spec_mcp.types.tasks_extension_id import TASKS_EXTENSION_ID
@@ -48,10 +49,7 @@ def executor(store: InMemoryTaskStore) -> RecordingExecutor:
 
 @pytest.fixture
 def server(store: InMemoryTaskStore, executor: RecordingExecutor) -> MCPServer:
-    """A task-running server with no tool: a task created by name, or run when it
-    names no live tool, asks nothing of a spec. A test that needs tools asks for
-    ``policy_server`` instead.
-    """
+    """No tool, so no spec is asked anything; ``policy_server`` has tools."""
     return MCPServer(
         name="tasks-kernel",
         auth_backend=AllowAnyBackend(),
@@ -101,8 +99,6 @@ def context(
     scopes: tuple[str, ...] = (),
 ) -> MCPCallContext:
     """A request context, with or without the tasks extension declared."""
-    from django.http import HttpRequest
-
     http_request = HttpRequest()
     http_request.method = "POST"
     http_request.user = user

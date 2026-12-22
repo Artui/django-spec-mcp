@@ -5,7 +5,7 @@ from typing import Any
 from django_spec_mcp.handlers.kernel_tool_entry import kernel_tool_entry
 from django_spec_mcp.handlers.listable_tool_bindings import listable_tool_bindings
 from django_spec_mcp.handlers.offered_tools import offered_tools
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import catalog_cursor, catalog_page
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 

@@ -5,7 +5,11 @@ import asyncio
 import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
 
+import django_spec_mcp.transport.redis_sse_broker as mod
 from django_spec_mcp.transport.redis_sse_broker import RedisSSEBroker
+from django_spec_mcp.transport.types.sse_broker import SSEBroker
+
+pytestmark = pytest.mark.usefixtures("redis_poll_without_cancel")
 
 
 def _client() -> FakeAsyncRedis:
@@ -99,7 +103,7 @@ async def test_custom_channel_prefix_isolates_brokers() -> None:
         await broker_a.publish("s", {"src": "a"})
         payload_a = await asyncio.wait_for(qa.get(), timeout=1.0)
         assert payload_a == {"src": "a"}
-        with pytest.raises(asyncio.TimeoutError):
+        with pytest.raises(TimeoutError):
             await asyncio.wait_for(qb.get(), timeout=0.1)
     finally:
         broker_a.unsubscribe("s", qa)
@@ -109,8 +113,6 @@ async def test_custom_channel_prefix_isolates_brokers() -> None:
 
 async def test_redis_broker_satisfies_protocol() -> None:
     """``RedisSSEBroker`` is structurally a :class:`SSEBroker`."""
-    from django_spec_mcp.transport.types.sse_broker import SSEBroker
-
     client = _client()
     broker = RedisSSEBroker(client)
     assert isinstance(broker, SSEBroker)
@@ -119,8 +121,6 @@ async def test_redis_broker_satisfies_protocol() -> None:
 
 async def test_import_error_when_redis_absent(monkeypatch) -> None:
     """The constructor surfaces a clear error when ``redis`` isn't installed."""
-    import django_spec_mcp.transport.redis_sse_broker as mod
-
     monkeypatch.setattr(mod, "AsyncRedis", None)
     with pytest.raises(ImportError, match="django-spec-mcp\\[redis\\]"):
         RedisSSEBroker(client=object())

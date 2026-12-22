@@ -15,6 +15,9 @@ from django_spec_mcp.transport.async_streamable_http_view import (
 )
 from django_spec_mcp.transport.in_memory_session_store import InMemorySessionStore
 from django_spec_mcp.transport.in_memory_sse_broker import InMemorySSEBroker
+from django_spec_mcp.transport.in_memory_sse_replay_buffer import (
+    InMemorySSEReplayBuffer,
+)
 
 
 @pytest.fixture
@@ -93,17 +96,13 @@ async def test_published_payload_reaches_open_stream() -> None:
 
     await streaming.aclose()
     # Generator cleanup (unsubscribe) is exercised directly in
-    # ``test_sse_response.py``; Django's StreamingHttpResponse wrapper doesn't
+    # ``test_build_sse_response.py``; Django's StreamingHttpResponse wrapper doesn't
     # always propagate ``aclose`` to the underlying coroutine in deterministic
     # time, so we don't assert on the broker's subscriber set here.
 
 
 async def test_resume_replays_buffered_events_then_live() -> None:
     """A reconnect with ``Last-Event-ID`` drains buffered events first, then live."""
-    from django_spec_mcp.transport.in_memory_sse_replay_buffer import (
-        InMemorySSEReplayBuffer,
-    )
-
     broker = InMemorySSEBroker()
     buffer = InMemorySSEReplayBuffer()
     store = InMemorySessionStore()
@@ -145,10 +144,6 @@ async def test_resume_replays_buffered_events_then_live() -> None:
 
 async def test_delete_purges_replay_buffer() -> None:
     """DELETE on a session forgets buffered events so dead sessions don't accumulate."""
-    from django_spec_mcp.transport.in_memory_sse_replay_buffer import (
-        InMemorySSEReplayBuffer,
-    )
-
     broker = InMemorySSEBroker()
     buffer = InMemorySSEReplayBuffer()
     store = InMemorySessionStore()

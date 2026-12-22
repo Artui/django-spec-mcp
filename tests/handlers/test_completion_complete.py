@@ -20,11 +20,12 @@ from django_service_specs import (
 
 from django_spec_mcp import MCPServer, PromptArgument
 from django_spec_mcp.auth.types.token_info import TokenInfo
+from django_spec_mcp.handlers.adispatch import adispatch
 from django_spec_mcp.handlers.handle_completion_complete import handle_completion_complete
 from django_spec_mcp.handlers.handle_initialize import handle_initialize
 from django_spec_mcp.handlers.handle_resources_read import handle_resources_read
 from django_spec_mcp.handlers.is_binding_listable import is_binding_listable
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.transport.in_memory_session_store import InMemorySessionStore
 from tests.kernel_client import KernelClient
@@ -569,8 +570,6 @@ def test_a_resource_completer_alone_advertises_the_capability() -> None:
 @pytest.mark.django_db(transaction=True)
 async def test_async_dispatch_routes_completion_through_the_executor() -> None:
     """A completer reading the ORM must not run on the event loop."""
-    from django_spec_mcp.handlers.async_dispatch import adispatch
-
     result = await adispatch(
         "completion/complete",
         {

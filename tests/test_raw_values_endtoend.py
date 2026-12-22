@@ -35,7 +35,7 @@ from django_service_specs import (
 )
 
 from django_spec_mcp import MCPServer, TaskPolicy
-from django_spec_mcp.output.error_tool_result import build_error_tool_result
+from django_spec_mcp.output.build_error_tool_result import build_error_tool_result
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 from django_spec_mcp.server.utils import UnboundedListWarning
 from django_spec_mcp.subscriptions.in_memory_subscription_broker import InMemorySubscriptionBroker

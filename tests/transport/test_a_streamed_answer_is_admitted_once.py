@@ -22,7 +22,7 @@ from django_spec_mcp import MCPServer
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.elicitation.sign_request_state import sign_request_state
 from django_spec_mcp.elicitation.types.request_state import RequestState
-from django_spec_mcp.handlers.input_dispatch import resolve_prior_input
+from django_spec_mcp.handlers.resolve_prior_input import resolve_prior_input
 from django_spec_mcp.types.elicitation_key import ELICITATION_KEY
 from django_spec_mcp.types.request_state_salt import REQUEST_STATE_SALT
 from tests.testapp.urlconf_for import urlconf_for

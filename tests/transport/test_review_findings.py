@@ -1,20 +1,26 @@
 from __future__ import annotations
 
+import asyncio
 import json
+import types
 from typing import Any
 
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django.test import Client, override_settings
+from django.urls import path
 from django_service_specs import PermissionCheck, SelectorKind, SelectorSpec, Unrestricted
 
 from django_spec_mcp import MCPServer
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.handlers.handle_initialize import handle_initialize
+from django_spec_mcp.output.build_content_blocks import build_content_blocks
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
+from django_spec_mcp.transport.build_response_stream import _StreamReporter
 from django_spec_mcp.transport.in_memory_session_store import InMemorySessionStore
 from django_spec_mcp.transport.negotiate_protocol_version import negotiate_protocol_version
+from django_spec_mcp.types.tool_content_kind import ToolContentKind
 
 MODERN = "2026-07-28"
 LEGACY = "2025-11-25"
@@ -112,10 +118,6 @@ def _stream_server() -> MCPServer:
 
 @pytest.fixture
 def stream_urls() -> Any:
-    import types
-
-    from django.urls import path
-
     module = types.ModuleType("tests.transport._stream_gate_urls")
     module.urlpatterns = [path("mcp/", _stream_server().async_urls)]  # type: ignore[attr-defined]
     return module
@@ -206,9 +208,6 @@ def test_a_tools_call_with_a_non_string_name_is_not_streamed(stream_urls: Any) -
 
 def test_the_reporter_guards_its_counters_with_a_lock() -> None:
     """The frame hand-off was thread-safe; the cap and the monotonicity check were not."""
-    import asyncio
-
-    from django_spec_mcp.transport.response_stream import _StreamReporter
 
     async def _build() -> Any:
         return _StreamReporter(
@@ -227,9 +226,6 @@ def test_the_reporter_guards_its_counters_with_a_lock() -> None:
 
 def test_a_tuple_of_resource_links_is_accepted() -> None:
     """A selector returning a tuple is producing the right shape."""
-    from django_spec_mcp.output.build_content_blocks import build_content_blocks
-    from django_spec_mcp.types.tool_content_kind import ToolContentKind
-
     blocks = build_content_blocks(
         ({"uri": "a://1", "name": "one"}, {"uri": "a://2", "name": "two"}),
         content_kind=ToolContentKind.RESOURCE_LINK,

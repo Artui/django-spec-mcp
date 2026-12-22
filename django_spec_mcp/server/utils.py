@@ -10,10 +10,7 @@ from django_spec_mcp.registry.resource_registry import ResourceRegistry
 from django_spec_mcp.registry.types.ui_tool_meta import UIToolMeta
 from django_spec_mcp.types.ui_meta_key import UI_META_KEY
 from django_spec_mcp.types.ui_resource_mime_type import UI_RESOURCE_MIME_TYPE
-
-
-class UnguardedToolWarning(UserWarning):
-    """A tool, resource or prompt was registered with no MCP permissions at all."""
+from django_spec_mcp.types.unguarded_tool_warning import UnguardedToolWarning
 
 
 def check_tool_permissions_declared(

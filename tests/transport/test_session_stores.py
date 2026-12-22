@@ -3,7 +3,9 @@ from __future__ import annotations
 import warnings
 
 import pytest
+from django.core.cache import cache
 from django.core.cache.backends.base import CacheKeyWarning
+from django.test import override_settings
 
 from django_spec_mcp.transport.django_cache_session_store import DjangoCacheSessionStore
 from django_spec_mcp.transport.in_memory_session_store import InMemorySessionStore
@@ -42,8 +44,6 @@ def test_django_cache_store_lifecycle() -> None:
 
 def test_django_cache_store_legacy_boolean_value_is_ownerless() -> None:
     # Pre-0.7 sessions cached ``True`` instead of a principal id; ``owner``
-    from django.core.cache import cache
-
     cache.set("spec-mcp:session:legacy-id", True, timeout=60)
     store = DjangoCacheSessionStore()
     assert store.exists("legacy-id")
@@ -53,8 +53,6 @@ def test_django_cache_store_legacy_boolean_value_is_ownerless() -> None:
 
 def _record_set_timeouts(monkeypatch) -> list:
     """Capture the ``timeout=`` every subsequent ``cache.set`` is given."""
-    from django.core.cache import cache
-
     seen: list = []
     original = cache.set
 
@@ -97,8 +95,6 @@ class TestSessionExpiryWindows:
 
     def test_no_absolute_cap_means_a_pure_idle_window(self, monkeypatch) -> None:
         """``None`` **in the setting** disables the cap."""
-        from django.test import override_settings
-
         store = DjangoCacheSessionStore(namespace="nocap", ttl_seconds=1000)
         with override_settings(SPEC_MCP={"SESSION_MAX_AGE_SECONDS": None}):
             uncapped = DjangoCacheSessionStore(namespace="nocap", ttl_seconds=1000)
@@ -111,8 +107,6 @@ class TestSessionExpiryWindows:
 
     def test_a_bare_principal_from_an_older_release_still_works(self) -> None:
         """Upgrading must not log every current holder out mid-deploy."""
-        from django.core.cache import cache
-
         store = DjangoCacheSessionStore(namespace="upgrade")
         cache.set(store._key("legacy"), "alice", timeout=60)  # noqa: SLF001
         assert store.owner("legacy") == "alice"

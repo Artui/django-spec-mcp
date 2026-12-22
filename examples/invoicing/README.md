@@ -106,6 +106,10 @@ python manage.py migrate
 python manage.py runserver
 ```
 
+`runserver` loads `invoicing/wsgi.py`, which mounts the sync `server.urls`. A project
+that switches `urls.py` to `server.async_urls` serves `invoicing/asgi.py` with an ASGI
+server instead.
+
 ## Drive it
 
 `initialize` to get a session id. The example's backend knows two demo tokens,

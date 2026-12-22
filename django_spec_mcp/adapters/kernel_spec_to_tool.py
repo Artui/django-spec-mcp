@@ -17,7 +17,7 @@ from django_service_specs import (
 )
 
 from django_spec_mcp.adapters.utils import merge_tool_annotations
-from django_spec_mcp.handlers.kernel_utils import call_context
+from django_spec_mcp.handlers.call_context import call_context
 from django_spec_mcp.protocol.types.icon import Icon
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 from django_spec_mcp.registry.types.utils import derived_tool_content, scope_names

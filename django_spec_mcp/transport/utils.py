@@ -10,18 +10,19 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views import View
 
-from django_spec_mcp.auth.types.auth_backend import MCPAuthBackend
+from django_spec_mcp.auth.build_unauthenticated_response import build_unauthenticated_response
+from django_spec_mcp.auth.types.mcp_auth_backend import MCPAuthBackend
 from django_spec_mcp.auth.types.token_info import TokenInfo
-from django_spec_mcp.auth.unauthenticated_response import build_unauthenticated_response
 from django_spec_mcp.config.types.mcp_config import MCPConfig
-from django_spec_mcp.handlers.kernel_utils import carry_token, seat
+from django_spec_mcp.handlers.carry_token import carry_token
+from django_spec_mcp.handlers.seat import seat
 from django_spec_mcp.observability.session_fingerprint import session_fingerprint
 from django_spec_mcp.protocol.parse_message import parse_message
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.protocol.types.json_rpc_message import JsonRpcMessage
 from django_spec_mcp.protocol.types.json_rpc_request import JsonRpcRequest
 from django_spec_mcp.protocol.types.json_rpc_response import JsonRpcResponse
-from django_spec_mcp.transport.origin_validation import is_origin_allowed
+from django_spec_mcp.transport.is_origin_allowed import is_origin_allowed
 from django_spec_mcp.transport.types.request_metadata import RequestMetadata
 from django_spec_mcp.transport.validate_modern_request import (
     VERSION_HEADER,

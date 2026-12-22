@@ -11,7 +11,7 @@ from django_service_specs import (
     row_links,
 )
 
-from django_spec_mcp.observability import get_logger
+from django_spec_mcp.observability.get_logger import get_logger
 from django_spec_mcp.registry.tool_registry import ToolRegistry
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 

@@ -22,13 +22,14 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
+import django_spec_mcp._compat.span as tracing
 from django_spec_mcp import MCPServer, PromptArgument, TaskPolicy
 from django_spec_mcp.handlers.handle_prompts_get import handle_prompts_get
 from django_spec_mcp.handlers.handle_resources_read import handle_resources_read
 from django_spec_mcp.handlers.handle_tasks_update import handle_tasks_update
 from django_spec_mcp.handlers.handle_tools_call import handle_tools_call
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.output import build_error_tool_result
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.protocol.types.tool_result import ToolResult
@@ -44,13 +45,7 @@ from tests.utils import make_server, plain_context
 
 @pytest.fixture
 def exporter() -> InMemorySpanExporter:
-    """Install an in-memory span exporter for the duration of one test.
-
-    The OTel API only sets a real :class:`TracerProvider` once per process —
-    if a previous test installed one, ``set_tracer_provider`` is a no-op.
-    We work around that by clearing the exporter rather than re-installing
-    the provider when one is already present.
-    """
+    """A provider is set once per process, so an existing one is reused."""
     exporter = InMemorySpanExporter()
     provider = trace.get_tracer_provider()
     if not isinstance(provider, TracerProvider):
@@ -134,8 +129,6 @@ def test_validation_rejects_do_not_emit_span(exporter: InMemorySpanExporter) -> 
 
 def test_span_helper_is_noop_without_otel(monkeypatch) -> None:
     """When ``opentelemetry`` isn't importable, ``span()`` yields a no-op."""
-    import django_spec_mcp._compat.tracing as tracing
-
     monkeypatch.setattr(tracing, "_otel_trace", None)
     with tracing.span("mcp.x", attributes={"a": 1}) as s:
         s.set_attribute("k", "v")

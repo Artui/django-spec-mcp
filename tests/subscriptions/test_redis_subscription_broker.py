@@ -6,9 +6,10 @@ from typing import Any
 import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
 
+import django_spec_mcp.subscriptions.redis_subscription_broker as module
 from django_spec_mcp.subscriptions.redis_subscription_broker import RedisSubscriptionBroker
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.usefixtures("redis_poll_without_cancel")]
 
 
 def _client() -> FakeAsyncRedis:
@@ -129,8 +130,6 @@ async def test_subscribe_acknowledgement_frames_are_not_delivered_as_payloads() 
 
 async def test_constructing_without_the_extra_is_a_clear_error(monkeypatch: Any) -> None:
     """redis is optional, so importing the module must work without it."""
-    import django_spec_mcp.subscriptions.redis_subscription_broker as module
-
     monkeypatch.setattr(module, "AsyncRedis", None)
     with pytest.raises(ImportError, match=r"\[redis\]"):
         module.RedisSubscriptionBroker(object())

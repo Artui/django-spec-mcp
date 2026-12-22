@@ -14,10 +14,10 @@ from django_service_specs import Parameter, Parameters, ValidationContext, Valid
 
 from django_spec_mcp import MCPServer
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
-from django_spec_mcp.auth.types.auth_backend import MCPAuthBackend
+from django_spec_mcp.auth.types.mcp_auth_backend import MCPAuthBackend
 from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.conf import get_setting
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.types.tasks_extension_id import TASKS_EXTENSION_ID
 from tests.testapp.urlconf_for import urlconf_for
 
@@ -133,8 +133,8 @@ class RefusingRateLimit:
 # decodes the body rather than assumed.
 _BOUNDED_STACK_BYTES: int = 4 * 1024 * 1024
 
-# Where the doubling starts: about the limit on 3.10 and 3.11, which count to
-# about 1,000 levels, and under every later Python's. So the depth found is
+# Where the doubling starts: about the limit on 3.11, which counts to about
+# 1,000 levels, and under every later Python's. So the depth found is
 # under twice the limit, and the body no larger than doubling has to make it.
 _FIRST_NESTING_DEPTH: int = 1_000
 

@@ -9,7 +9,8 @@ from django_spec_mcp import MCPServer
 from django_spec_mcp.auth.types.token_info import TokenInfo
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.handlers.dispatch import dispatch
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
+from django_spec_mcp.protocol.types.json_rpc_response import JsonRpcResponse
 from django_spec_mcp.transport.in_memory_session_store import InMemorySessionStore
 from tests.utils import make_server
 
@@ -98,21 +99,15 @@ def test_discover_is_public_even_when_listings_are_filtered() -> None:
 
 def test_every_result_carries_the_complete_discriminator() -> None:
     """Stamped in the response envelope, so no handler can forget it."""
-    from django_spec_mcp.protocol.types.json_rpc_response import JsonRpcResponse
-
     body = JsonRpcResponse(id=1, result={"tools": []}).to_dict()
     assert body["result"]["resultType"] == "complete"
 
 
 def test_a_non_dict_result_passes_through_untouched() -> None:
-    from django_spec_mcp.protocol.types.json_rpc_response import JsonRpcResponse
-
     assert JsonRpcResponse(id=1, result=[1, 2]).to_dict()["result"] == [1, 2]
 
 
 def test_a_handler_supplied_result_type_wins() -> None:
-    from django_spec_mcp.protocol.types.json_rpc_response import JsonRpcResponse
-
     body = JsonRpcResponse(id=1, result={"resultType": "input_required"}).to_dict()
     assert body["result"]["resultType"] == "input_required"
 

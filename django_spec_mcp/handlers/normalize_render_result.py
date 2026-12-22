@@ -1,0 +1,29 @@
+from __future__ import annotations
+
+from typing import Any
+
+from django_spec_mcp.protocol.types.prompt_message import PromptMessage
+
+
+def normalize_render_result(result: Any) -> list[PromptMessage]:
+    """Coerce whatever the render callable produced into a list of messages."""
+    if isinstance(result, PromptMessage):
+        return [result]
+    if isinstance(result, str):
+        return [PromptMessage.text(role="user", text=result)]
+    if isinstance(result, list):
+        out: list[PromptMessage] = []
+        for item in result:
+            if isinstance(item, PromptMessage):
+                out.append(item)
+            elif isinstance(item, str):
+                out.append(PromptMessage.text(role="user", text=item))
+            elif isinstance(item, dict) and "role" in item and "content" in item:
+                out.append(PromptMessage(role=item["role"], content=item["content"]))
+            else:
+                raise TypeError(f"Unsupported prompt message shape: {item!r}")
+        return out
+    raise TypeError(f"Prompt render returned an unsupported value: {result!r}")
+
+
+__all__ = ["normalize_render_result"]

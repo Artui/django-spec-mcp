@@ -16,11 +16,11 @@ import django_spec_mcp.auth.types
 import django_spec_mcp.output
 import django_spec_mcp.types
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
-from django_spec_mcp.auth.types.auth_backend import MCPAuthBackend
+from django_spec_mcp.auth.types.mcp_auth_backend import MCPAuthBackend
 from django_spec_mcp.conf import DEFAULTS
 from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.config.types.mcp_config import MCPConfig
-from django_spec_mcp.output.tool_result import build_tool_result
+from django_spec_mcp.output.build_tool_result import build_tool_result
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
 from django_spec_mcp.server.mcp_server import MCPServer
 

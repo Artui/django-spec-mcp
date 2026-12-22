@@ -5,7 +5,7 @@ help:
 	@echo "  init             Sync deps (all groups) and install pre-commit hooks"
 	@echo "  test             Run pytest with coverage (100% required)"
 	@echo "  tool-schemas     Rewrite tests/testapp/tool_schemas.json from tools/list"
-	@echo "  lint             Run ruff check + ty check"
+	@echo "  lint             Run ruff check, ty check and the import layers"
 	@echo "  lint-fix         Auto-fix lint issues with ruff"
 	@echo "  format           Format with ruff"
 	@echo "  format-check     Verify formatting"
@@ -35,6 +35,7 @@ tool-schemas:
 lint:
 	uv run ruff check .
 	uv run ty check django_spec_mcp
+	uv run lint-imports
 
 lint-fix:
 	uv run ruff check --fix .
@@ -77,7 +78,8 @@ release-bump:
 #   release-publish-prepare   — version short-circuit, pytest, uv build, extract
 #                               CHANGELOG section. Called by release.yml on every
 #                               push to main; no-ops unless the version was
-#                               bumped past the most recent vX.Y.Z tag.
+#                               bumped past the most recent vX.Y.Z tag, or
+#                               this is a re-run on the tagged commit.
 #   release-publish-finalize  — tag vX.Y.Z, push it, create the GitHub Release.
 #                               Called after PyPI publish succeeds in CI.
 #   release-publish           — prepare → uv publish → finalize. For end-to-end

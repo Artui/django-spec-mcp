@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from django_spec_mcp.handlers.handle_initialize import build_capabilities
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.build_capabilities import build_capabilities
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import catalog_cache_hints
 from django_spec_mcp.protocol.build_server_info import build_server_info
 from django_spec_mcp.protocol.types.discover_result import DiscoverResult

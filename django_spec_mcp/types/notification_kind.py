@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 
 
-class NotificationKind(str, Enum):
+class NotificationKind(str, Enum):  # noqa: UP042 - StrEnum changes what str() returns
     """The notification types a client can opt in to, other than by URI or id.
 
     **Opt-in is a MUST**, not a courtesy: *"the server MUST NOT send

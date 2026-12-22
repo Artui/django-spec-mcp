@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.core.exceptions import PermissionDenied
 from django_service_specs import NotPermitted
 
-from django_spec_mcp.output.error_tool_result import build_error_tool_result
+from django_spec_mcp.output.build_error_tool_result import build_error_tool_result
 from django_spec_mcp.protocol.types.tool_result import ToolResult
 
 

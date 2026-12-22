@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import json
+import json as _json
 from dataclasses import dataclass
 from typing import Any
 
 import pytest
-from asgiref.sync import sync_to_async
+from asgiref.sync import async_to_sync, sync_to_async
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
+from django.test import RequestFactory
 from django_service_specs import (
     AdditionalInputRequired,
     DataclassValidator,
@@ -27,9 +29,13 @@ from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_a
 from django_spec_mcp.subscriptions.in_memory_subscription_broker import (
     InMemorySubscriptionBroker,
 )
+from django_spec_mcp.subscriptions.publish_invalidations import publish_invalidations
 from django_spec_mcp.subscriptions.render_invalidations import render_invalidations
 from django_spec_mcp.subscriptions.utils import topic_for_resource
 from django_spec_mcp.transport.in_memory_session_store import InMemorySessionStore
+from django_spec_mcp.transport.streamable_http_view import (
+    StreamableHttpView,
+)
 from tests.utils import call_context
 
 # ----- rendering -----
@@ -262,8 +268,6 @@ def test_the_sync_path_announces_too() -> None:
     """The two ``tools/call`` handlers are parallel implementations."""
     broker = InMemorySubscriptionBroker()
     server = _server(broker)
-    from asgiref.sync import async_to_sync
-
     queue = async_to_sync(broker.subscribe)(frozenset({topic_for_resource("invoices://")}))
     handle_tools_call({"name": "invoices.create", "arguments": {}}, call_context(server))
     assert queue.qsize() == 1
@@ -274,8 +278,6 @@ def test_nothing_is_published_until_the_transaction_commits() -> None:
     """Otherwise a subscriber re-reads on the notice and sees the old value."""
     broker = InMemorySubscriptionBroker()
     server = _server(broker)
-    from asgiref.sync import async_to_sync
-
     queue = async_to_sync(broker.subscribe)(frozenset({topic_for_resource("invoices://")}))
     with transaction.atomic():
         handle_tools_call({"name": "invoices.create", "arguments": {}}, call_context(server))
@@ -288,8 +290,6 @@ def test_a_rolled_back_write_announces_nothing() -> None:
     """The other half of the same rule, and the one that would actually lie."""
     broker = InMemorySubscriptionBroker()
     server = _server(broker)
-    from asgiref.sync import async_to_sync
-
     queue = async_to_sync(broker.subscribe)(frozenset({topic_for_resource("invoices://")}))
 
     class _Rollback(Exception):
@@ -304,8 +304,6 @@ def test_a_rolled_back_write_announces_nothing() -> None:
 @pytest.mark.django_db(transaction=True)
 def test_the_async_path_announces_on_the_thread_that_did_the_write() -> None:
     """The bug this pins."""
-    from asgiref.sync import async_to_sync
-
     broker = InMemorySubscriptionBroker()
     server = _server(broker)
     queue = async_to_sync(broker.subscribe)(frozenset({topic_for_resource("invoices://")}))
@@ -319,8 +317,6 @@ def test_the_async_path_announces_on_the_thread_that_did_the_write() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_publishing_nothing_is_a_no_op_on_both_paths() -> None:
-    from django_spec_mcp.subscriptions.publish_invalidations import publish_invalidations
-
     broker = InMemorySubscriptionBroker()
     publish_invalidations(broker, ())
     publish_invalidations(None, ("a://1",))
@@ -358,13 +354,6 @@ def test_a_selector_tool_refuses_invalidates() -> None:
 @pytest.mark.django_db(transaction=True)
 def test_the_wsgi_transport_hands_the_handler_a_broker() -> None:
     """The announcement is dead on WSGI unless the *transport* passes the broker."""
-    from asgiref.sync import async_to_sync
-    from django.test import RequestFactory
-
-    from django_spec_mcp.transport.streamable_http_view import (
-        StreamableHttpView,
-    )
-
     broker = InMemorySubscriptionBroker()
     server = _server(broker)
     queue = async_to_sync(broker.subscribe)(frozenset({topic_for_resource("invoices://")}))
@@ -400,11 +389,6 @@ def test_the_wsgi_transport_hands_the_handler_a_broker() -> None:
 @pytest.mark.django_db(transaction=True)
 def test_the_mounted_wsgi_urls_hand_the_handler_a_broker() -> None:
     """The same guarantee, reached the way a project actually mounts the server."""
-    import json as _json
-
-    from asgiref.sync import async_to_sync
-    from django.test import RequestFactory
-
     broker = InMemorySubscriptionBroker()
     server = _server(broker)
     server._config = build_mcp_config(allowed_origins=["*"], sessions_enabled=False)

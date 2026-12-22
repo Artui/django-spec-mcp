@@ -25,7 +25,7 @@ from django_spec_mcp.handlers.handle_resources_templates_list import (
     handle_resources_templates_list,
 )
 from django_spec_mcp.handlers.handle_tools_list import handle_tools_list
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from tests.utils import make_server
 
 UI_META: dict[str, Any] = {"example.com/panel": {"href": "panel://invoices"}}

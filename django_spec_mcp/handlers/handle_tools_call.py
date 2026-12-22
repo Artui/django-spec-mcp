@@ -3,25 +3,19 @@ from __future__ import annotations
 from functools import partial
 from typing import Any
 
-from django_spec_mcp._compat.tracing import span
+from django_spec_mcp._compat.span import span
 from django_spec_mcp.elicitation.types.resolved_input import ResolvedInput
-from django_spec_mcp.handlers.input_dispatch import (
-    refusal_result,
-)
-from django_spec_mcp.handlers.invalidation_dispatch import (
-    announce_invalidations,
-    render_uncut,
-)
-from django_spec_mcp.handlers.kernel_utils import (
-    KernelAdmission,
-    admit_kernel_tool_call,
-    resolve_tool_call,
-    tool_call_context,
-)
+from django_spec_mcp.handlers.admit_kernel_tool_call import admit_kernel_tool_call
+from django_spec_mcp.handlers.announce_invalidations import announce_invalidations
+from django_spec_mcp.handlers.maybe_create_task import maybe_create_task
+from django_spec_mcp.handlers.refusal_result import refusal_result
+from django_spec_mcp.handlers.render_uncut import render_uncut
 from django_spec_mcp.handlers.resolve_call_input import resolve_call_input
+from django_spec_mcp.handlers.resolve_tool_call import resolve_tool_call
 from django_spec_mcp.handlers.run_kernel_tool import run_kernel_tool
-from django_spec_mcp.handlers.task_dispatch import maybe_create_task
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.tool_call_context import tool_call_context
+from django_spec_mcp.handlers.types.kernel_admission import KernelAdmission
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import (
     apply_tool_server_arguments,
     consume_rate_limits,

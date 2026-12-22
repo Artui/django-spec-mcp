@@ -10,7 +10,7 @@ from django.utils.decorators import classonlymethod, method_decorator
 from django.views import View
 from django.views.decorators.cache import never_cache
 
-from django_spec_mcp.auth.types.auth_backend import MCPAuthBackend
+from django_spec_mcp.auth.types.mcp_auth_backend import MCPAuthBackend
 
 # The wording the MCP endpoint answers an ``Accept`` it cannot serve with. It is
 # restated here rather than imported from ``transport.utils`` because
@@ -42,7 +42,7 @@ class ProtectedResourceMetadataView(View):
     Open to everyone: PRM is a public discovery endpoint, so the view is
     CSRF-exempt and never redirected by ``LoginRequiredMiddleware``, and the MCP
     transport owns its own auth pipeline through
-    [`MCPAuthBackend`][django_spec_mcp.auth.types.auth_backend.MCPAuthBackend].
+    [`MCPAuthBackend`][django_spec_mcp.auth.types.mcp_auth_backend.MCPAuthBackend].
     The answer is always JSON, because the payload shape is RFC-defined, and an
     ``Accept`` header admitting no JSON is refused with a ``406``."""
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 
 
-class CacheScope(str, Enum):
+class CacheScope(str, Enum):  # noqa: UP042 - StrEnum changes what str() returns
     """How widely a cacheable result may be reused, per ``Cache-Control``.
 
     **Derived, never configured.** ``PUBLIC`` licenses any intermediary to

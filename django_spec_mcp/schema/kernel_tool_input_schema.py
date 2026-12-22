@@ -11,7 +11,7 @@ from django_service_specs import (
 )
 
 from django_spec_mcp.registry.types.kernel_tool_binding import KernelToolBinding
-from django_spec_mcp.schema.agent_conventions import PAGED_QUERY_PARAM_SCOPE
+from django_spec_mcp.schema.append_agent_conventions import PAGED_QUERY_PARAM_SCOPE
 from django_spec_mcp.schema.utils import end_sentence
 
 

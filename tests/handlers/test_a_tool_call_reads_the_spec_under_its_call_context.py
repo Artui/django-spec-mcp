@@ -19,7 +19,7 @@ from django_service_specs import (
 from django_spec_mcp import MCPServer, TaskPolicy
 from django_spec_mcp.handlers.handle_tools_call import handle_tools_call
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.tasks.in_memory_task_store import InMemoryTaskStore
 from tests.elicitation.conftest import DeleteRows
@@ -120,11 +120,8 @@ class _Rows(DeleteRows):
 
 
 class _TenantOnlyToACall(DataclassValidator):
-    """Declares a ``tenant`` field to a call of ``rows.delete``, and none to no call.
-
-    ``tenant`` is a registered seed's name, which ``server_owned_keys`` counts
-    the server's unless the Validator declares it a field: the call's
-    declaration does, so the field is the caller's to answer.
+    """Declares ``tenant``, a seed's name, as a field to a ``rows.delete`` call and no other.
+    Declared, it is the caller's to answer and not ``server_owned_keys``'.
     """
 
     def parameters(self, *, call_context: dict[str, Any] | None = None) -> Parameters:

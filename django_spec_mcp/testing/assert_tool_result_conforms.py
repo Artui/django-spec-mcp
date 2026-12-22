@@ -96,8 +96,8 @@ def assert_tool_result_conforms(tool: Mapping[str, Any], result: Mapping[str, An
     them ``"format": "date-time"`` is not checked and this still passes.
     """
     try:
-        from jsonschema import FormatChecker
-        from jsonschema.validators import Draft202012Validator, validator_for
+        from jsonschema import FormatChecker  # noqa: PLC0415 - the ``test`` extra
+        from jsonschema.validators import Draft202012Validator, validator_for  # noqa: PLC0415
     except ImportError as exc:
         raise ImportError(
             "assert_tool_result_conforms needs `jsonschema` to check a result "

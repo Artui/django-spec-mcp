@@ -7,6 +7,10 @@ from typing import Any
 import pytest
 from django.test import AsyncClient, Client, override_settings
 
+from django_spec_mcp.transport.types.request_metadata import RequestMetadata
+from tests.conformance.mcp import build_conformance_server
+from tests.testapp.urlconf_for import urlconf_for
+
 MODERN = "2026-07-28"
 LEGACY = "2025-11-25"
 
@@ -316,9 +320,6 @@ async def test_the_async_modern_path_matches_the_sync_one() -> None:
 @pytest.mark.django_db(transaction=True)
 async def test_a_modern_permission_denial_is_403_with_no_challenge_async() -> None:
     """The status survives the era change, and a denial naming no scope sends no challenge."""
-    from tests.conformance.mcp import build_conformance_server
-    from tests.testapp.urlconf_for import urlconf_for
-
     conf = urlconf_for(build_conformance_server(), is_async=True)
     with override_settings(ROOT_URLCONF=conf):
         response = await AsyncClient().post(
@@ -348,8 +349,6 @@ async def test_a_modern_permission_denial_is_403_with_no_challenge_async() -> No
 
 def test_a_broken_meta_reads_as_legacy() -> None:
     """A missing modern marker and a malformed one are indistinguishable here."""
-    from django_spec_mcp.transport.types.request_metadata import RequestMetadata
-
     assert RequestMetadata.from_params(None) is None
     assert RequestMetadata.from_params({"_meta": "not-a-mapping"}) is None
     assert RequestMetadata.from_params({"_meta": {}}) is None
@@ -365,8 +364,6 @@ def test_a_broken_meta_reads_as_legacy() -> None:
 
 def test_client_info_is_projected_as_far_as_it_goes() -> None:
     """Self-reported and unverified, so a half-filled one is not rejected."""
-    from django_spec_mcp.transport.types.request_metadata import RequestMetadata
-
     partial = RequestMetadata.from_params(
         {
             "_meta": {

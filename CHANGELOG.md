@@ -11,6 +11,21 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Changed
+
+- **One export per module, named for it.** Eighteen modules are renamed for what they export,
+  such as `auth.audience` to `auth.audience_matches`, and ten that held several exports are
+  split, such as `handlers.kernel_utils` and `transport.sse_response`. Every import path of
+  0.24.0 still works, since the old modules re-export the same names. Logger
+  names are unchanged. What moves is the place to patch in a test, which is the module that
+  now defines the function reading the name.
+
+### Removed
+
+- **Python 3.10.** `requires-python` is `>=3.11`; Python 3.10 reached its end of life in
+  October 2026. 0.24.0 is the last release that supports it, and pip keeps an install on 3.10
+  there. No supported Django version is dropped.
+
 ## [0.24.0] — 2026-12-22
 
 ### Changed

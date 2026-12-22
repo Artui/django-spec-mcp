@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
+from asgiref.sync import sync_to_async
 from django.db.models import Q
 from django_service_specs import (
     Affordance,
@@ -20,7 +21,7 @@ from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from tests.testapp.models import Invoice
 from tests.utils import make_server
 
-_POOL = "django_spec_mcp.handlers.offered_tools.seeded_pool"
+_POOL = "django_spec_mcp.handlers.answer_operation_conditions.seeded_pool"
 """Where a pass looks ``seeded_pool`` up, so a spy there sees every pool it builds."""
 
 _HOP = "django_spec_mcp.server.mcp_server.sync_to_async"
@@ -97,8 +98,6 @@ def _pool_spy(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
 def _hop_spy(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     """Record every function the server hands to the executor, still handing it."""
-    from asgiref.sync import sync_to_async
-
     hops: list[Any] = []
 
     def spy(func: Any, **kwargs: Any) -> Any:

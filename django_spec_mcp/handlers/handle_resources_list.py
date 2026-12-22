@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from django_spec_mcp.handlers.caller_context import caller_context
 from django_spec_mcp.handlers.is_binding_listable import is_binding_listable
-from django_spec_mcp.handlers.kernel_utils import caller_context
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.handlers.utils import catalog_cursor, catalog_page
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError
 from django_spec_mcp.protocol.types.resource import Resource

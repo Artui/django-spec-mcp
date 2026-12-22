@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import types
+import types as _t
 from typing import Any
 
 import pytest
@@ -10,9 +11,16 @@ from django.urls import path
 
 from django_spec_mcp import MCPServer, SubscriptionFilter
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
+from django_spec_mcp.handlers.build_capabilities import build_capabilities
+from django_spec_mcp.subscriptions.in_memory_subscription_broker import (
+    InMemorySubscriptionBroker,
+)
+from django_spec_mcp.transport.build_subscription_stream import _stream
 from django_spec_mcp.transport.in_memory_session_store import InMemorySessionStore
 from django_spec_mcp.types.subscription_id_meta_key import SUBSCRIPTION_ID_META_KEY
 from tests.subscriptions.kernel_urls import SERVER, thing_spec
+from tests.subscriptions.test_subscription_core import _server
+from tests.utils import call_context
 
 MODERN = "2026-07-28"
 LEGACY = "2025-11-25"
@@ -206,12 +214,6 @@ async def test_a_capped_server_refuses_a_further_subscription() -> None:
     with override_settings(
         SPEC_MCP={"MAX_CONCURRENT_SUBSCRIPTIONS": 0, "REQUIRE_TOOL_PERMISSIONS": False}
     ):
-        import types as _t
-
-        from django_spec_mcp.subscriptions.in_memory_subscription_broker import (
-            InMemorySubscriptionBroker,
-        )
-
         server = MCPServer(
             name="capped",
             auth_backend=AllowAnyBackend(),
@@ -231,11 +233,6 @@ async def test_a_capped_server_refuses_a_further_subscription() -> None:
 
 async def test_a_capped_stream_closes_itself_and_forces_resubscription() -> None:
     """Permissions are checked once, at open."""
-    from django_spec_mcp.subscriptions.in_memory_subscription_broker import (
-        InMemorySubscriptionBroker,
-    )
-    from django_spec_mcp.transport.subscription_stream import _stream
-
     frames = [
         f
         async for f in _stream(
@@ -276,9 +273,5 @@ async def test_the_capability_advertises_what_the_broker_makes_real() -> None:
 
 
 async def test_a_server_without_a_broker_advertises_no_subscription_support() -> None:
-    from django_spec_mcp.handlers.handle_initialize import build_capabilities
-    from tests.subscriptions.test_subscription_core import _server
-    from tests.utils import call_context
-
     caps = build_capabilities(call_context(_server()), modern=True)
     assert caps.resources == {}

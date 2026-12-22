@@ -4,14 +4,13 @@ from typing import Any
 
 from django_service_specs import DispatchError, ServiceNotFound, check_call, coerce_flat
 
+from django_spec_mcp.handlers.caller_context import caller_context
 from django_spec_mcp.handlers.judge_binding import judge_binding
-from django_spec_mcp.handlers.kernel_utils import (
-    caller_context,
-    principal_of,
-    unguarded_grant,
-)
+from django_spec_mcp.handlers.owned_by_caller import owned_by_caller
+from django_spec_mcp.handlers.principal_of import principal_of
 from django_spec_mcp.handlers.runs_on_kernel import runs_on_kernel
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
+from django_spec_mcp.handlers.unguarded_grant import unguarded_grant
 from django_spec_mcp.registry.types.kernel_resource_binding import KernelResourceBinding
 from django_spec_mcp.subscriptions.types.subscription_filter import SubscriptionFilter
 from django_spec_mcp.subscriptions.utils import (
@@ -93,8 +92,6 @@ def _kernel_read_admits(
 
 def _may_watch_task(task_id: str, context: MCPCallContext) -> bool:
     """Whether this caller may be told how ``task_id`` is progressing."""
-    from django_spec_mcp.handlers.tasks_utils import owned_by_caller
-
     store = context.tasks
     if store is None:
         return False

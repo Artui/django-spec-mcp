@@ -5,7 +5,10 @@ import json
 import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
 
+import django_spec_mcp.transport.redis_sse_replay_buffer as mod
 from django_spec_mcp.transport.redis_sse_replay_buffer import RedisSSEReplayBuffer
+
+pytestmark = pytest.mark.usefixtures("redis_poll_without_cancel")
 
 
 def _client() -> FakeAsyncRedis:
@@ -92,8 +95,6 @@ def test_invalid_max_events_rejected() -> None:
 
 async def test_import_error_when_redis_absent(monkeypatch) -> None:
     """The constructor surfaces a clear error when ``redis`` isn't installed."""
-    import django_spec_mcp.transport.redis_sse_replay_buffer as mod
-
     monkeypatch.setattr(mod, "AsyncRedis", None)
     with pytest.raises(ImportError, match="django-spec-mcp\\[redis\\]"):
         RedisSSEReplayBuffer(client=object())

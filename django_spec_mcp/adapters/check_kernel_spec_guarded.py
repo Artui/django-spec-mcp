@@ -5,7 +5,7 @@ import warnings
 from django.core.exceptions import ImproperlyConfigured
 from django_service_specs import SelectorSpec, ServiceSpec
 
-from django_spec_mcp.server.utils import UnguardedToolWarning
+from django_spec_mcp.types.unguarded_tool_warning import UnguardedToolWarning
 
 
 def check_kernel_spec_guarded(

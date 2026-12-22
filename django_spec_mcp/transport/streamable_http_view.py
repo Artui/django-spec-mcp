@@ -17,12 +17,12 @@ from django_service_specs import DEFAULT_POOL_SEEDS, PoolSeeds
 
 from django_spec_mcp._compat.reject_awaitable import reject_awaitable
 from django_spec_mcp.auth.principal_for_token import principal_for_token
-from django_spec_mcp.auth.types.auth_backend import MCPAuthBackend
+from django_spec_mcp.auth.types.mcp_auth_backend import MCPAuthBackend
 from django_spec_mcp.config.types.mcp_config import MCPConfig
 from django_spec_mcp.handlers.dispatch import dispatch
 from django_spec_mcp.handlers.types.caller_hooks import CallerHooks
-from django_spec_mcp.handlers.types.context import MCPCallContext
 from django_spec_mcp.handlers.types.exception_handler import ExceptionHandler
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from django_spec_mcp.observability.get_logger import get_logger
 from django_spec_mcp.protocol.types.implementation import Implementation
 from django_spec_mcp.protocol.types.json_rpc_error import JsonRpcError

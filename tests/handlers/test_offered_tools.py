@@ -23,10 +23,10 @@ from django_spec_mcp.config.build_mcp_config import build_mcp_config
 from django_spec_mcp.handlers.handle_tools_call import handle_tools_call
 from django_spec_mcp.handlers.handle_tools_call_async import handle_tools_call_async
 from django_spec_mcp.handlers.handle_tools_list import handle_tools_list
-from django_spec_mcp.handlers.types.context import MCPCallContext
+from django_spec_mcp.handlers.types.mcp_call_context import MCPCallContext
 from tests.utils import call_context, make_server, tool_error
 
-_POOL = "django_spec_mcp.handlers.offered_tools.seeded_pool"
+_POOL = "django_spec_mcp.handlers.answer_operation_conditions.seeded_pool"
 """Where the filter looks ``seeded_pool`` up, so a spy there sees every pool it builds."""
 
 _CLOSED = Affordance(code="books_closed", reason="The books are closed.", when=lambda: False)
