@@ -19,7 +19,7 @@ def test_reserved_pool_seeds_shape() -> None:
                 "shapes",
             }
         )
-        == RESERVED_POOL_SEEDS
+        == RESERVED_POOL_SEEDS - {"impersonator"}  # reserved from 0.50.0
     )
 
 

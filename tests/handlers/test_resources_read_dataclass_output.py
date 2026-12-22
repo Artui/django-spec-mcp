@@ -7,7 +7,9 @@ from typing import Any
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django_service_specs import (
+    CALL_SEEDS,
     DEFAULT_POOL_SEEDS,
+    RESERVED_POOL_SEEDS,
     DataclassPresenter,
     Parameter,
     Parameters,
@@ -270,8 +272,7 @@ def test_a_variable_named_view_is_refused_as_the_call_s_own(reads: Parameters) -
         )
     assert str(raised.value) == (
         "Resource 'bad': uri_template variable name(s) ['view'] collide with reserved "
-        "transport keys ['call_context', 'collection', 'data', 'instance', 'progress', "
-        "'queryset', 'request', 'result', 'shapes', 'user', 'view']. Rename them."
+        f"transport keys {sorted(RESERVED_POOL_SEEDS | CALL_SEEDS)}. Rename them."
     )
 
 
