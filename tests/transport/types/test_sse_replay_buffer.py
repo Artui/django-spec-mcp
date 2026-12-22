@@ -13,11 +13,7 @@ from django_spec_mcp.transport.types.sse_replay_buffer import SSEReplayBuffer
 
 @pytest.fixture(params=["in-memory", "redis"])
 async def buffer(request: pytest.FixtureRequest) -> AsyncIterator[SSEReplayBuffer]:
-    """Each implementation, the Redis one on a ``fakeredis`` server of its own.
-
-    A server per test, because before fakeredis 2.21 a bare client shares one
-    process-wide server and keys would leak between tests.
-    """
+    """A ``FakeServer`` each: before fakeredis 2.21 clients shared one and keys leaked."""
     if request.param == "in-memory":
         yield InMemorySSEReplayBuffer()
         return

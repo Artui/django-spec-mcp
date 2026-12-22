@@ -1,11 +1,3 @@
-"""Mutation-shaped callables. Each is registered as a service tool.
-
-Services are pure Python functions — they don't know anything about
-MCP. Each is called with the keywords it declares: the validated arguments
-spread by name, the target row as ``instance``. The return value is rendered
-through the spec's ``presenter``.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -20,10 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 class InvoiceAlreadySent(Exception):
-    """A project's own exception, which knows nothing of MCP or of the kernel.
-
-    ``invoices/mcp.py`` maps it to the answer a model gets, through ``exception_map=``.
-    """
+    """A project's own exception; ``exception_map=`` turns it into the model's answer."""
 
 
 def create_invoice(*, number: str, amount_cents: int) -> Invoice:
@@ -32,15 +21,7 @@ def create_invoice(*, number: str, amount_cents: int) -> Invoice:
 
 
 def mark_invoice_sent(*, pk: int) -> Invoice:
-    """Flip the ``sent`` flag on an existing invoice.
-
-    Raises ``ServiceError`` when the invoice doesn't exist or is already sent —
-    both are semantic errors, not input-shape errors. The MCP boundary answers
-    it as an ``isError`` tool result, not a JSON-RPC error: its text is the JSON
-    object ``{"error": {"type": "service_error", "message": ...}}``, which the
-    model reads and can act on (``tests/test_examples_smoke.py`` holds the
-    second-call answer).
-    """
+    """``ServiceError`` is answered as an ``isError`` tool result the model can act on."""
     try:
         invoice: Invoice = Invoice.objects.get(pk=pk)
     except Invoice.DoesNotExist as exc:
@@ -53,13 +34,7 @@ def mark_invoice_sent(*, pk: int) -> Invoice:
 
 
 def set_invoice_amount(*, instance: Invoice, amount_cents: int) -> Invoice:
-    """Set an invoice's amount. ``instance`` is the row ``invoice_by_number`` found.
-
-    Idempotent: the same call twice leaves the invoice as one call did, which
-    the spec declares with ``idempotent=True`` and the tool lists as
-    ``idempotentHint``. A sent invoice's amount is fixed: ``InvoiceAlreadySent`` is
-    answered as the server's ``exception_map=`` says.
-    """
+    """A sent invoice's amount is fixed; ``exception_map=`` answers the refusal."""
     if instance.sent:
         raise InvoiceAlreadySent(f"Invoice {instance.number} is already sent")
     instance.amount_cents = amount_cents
@@ -68,11 +43,7 @@ def set_invoice_amount(*, instance: Invoice, amount_cents: int) -> Invoice:
 
 
 def write_off_invoice(*, number: str, reason: str = "") -> None:
-    """Delete an invoice, logging why. ``reason`` is asked of a caller over MCP alone.
-
-    ``WriteOffValidator`` declares it to that transport, so a call through any other
-    leaves it out and this default stands.
-    """
+    """``reason`` is asked of MCP callers alone, so elsewhere the default stands."""
     deleted, _ = Invoice.objects.filter(number=number).delete()
     if not deleted:
         raise ServiceError(f"Invoice {number} not found")
@@ -85,15 +56,7 @@ def void_invoice(*, instance: Invoice) -> None:
 
 
 def apply_credit(*, instance: Invoice, credit_cents: int) -> Invoice | None:
-    """Take ``credit_cents`` off an invoice; ``None`` when the credit settles it.
-
-    ``instance`` is the row ``invoice_by_number`` found. There is no
-    Validator: ``credit_cents`` is one of the spec's ``reads``, so it is the
-    tool's own argument, listed in its ``inputSchema`` and required because
-    the read says so. A credit covering the whole amount
-    deletes the invoice and presents nothing, which the spec declares with
-    ``allow_none=True``.
-    """
+    """A credit covering the whole amount deletes the invoice and returns ``None``."""
     if credit_cents <= 0:
         raise ServiceValidationError({"credit_cents": ["A credit must be positive."]})
     if credit_cents >= instance.amount_cents:

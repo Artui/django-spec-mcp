@@ -49,10 +49,7 @@ def executor(store: InMemoryTaskStore) -> RecordingExecutor:
 
 @pytest.fixture
 def server(store: InMemoryTaskStore, executor: RecordingExecutor) -> MCPServer:
-    """A task-running server with no tool: a task created by name, or run when it
-    names no live tool, asks nothing of a spec. A test that needs tools asks for
-    ``policy_server`` instead.
-    """
+    """No tool, so no spec is asked anything; ``policy_server`` has tools."""
     return MCPServer(
         name="tasks-kernel",
         auth_backend=AllowAnyBackend(),

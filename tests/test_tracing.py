@@ -45,13 +45,7 @@ from tests.utils import make_server, plain_context
 
 @pytest.fixture
 def exporter() -> InMemorySpanExporter:
-    """Install an in-memory span exporter for the duration of one test.
-
-    The OTel API only sets a real :class:`TracerProvider` once per process —
-    if a previous test installed one, ``set_tracer_provider`` is a no-op.
-    We work around that by clearing the exporter rather than re-installing
-    the provider when one is already present.
-    """
+    """A provider is set once per process, so an existing one is reused."""
     exporter = InMemorySpanExporter()
     provider = trace.get_tracer_provider()
     if not isinstance(provider, TracerProvider):

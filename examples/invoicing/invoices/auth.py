@@ -1,16 +1,3 @@
-"""A demo bearer backend: two hard-coded tokens, for this example only.
-
-The shape is the one ``docs/auth.md`` walks through (``Writing your own
-backend``): read the bearer token, answer ``None`` for one that does not
-verify, publish the RFC 9728 metadata document, and build the challenge with
-``bearer_challenge``. What a real backend does in ``authenticate`` instead of
-the dictionary lookup is verify the token its authorization server issued (a
-JWKS check, an introspection call), resolve its user, and refuse a token issued
-for another resource with ``audience_matches``.
-
-DO NOT deploy this. Anyone who reads this file holds both tokens.
-"""
-
 from __future__ import annotations
 
 from django.contrib.auth.models import AnonymousUser
@@ -37,22 +24,19 @@ DEMO_TOKENS: dict[str, tuple[str, ...]] = {
 
 
 class DemoTokenBackend:
-    """Authenticates the two demo tokens and nothing else."""
+    """Authenticates the two demo tokens and nothing else; never deploy it."""
 
     def authenticate(self, request: HttpRequest) -> TokenInfo | None:
         scheme, _, raw = request.headers.get("Authorization", "").partition(" ")
         if scheme.lower() != "bearer" or raw not in DEMO_TOKENS:
-            # ``None`` is the 401, carrying the challenge below.
             return None
-        # No user is resolved: the demo has none, and every spec here is
-        # ``Unrestricted()``, so only the scopes decide anything.
+        # No user is resolved: every spec is ``Unrestricted()``, so only scopes decide.
         return TokenInfo(
             user=AnonymousUser(), scopes=DEMO_TOKENS[raw], audience=RESOURCE_URL, raw=raw
         )
 
     def protected_resource_metadata(self) -> ProtectedResourceMetadata:
-        # No authorization server issues these tokens, so none is named. A
-        # real backend names the one whose tokens it verifies.
+        # No authorization server issues these tokens, so none is named.
         return ProtectedResourceMetadata(
             resource=RESOURCE_URL,
             authorization_servers=[],
@@ -62,8 +46,7 @@ class DemoTokenBackend:
     def www_authenticate_challenge(
         self, *, scopes: list[str] | None = None, error: str | None = None
     ) -> str:
-        # The server mounts the metadata view under its own URL, so the
-        # pointer a client follows is derived from it.
+        # The server mounts the metadata view under its own URL.
         return bearer_challenge(
             resource_metadata_url=f"{RESOURCE_URL}.well-known/oauth-protected-resource",
             scopes=scopes,

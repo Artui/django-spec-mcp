@@ -120,11 +120,8 @@ class _Rows(DeleteRows):
 
 
 class _TenantOnlyToACall(DataclassValidator):
-    """Declares a ``tenant`` field to a call of ``rows.delete``, and none to no call.
-
-    ``tenant`` is a registered seed's name, which ``server_owned_keys`` counts
-    the server's unless the Validator declares it a field: the call's
-    declaration does, so the field is the caller's to answer.
+    """Declares ``tenant``, a seed's name, as a field to a ``rows.delete`` call and no other.
+    Declared, it is the caller's to answer and not ``server_owned_keys``'.
     """
 
     def parameters(self, *, call_context: dict[str, Any] | None = None) -> Parameters:

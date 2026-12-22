@@ -1,29 +1,3 @@
-"""Drive this server with a real Pydantic-AI ``MCPToolset``, over a real socket.
-
-The claim this settles is the one nothing in ``tests/`` can: our elicitation
-surface is the result-carried form, where the question rides in a ``tools/call``
-result and the client retries the original call. Every test in this repo asserts
-that shape against our own reading of the spec. Only a foreign client proves
-another implementation reads it the same way.
-
-It is a *pairing* test rather than a version check. The client's MCP SDK decides
-which protocol era it speaks, and this server answers both, so the script works
-out which era it got and asserts the behaviour documented for that era:
-
-- **modern SDK** — the call is answered with ``resultType: "input_required"``,
-  the client's elicitation handler is invoked, the retry lands, and the tool
-  returns the value the answer unlocked.
-- **legacy SDK** — no era carries the question, so the call degrades to an
-  ordinary error result naming what is missing, and the handler is never called.
-
-Run it against whatever is installed:
-
-    uv run --prerelease=allow python scripts/interop_pydantic_ai.py
-
-Nothing here is imported by the package or the test suite; it is a standalone
-probe, run on a schedule by ``.github/workflows/upstream-drift.yml``.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -37,6 +11,7 @@ from wsgiref.simple_server import WSGIServer, make_server
 
 import django
 from django.conf import settings
+from django.core.wsgi import get_wsgi_application
 from django.urls import path
 
 TOOL: str = "rows.delete"
@@ -58,9 +33,7 @@ def configure() -> None:
         CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
         USE_TZ=True,
         DEFAULT_AUTO_FIELD="django.db.models.BigAutoField",
-        # Deliberately not widened. A non-browser client sends no Origin, so the
-        # shipped default has to be enough -- if it ever stops being, the docs
-        # are wrong and this is where we should find out.
+        # Not widened: a non-browser client sends no Origin, so the default must do.
         SPEC_MCP={},
     )
     django.setup()
@@ -89,8 +62,7 @@ class DeleteInput:
 
 
 def delete_rows(*, count: int, confirmed: bool) -> dict[str, Any]:
-    """Cheap below the threshold, and something you would want to be asked about
-    above it -- the whole reason the elicitation exchange exists."""
+    """Asks for confirmation above the threshold, the exchange this probes."""
     if count > CONFIRM_ABOVE and not confirmed:
         raise AdditionalInputRequired(
             f"{count} rows match. Confirm to proceed.",
@@ -124,8 +96,6 @@ urlpatterns = [path("mcp/", build_server().urls)]
 
 def serve() -> tuple[WSGIServer, str]:
     """Start the endpoint on a free port, in a daemon thread."""
-    from django.core.wsgi import get_wsgi_application
-
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -135,21 +105,16 @@ def serve() -> tuple[WSGIServer, str]:
 
 
 def client_speaks_modern() -> bool:
-    """Whether the installed MCP SDK knows the era that carries the question.
-
-    The stateless revision moved the types into their own distribution, so its
-    presence is the marker -- and a marker beats a version comparison, which
-    would need updating for every SDK release that changes nothing.
-    """
+    """``mcp_types`` ships only with the stateless era, so it marks it better than a version."""
     try:
-        from mcp_types.version import MODERN_PROTOCOL_VERSIONS
+        from mcp_types.version import MODERN_PROTOCOL_VERSIONS  # noqa: PLC0415 - legacy lacks it
     except ImportError:
         return False
     return bool(MODERN_PROTOCOL_VERSIONS)
 
 
 async def probe(url: str) -> None:
-    from pydantic_ai.mcp import MCPToolset
+    from pydantic_ai.mcp import MCPToolset  # noqa: PLC0415 - not a dependency here
 
     asked: list[str] = []
 
@@ -163,11 +128,7 @@ async def probe(url: str) -> None:
         return {"confirmed": True}
 
     with warnings.catch_warnings():
-        # Pydantic-AI warns that the handler "will never be called" on a modern
-        # session, on the reasoning that the server has no connection to issue a
-        # request over. True of the mechanism it was written for; this one needs
-        # no connection, because the question arrives inside a result. Asserting
-        # that below is precisely the point, so the warning cannot be fatal here.
+        # Its "handler will never be called" warning is false here: a result asks.
         warnings.simplefilter("ignore", UserWarning)
         toolset = MCPToolset(url, elicitation_handler=elicitation_handler)
         async with toolset:
@@ -200,8 +161,8 @@ async def probe(url: str) -> None:
 def main() -> int:
     httpd, url = serve()
     try:
-        import fastmcp
-        import pydantic_ai
+        import fastmcp  # noqa: PLC0415 - not a dependency here
+        import pydantic_ai  # noqa: PLC0415 - not a dependency here
 
         era = "modern" if client_speaks_modern() else "legacy"
         print(f"pydantic-ai {pydantic_ai.__version__}, fastmcp {fastmcp.__version__}, {era} era")

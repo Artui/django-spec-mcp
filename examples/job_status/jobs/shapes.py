@@ -1,5 +1,3 @@
-"""The dataclass every job surface in this example presents a row through."""
-
 from __future__ import annotations
 
 import datetime as dt

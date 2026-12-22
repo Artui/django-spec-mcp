@@ -1,9 +1,3 @@
-"""The dataclasses ``invoices/mcp.py`` presents results through.
-
-A ``DataclassPresenter`` reads each declared field off a model row by
-attribute, so it knows nothing about MCP.
-"""
-
 from __future__ import annotations
 
 import datetime as dt
