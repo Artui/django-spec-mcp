@@ -50,6 +50,9 @@ carries; releases up to 0.54.0 are in
   completer named `request`, `user` or `impersonator` raises `ImproperlyConfigured`, since
   what a client sends under that name never arrives. `impersonator` is new among them. A
   render or completer that names one to receive it is unaffected.
+- **A prompt or a view refuses at registration a permission check with an extra keyword named
+  for what the kernel passes by position**: `principal` or `spec`, `target` on
+  `has_object_permission`, `scope` on `has_scope_permission`. Rename the keyword.
 - **One export per module, named for it.** Eighteen modules are renamed for what they export,
   such as `auth.audience` to `auth.audience_matches`, and ten that held several exports are
   split, such as `handlers.kernel_utils` and `transport.sse_response`. Every import path of

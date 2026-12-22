@@ -285,7 +285,13 @@ def _kernel_admits(check: PermissionCheck, principal: Any) -> bool:
         (AnyOf(NoImpersonator()), True, False),
         (NoneOf(NoImpersonator()), False, True),
     ],
-    ids=["wrapper-names-it", "only-the-wrapped-names-it", "all-of", "any-of", "none-of"],
+    ids=[
+        "wrapper-names-it",
+        "only-the-wrapped-names-it",
+        "all-of",
+        "any-of",
+        "none-of",
+    ],
 )
 def test_a_prompt_or_view_answers_a_check_as_the_kernel_does(
     call: Any, check: PermissionCheck, plain: bool, impersonated: bool, settings: Any

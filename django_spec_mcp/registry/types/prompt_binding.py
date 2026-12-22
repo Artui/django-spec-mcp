@@ -56,8 +56,8 @@ class PromptBinding:
 
     A completer is dispatched through ``resolve_callable_kwargs`` against a
     pool of ``value`` (the text typed so far), ``arguments`` (siblings the
-    client has already resolved, also spread by name), ``request`` and
-    ``user``. It returns an iterable of suggestions — a list, a generator or a
+    client has already resolved, also spread by name), ``request``, ``user``
+    and ``impersonator``. It returns an iterable of suggestions — a list, a generator or a
     queryset — which the handler slices to the spec's cap rather than
     draining."""
 
