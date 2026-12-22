@@ -37,7 +37,10 @@ classifiers = [
 dependencies = [
     "django>=4.2",
     # The kernel this package serves, and the one it imports its own names from.
-    # 0.48.0 is the floor: from it ``check_sources``, which every tool and resource
+    # 0.50.0 is the floor: from it ``Impersonating`` and ``resolve_impersonating``, which a
+    # token naming two people is read with, are there, so below it the server does not
+    # import, and a spec parameter may not be named ``impersonator``. From 0.48.0
+    # ``check_sources``, which every tool and resource
     # registration asks, is there, so below it the server does not import. From 0.45.0
     # ``RAW_VALUES_ARGUMENT`` and ``split_raw_values`` are
     # there, so below it the server does not import. From it too a ``HIDDEN`` field in a

@@ -37,6 +37,9 @@ carries; releases up to 0.54.0 are in
 
 ### Changed
 
+- **The kernel floor is `django-service-specs>=0.50.0`**, up from 0.48.0, for `Impersonating`.
+  The kernel hands the actor to a spec as `impersonator`, so it refuses a spec whose own
+  parameter has that name.
 - **`impersonator` is the server's name on a prompt and a completion**, as `user` and `request`
   are: an argument a client sends under it no longer reaches the callable.
 - **One export per module, named for it.** Eighteen modules are renamed for what they export,
