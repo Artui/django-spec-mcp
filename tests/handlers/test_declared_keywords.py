@@ -58,6 +58,22 @@ class _Decorated:
     def gathers_places(*args: Any, tool: str) -> None: ...
 
 
+class _DecoratorClass:
+    def __init__(self, fn: Any) -> None:
+        functools.update_wrapper(self, fn)
+
+    def __call__(self, *args: Any, **kwargs: Any) -> None: ...
+
+
+class _DecoratorClassTakingOne(_DecoratorClass):
+    def __call__(self, exc: Exception) -> None: ...
+
+
+class _DecoratedDecoratorClass(_DecoratorClass):
+    @_forwarding
+    def __call__(self, exc: Exception, **kwargs: Any) -> None: ...
+
+
 def _wraps_itself(exc: Exception, *, tool: str, **kwargs: Any) -> None: ...
 
 
@@ -88,6 +104,15 @@ BOTH = {"tool", "arguments"}
         pytest.param(_Decorated(), BOTH, id="an-instance-behind-a-wrapper"),
         pytest.param(_Decorated().first_is_tool, {"arguments"}, id="a-method-behind-a-wrapper"),
         pytest.param(_Decorated().gathers_places, {"tool"}, id="a-method-that-gathers-places"),
+        pytest.param(_DecoratorClass(_names_both), BOTH, id="a-decorator-class"),
+        pytest.param(_DecoratorClassTakingOne(_names_both), set(), id="a-decorator-class-of-one"),
+        pytest.param(_DecoratedDecoratorClass(_names_both), BOTH, id="a-decorated-decorator-class"),
+        pytest.param(
+            _DecoratorClass(_Decorated().first_is_tool),
+            {"arguments"},
+            id="a-decorator-class-over-a-method",
+        ),
+        pytest.param(_forwarding(_DecoratorClass(_names_both)), BOTH, id="over-a-decorator-class"),
         pytest.param(functools.partial(_names_both), BOTH, id="a-partial"),
         pytest.param(_wraps_itself, {"tool"}, id="a-cycle"),
         pytest.param(_bad_signature, set(), id="a-signature-that-is-none"),

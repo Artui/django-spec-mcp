@@ -9,17 +9,21 @@ from typing import Any
 
 def declared_keywords(fn: Callable[..., Any]) -> frozenset[str]:
     """The keywords a call of ``fn`` reaches beside its first argument, by the kernel's rule."""
-    asked: Any = fn
-    if not (inspect.isroutine(fn) or isinstance(fn, partial | type)):
-        asked = fn.__call__
-    function = getattr(asked, "__func__", None)
-    layer: Any = function if isinstance(function, FunctionType) else asked
-    filled = 1 if layer is asked else 2
     named: set[str] = set()
     taken: set[str] = set()
     walked: list[Any] = []
-    while layer is not None and not any(layer is seen for seen in walked):
+    pending: list[tuple[Any, int]] = [(fn, 1)]
+    while pending:
+        layer, filled = pending.pop()
+        if layer is None or any(layer is seen for seen in walked):
+            continue
         walked.append(layer)
+        if not (inspect.isroutine(layer) or isinstance(layer, partial | type)):
+            pending.append((getattr(layer, "__wrapped__", None), filled))
+            layer = layer.__call__
+        function = getattr(layer, "__func__", None)
+        if isinstance(function, FunctionType):
+            layer, filled = function, filled + 1
         try:
             parameters = inspect.signature(layer, follow_wrapped=False).parameters.values()
         except (ValueError, TypeError):
@@ -29,7 +33,7 @@ def declared_keywords(fn: Callable[..., Any]) -> frozenset[str]:
         named.update(parameter.name for parameter in parameters if parameter.kind in _BY_NAME)
         if not any(parameter.kind is inspect.Parameter.VAR_KEYWORD for parameter in parameters):
             break
-        layer = getattr(layer, "__wrapped__", None)
+        pending.append((getattr(layer, "__wrapped__", None), filled))
     return frozenset(named - taken)
 
 
