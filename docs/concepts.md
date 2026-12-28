@@ -2830,6 +2830,11 @@ server.register_tool(
 )
 ```
 
+The listing carries the URI twice, as `_meta.ui.resourceUri` and under the flat
+`_meta["ui/resourceUri"]` key. The extension deprecates the flat key, but its
+reference SDK still writes both. A `"ui/resourceUri"` entry you pass in `meta=`
+replaces the one the link writes.
+
 The render payload is the `structuredContent` the tool **already emits** — no
 second serialisation path — and a `tools/call` the view makes comes back
 through the ordinary endpoint, inheriting your auth backend, the spec's

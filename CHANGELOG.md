@@ -11,6 +11,14 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Added
+
+- **A tool's view link is also listed under the flat `ui/resourceUri` key.** A tool registered
+  with `ui=` now carries the same URI as `_meta.ui.resourceUri` and as
+  `_meta["ui/resourceUri"]` on `tools/list`. The MCP Apps extension deprecates the flat key,
+  and its reference SDK still writes both. An entry of that name in `meta=` replaces the one
+  the link writes, and a tool with no `ui=` gets neither.
+
 ## [0.25.0] — 2026-12-22
 
 ### Added

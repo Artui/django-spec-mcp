@@ -18,6 +18,9 @@ class UIToolMeta:
     [`register_tool`][django_spec_mcp.server.mcp_server.MCPServer.register_tool]
     refuses a link when it is switched off.
 
+    ``register_tool`` also writes the URI under the flat ``ui/resourceUri`` key,
+    which the extension deprecates. An entry of that name in ``meta=`` wins.
+
     Attributes:
         resource_uri: The ``ui://`` URI of a view registered on this same
             server with ``register_ui_resource``. Concrete, never a template —
