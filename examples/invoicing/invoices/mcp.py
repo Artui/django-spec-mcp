@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import csv
 import io
+from collections.abc import Mapping
+from typing import Any
 
 from django_service_specs import (
     DEFAULT_POOL_SEEDS,
@@ -91,8 +93,12 @@ class VoidRule(PermissionCheck):
         return not target.sent or call_context.get("sees_amounts", False)
 
 
-def _invoice_already_sent(exc: Exception) -> ToolResult:
-    return build_error_tool_result(str(exc), error_type="invoice_already_sent")
+def _invoice_already_sent(exc: Exception, *, arguments: Mapping[str, Any]) -> ToolResult:
+    """``arguments`` is named, so the handler is given what the caller sent."""
+    asked = arguments.get("amount_cents")
+    return build_error_tool_result(
+        f"{exc}, so its amount was not set to {asked}", error_type="invoice_already_sent"
+    )
 
 
 # ----- What each caller may know of, and read ----------------------------------

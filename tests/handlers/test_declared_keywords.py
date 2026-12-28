@@ -40,10 +40,34 @@ class _Handler:
     def __call__(self, exc: Exception, tool: str) -> None: ...
 
 
-class _Unreadable:
-    __signature__ = "not a signature"
+def _forwarding(fn: Any) -> Any:
+    @functools.wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        return fn(*args, **kwargs)
 
-    def __call__(self, exc: Exception) -> None: ...
+    return wrapper
+
+
+class _Decorated:
+    @_forwarding
+    def __call__(self, exc: Exception, *, tool: str, arguments: Any) -> None: ...
+
+    @_forwarding
+    def first_is_tool(self, tool: Exception, arguments: Any = None) -> None: ...
+
+    def gathers_places(*args: Any, tool: str) -> None: ...
+
+
+def _wraps_itself(exc: Exception, *, tool: str, **kwargs: Any) -> None: ...
+
+
+_wraps_itself.__wrapped__ = _wraps_itself  # ty: ignore[unresolved-attribute]
+
+
+def _bad_signature(exc: Exception, tool: str) -> None: ...
+
+
+_bad_signature.__signature__ = "none"  # ty: ignore[unresolved-attribute]
 
 
 BOTH = {"tool", "arguments"}
@@ -61,7 +85,14 @@ BOTH = {"tool", "arguments"}
         pytest.param(_forwards_first_is_tool, {"arguments"}, id="the-first-behind-a-wrapper"),
         pytest.param(_by_place_only, set(), id="positional-only"),
         pytest.param(_Handler(), {"tool"}, id="an-instance"),
-        pytest.param(_Unreadable(), set(), id="no-signature"),
+        pytest.param(_Decorated(), BOTH, id="an-instance-behind-a-wrapper"),
+        pytest.param(_Decorated().first_is_tool, {"arguments"}, id="a-method-behind-a-wrapper"),
+        pytest.param(_Decorated().gathers_places, {"tool"}, id="a-method-that-gathers-places"),
+        pytest.param(functools.partial(_names_both), BOTH, id="a-partial"),
+        pytest.param(_wraps_itself, {"tool"}, id="a-cycle"),
+        pytest.param(_bad_signature, set(), id="a-signature-that-is-none"),
+        pytest.param(dict.fromkeys, set(), id="a-builtin"),
+        pytest.param(vars, set(), id="a-builtin-with-no-signature"),
     ],
 )
 def test_a_keyword_is_declared_where_a_call_would_reach_it(fn: Any, named: set[str]) -> None:

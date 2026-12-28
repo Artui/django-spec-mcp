@@ -75,15 +75,16 @@ class _World:
             name=TOOL,
             description="d",
             server_arguments=server_arguments,
-            task_policy=TaskPolicy.REQUIRED,
+            task_policy=TaskPolicy.OPTIONAL,
         )
 
     def _gone(self, exc: Exception, *, tool: str, arguments: Mapping[str, Any]) -> ToolResult:
         self.told.append((tool, dict(arguments)))
         return build_error_tool_result(str(exc), error_type="gone")
 
-    def context(self) -> Any:
-        capabilities = {**context(self.server).client_capabilities, "elicitation": {}}
+    def context(self, *, declares: bool = True) -> Any:
+        declared = context(self.server, declares=declares).client_capabilities
+        capabilities = {**declared, "elicitation": {}}
         return replace(context(self.server), client_capabilities=capabilities)
 
     def queue(self, sent: dict[str, Any]) -> str:
@@ -138,4 +139,24 @@ def test_an_answer_that_resumes_the_task_is_one_of_its_arguments(server_argument
     answer = {key: {"action": "accept", "content": {"account": "a-1"}}}
     assert handle_tasks_update({"taskId": task_id, "inputResponses": answer}, world.context()) == {}
     world.server.run_task(task_id)
+    assert world.told == [(TOOL, {"draw": 3, "account": "a-1"})]
+
+
+@pytest.mark.parametrize("server_arguments", [BOUND, None], ids=["bound", "unbound"])
+def test_an_answer_that_makes_the_call_a_task_is_one_of_its_arguments(
+    server_arguments: Any,
+) -> None:
+    """Asked inline, answered by a request that declares the tasks extension."""
+    world = _World(_asks_then_raises, server_arguments)
+    params: dict[str, Any] = {"name": TOOL, "arguments": {"draw": 3}}
+    asked: Any = handle_tools_call(params, world.context(declares=False))
+    (key,) = asked["inputRequests"]
+    again = {
+        **params,
+        "requestState": asked["requestState"],
+        "inputResponses": {key: {"action": "accept", "content": {"account": "a-1"}}},
+    }
+    out: Any = handle_tools_call(again, world.context())
+    assert out["resultType"] == "task", out
+    world.server.run_task(out["taskId"])
     assert world.told == [(TOOL, {"draw": 3, "account": "a-1"})]

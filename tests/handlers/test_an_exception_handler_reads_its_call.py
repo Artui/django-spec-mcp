@@ -155,6 +155,35 @@ async def test_the_arguments_are_read_only(route: str) -> None:
         arguments["draw"] = 4
 
 
+def _logged(fn: Any) -> Any:
+    @functools.wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        return fn(*args, **kwargs)
+
+    return wrapper
+
+
+class _DecoratedTold(_Told):
+    __call__ = _logged(_Told.__call__)
+
+
+@pytest.mark.filterwarnings("ignore::django_spec_mcp.server.utils.UnboundedListWarning")
+@pytest.mark.parametrize("route", ROUTES)
+async def test_an_instance_whose_call_is_decorated_is_handed_both(route: str) -> None:
+    told = _DecoratedTold()
+    await _call(route, _server(told, selector=_raises), {"draw": 3})
+    assert told.calls == [(TOOL, {"draw": 3})]
+
+
+@pytest.mark.filterwarnings("ignore::django_spec_mcp.server.utils.UnboundedListWarning")
+def test_the_arguments_are_a_copy_of_the_in_process_caller_s() -> None:
+    told = _Told()
+    sent = {"draw": 3}
+    _server(told, selector=_raises).call_tool(TOOL, sent, user=None)
+    sent.clear()
+    assert told.calls == [(TOOL, {"draw": 3})]
+
+
 def _one_argument(exc: Exception) -> ToolResult:
     return build_error_tool_result(str(exc), error_type="one")
 

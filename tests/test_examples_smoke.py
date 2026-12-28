@@ -244,7 +244,7 @@ def test_invoicing_demonstrates_lookup_empty_result_idempotency_and_seeds() -> N
     assert already_sent["isError"] is True
     assert json.loads(already_sent["content"][0]["text"])["error"] == {
         "type": "invoice_already_sent",
-        "message": "Invoice INV-B is already sent",
+        "message": "Invoice INV-B is already sent, so its amount was not set to 250",
     }
     no_number = replies["no_number"]
     assert no_number["isError"] is True

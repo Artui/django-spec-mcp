@@ -170,10 +170,10 @@ class TenantBackend(BearerBackend):
         return info
 ```
 
-On the sync view the variable stays set after the request: the worker thread serves the
-next one in the same context. A backend that sets it only when a token verifies leaves the
+On the sync view under WSGI the variable stays set after the request: the worker thread
+serves the next one in the same context. A backend that sets it only when a token verifies leaves the
 last caller's tenant to a request whose token does not, and to whatever else that thread
-runs.
+runs. A task's worker never calls `authenticate()`, so the variable is not set there.
 
 Data about the caller that a check, a filter set or a Validator reads belongs in
 [`call_context_base=`](concepts.md#call-context-base) instead. It is asked once per request
