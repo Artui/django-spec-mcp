@@ -25,6 +25,11 @@ carries; releases up to 0.54.0 are in
   `server_arguments`. `DjangoCacheTaskStore` stores it. A `TaskStore` of your own that writes
   the record field by field should add it: until it does, and for a task queued before the
   upgrade, a handler's `arguments` leaves out every name the tool binds.
+- **A tool's view link is also listed under the flat `ui/resourceUri` key.** A tool registered
+  with `ui=` now carries the same URI as `_meta.ui.resourceUri` and as
+  `_meta["ui/resourceUri"]` on `tools/list`. The MCP Apps extension deprecates the flat key,
+  and its reference SDK still writes both. An entry of that name in `meta=` replaces the one
+  the link writes, and a tool with no `ui=` gets neither.
 
 ### Documentation
 
