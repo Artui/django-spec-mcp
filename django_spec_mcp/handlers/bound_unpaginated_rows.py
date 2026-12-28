@@ -34,6 +34,7 @@ def bound_unpaginated_rows(
     page: KernelPageRequest | None,
     config: MCPConfig,
     *,
+    sent: Mapping[str, Any],
     exception_map: Mapping[type[Exception], ExceptionHandler],
     span: Any = None,
 ) -> DispatchResult | ToolResult:
@@ -51,7 +52,9 @@ def bound_unpaginated_rows(
         handler = exception_handler_for(exc, exception_map)
         if handler is None:
             raise
-        return answer_mapped_exception(handler, exc, config=config, span=span)
+        return answer_mapped_exception(
+            handler, exc, tool=binding.name, arguments=sent, config=config, span=span
+        )
     if over_the_ceiling:
         return _over_row_ceiling(binding, max_rows)
     return replace(result, value=window)

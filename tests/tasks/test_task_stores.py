@@ -227,6 +227,7 @@ def _distinct_record() -> TaskRecord:
         total=100.0,
         can_elicit=True,
         input_round=3,
+        sent_arguments={"b": 2},
     )
 
 

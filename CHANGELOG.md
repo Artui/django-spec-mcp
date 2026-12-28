@@ -11,6 +11,27 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+### Added
+
+- **An `exception_map=` handler can read which tool failed and what it was sent.** A handler
+  that names `tool` is handed the tool's name, and one that names `arguments` the arguments as
+  the caller sent them, in a read-only mapping, on every route and in a task's worker. A value
+  the server binds is never in it, and neither is a default or a seed; an argument the call
+  goes on to drop or refuse still is. A handler that names neither is called with the exception
+  alone, as before. **One that already has a parameter called `tool` or `arguments`, with a
+  default or bound by `functools.partial`, is now handed the call's**: rename it. See
+  [`exception_map=`](https://artui.github.io/django-spec-mcp/concepts/#exception-map).
+- **`TaskRecord.sent_arguments`: what the caller of a task sent**, kept for a tool with
+  `server_arguments`. `DjangoCacheTaskStore` stores it. A `TaskStore` of your own that writes
+  the record field by field should add it: until it does, and for a task queued before the
+  upgrade, a handler's `arguments` leaves out every name the tool binds.
+
+### Documentation
+
+- **[Acting once the caller is known](https://artui.github.io/django-spec-mcp/auth/#acting-once-the-caller-is-known)**
+  says why a context variable set in `authenticate()` must be set on every call, and what
+  belongs in `call_context_base=` instead.
+
 ## [0.25.0] — 2026-12-22
 
 ### Added

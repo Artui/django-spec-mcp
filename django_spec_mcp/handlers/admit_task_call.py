@@ -30,11 +30,11 @@ def admit_task_call(
     *,
     admitted: AdmittedCall | None = None,
     params: dict[str, Any] | None = None,
-) -> tuple[dict[str, Any] | JsonRpcError | None, dict[str, Any]]:
-    """Ask what a call is asked before it is queued as a task."""
+) -> tuple[dict[str, Any] | JsonRpcError | None, dict[str, Any], dict[str, Any]]:
+    """Ask what a queued call is asked: the refusal, its arguments, the caller's answers."""
     allowed, required_scopes = judge_tool_permissions(binding, context)
     if not allowed:
-        return forbidden(required_scopes), arguments
+        return forbidden(required_scopes), arguments, {}
 
     prior: ResolvedInput | None = None
     admission: KernelAdmission | JsonRpcError | dict[str, Any]
@@ -49,20 +49,21 @@ def admit_task_call(
             )
         admission = admit_kernel_tool_call(binding, arguments, context, dispatched)
         if not isinstance(admission, KernelAdmission):
-            return admission, arguments
+            return admission, arguments, {}
 
+    carried = prior.carried if prior is not None else {}
     retry_after: int | None = consume_rate_limits(
         effective_rate_limits(binding, context), context.http_request, context.token
     )
     if retry_after is not None:
-        return rate_limited(retry_after), arguments
+        return rate_limited(retry_after), arguments, carried
 
     if prior is not None and prior.refused_with is not None:
-        return refusal_result(prior.refused_with), arguments
+        return refusal_result(prior.refused_with), arguments, carried
     if found_no_row(admission):
-        return not_found_result(binding).to_dict(), arguments
+        return not_found_result(binding).to_dict(), arguments, carried
 
-    return None, arguments
+    return None, arguments, carried
 
 
 __all__ = ["admit_task_call"]

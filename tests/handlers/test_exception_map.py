@@ -702,14 +702,14 @@ def test_a_mapped_exception_is_recorded_only_when_asked(record: bool) -> None:
     span = _Span()
     exc = TenantGone("x")
     config = replace(build_mcp_config(), record_service_exceptions=record)
-    answer = answer_mapped_exception(GONE, exc, config=config, span=span)
+    answer = answer_mapped_exception(GONE, exc, tool=TOOL, arguments={}, config=config, span=span)
     assert answer.is_error is True
     assert span.recorded == ([exc] if record else [])
 
 
 def test_a_mapped_exception_with_no_span_is_answered_without_one() -> None:
     config = replace(build_mcp_config(), record_service_exceptions=True)
-    answer = answer_mapped_exception(GONE, TenantGone("x"), config=config)
+    answer = answer_mapped_exception(GONE, TenantGone("x"), tool=TOOL, arguments={}, config=config)
     assert answer.is_error is True
 
 

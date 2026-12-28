@@ -26,6 +26,7 @@ def present_kernel_result(
     *,
     projection: AudienceProjection,
     arguments: dict[str, Any],
+    sent: Mapping[str, Any],
     config: MCPConfig,
     conventions: AgentConventions,
     exception_map: Mapping[type[Exception], ExceptionHandler],
@@ -50,7 +51,9 @@ def present_kernel_result(
     except Exception as exc:
         handler = exception_handler_for(exc, exception_map)
         if handler is not None:
-            return answer_mapped_exception(handler, exc, config=config, span=span)
+            return answer_mapped_exception(
+                handler, exc, tool=binding.name, arguments=sent, config=config, span=span
+            )
         if not isinstance(exc, ServiceValidationError):
             raise
         bound = binding.server_arguments.names()

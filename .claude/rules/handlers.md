@@ -65,6 +65,9 @@ A new path that skips one of these is a hole, and no check finds it.
 - **An exception: `exception_handler_for`** first, at every arm of a tool's call, then the row in
   `KERNEL_REFUSALS`. The two are one walk up the exception's bases. A resource read has no
   exception map, because its answer is no tool result.
+- **What an exception handler reads of the call: `caller_arguments`**, never the `arguments` a
+  call runs with, which `apply_tool_server_arguments` has laid the server's values over. A task's
+  record keeps both, since its worker replays the second.
 - **A `ServiceError`'s result: `service_error_result`** (`handlers/utils.py`), which adds the
   `code` of an `ActionUnavailable`. `build_error_tool_result` called directly drops it.
 - **Who a stored thing belongs to: `principal_for_token`**, for tasks, sessions, subscriptions

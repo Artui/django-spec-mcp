@@ -9,6 +9,7 @@ from django_spec_mcp.elicitation.types.resolved_input import ResolvedInput
 from django_spec_mcp.handlers.answer_kernel_refusal import answer_kernel_refusal
 from django_spec_mcp.handlers.answer_mapped_exception import answer_mapped_exception
 from django_spec_mcp.handlers.bound_unpaginated_rows import bound_unpaginated_rows
+from django_spec_mcp.handlers.caller_arguments import caller_arguments
 from django_spec_mcp.handlers.denial_as_tool_error import denial_as_tool_error
 from django_spec_mcp.handlers.exception_handler_for import exception_handler_for
 from django_spec_mcp.handlers.found_no_row import found_no_row
@@ -37,6 +38,7 @@ def run_kernel_tool(
     show_uncut: Callable[[Any], None],
 ) -> dict[str, Any] | JsonRpcError:
     """Dispatch an admitted kernel tool call through ``dispatch`` and render its result."""
+    sent = caller_arguments(params, prior, context)
     dispatched, page = page_request(binding, arguments, context.config)
     if found_no_row(admission):
         return not_found_result(binding).to_dict()
@@ -57,7 +59,12 @@ def run_kernel_tool(
         handler = exception_handler_for(exc, context.exception_map)
         if handler is not None:
             return answer_mapped_exception(
-                handler, exc, config=context.config, span=otel_span
+                handler,
+                exc,
+                tool=binding.name,
+                arguments=sent,
+                config=context.config,
+                span=otel_span,
             ).to_dict()
         denied = denial_as_tool_error(exc, binding, context.config)
         if denied is not None:
@@ -75,6 +82,7 @@ def run_kernel_tool(
         result,
         page,
         context.config,
+        sent=sent,
         exception_map=context.exception_map,
         span=otel_span,
     )
@@ -86,6 +94,7 @@ def run_kernel_tool(
         page,
         projection=projection,
         arguments=arguments,
+        sent=sent,
         config=context.config,
         conventions=context.conventions,
         exception_map=context.exception_map,
