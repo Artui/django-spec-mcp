@@ -51,11 +51,16 @@ def _resume(
     """Merge the answer into the task's arguments and queue it again."""
     binding: Any = tool_named(record.tool_name, context)
     arguments: dict[str, Any] = record.arguments
+    sent = record.sent_arguments
     if binding is not None:
         answer: Any = next(iter(answered.values()), None)
         params: dict[str, Any] = {"inputResponses": {ELICITATION_KEY: answer}}
         with span("mcp.tools.call", attributes=span_attrs(binding.name, context)):
-            refusal, arguments = admit_task_call(binding, arguments, context, params=params)
+            refusal, arguments, carried = admit_task_call(
+                binding, arguments, context, params=params
+            )
+        if sent is not None:
+            sent = {**sent, **carried}
         if isinstance(refusal, JsonRpcError):
             return refusal
         if refusal is not None:
@@ -70,7 +75,7 @@ def _resume(
     resume_task(
         store,
         context.task_executor,
-        replace(record, arguments=arguments),
+        replace(record, arguments=arguments, sent_arguments=sent),
         broker=context.subscriptions,
     )
     return {}

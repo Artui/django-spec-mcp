@@ -28,6 +28,9 @@ from tests.testapp.services import record_invoice
 from tests.utils import make_server
 
 VIEW_URI = "ui://invoices/table.html"
+# Spelled out rather than imported: it is the string a host reads off the wire.
+FLAT_KEY = "ui/resourceUri"
+LINKED_META = {UI_META_KEY: {"resourceUri": VIEW_URI}, FLAT_KEY: VIEW_URI}
 
 
 def _server(**config: Any) -> MCPServer:
@@ -91,14 +94,14 @@ def _ctx(server: MCPServer) -> MCPCallContext:
 
 class TestTheLink:
     def test_lands_under_the_extension_key(self) -> None:
-        assert _link(_server()).meta == {UI_META_KEY: {"resourceUri": VIEW_URI}}
+        assert _link(_server()).meta == LINKED_META
 
     def test_reaches_tools_list(self) -> None:
         server = _server()
         _link(server)
         out = handle_tools_list(None, _ctx(server))
 
-        assert out["tools"][0]["_meta"] == {UI_META_KEY: {"resourceUri": VIEW_URI}}
+        assert out["tools"][0]["_meta"] == LINKED_META
 
     def test_visibility_serialises_as_wire_values(self) -> None:
         binding = _link(
@@ -117,10 +120,21 @@ class TestTheLink:
         binding = _register(server, name="plain", spec=_selector_spec())
 
         assert binding.meta == {}
+        assert "_meta" not in handle_tools_list(None, _ctx(server))["tools"][0]
 
     def test_other_extensions_keep_their_keys(self) -> None:
         binding = _link(_server(), meta={"example.com/other": {"k": 1}})
-        assert set(binding.meta) == {UI_META_KEY, "example.com/other"}
+        assert set(binding.meta) == {UI_META_KEY, FLAT_KEY, "example.com/other"}
+
+    def test_a_flat_key_in_meta_beats_the_one_the_link_writes(self) -> None:
+        server = _server()
+        _link(server, meta={FLAT_KEY: "ui://other.html"})
+        out = handle_tools_list(None, _ctx(server))
+
+        assert out["tools"][0]["_meta"] == {
+            UI_META_KEY: {"resourceUri": VIEW_URI},
+            FLAT_KEY: "ui://other.html",
+        }
 
 
 class TestEveryToolKind:

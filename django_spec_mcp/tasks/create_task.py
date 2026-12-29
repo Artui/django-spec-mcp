@@ -24,6 +24,7 @@ def create_task(
     ttl_ms: int | None,
     poll_interval_ms: int | None,
     can_elicit: bool = False,
+    sent_arguments: dict[str, Any] | None = None,
 ) -> Task:
     """Persist a task, hand it to the executor, and return the client's handle."""
     created: str = now_iso()
@@ -44,6 +45,7 @@ def create_task(
         scopes=tuple(token.scopes),
         audience=token.audience,
         can_elicit=can_elicit,
+        sent_arguments=sent_arguments,
     )
     store.create(record)
 

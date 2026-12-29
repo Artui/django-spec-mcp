@@ -151,6 +151,34 @@ their task results. A `None` user, or one that reports `is_authenticated` as fal
 maps to the shared `"anonymous"` principal, so return `AnonymousUser` only for a
 caller who is genuinely unauthenticated.
 
+### Acting once the caller is known { #acting-once-the-caller-is-known }
+
+A project that needs a context variable set for the caller, a tenant for its database
+router say, can wrap `authenticate()`. Set the variable on **every** call, also when there
+is no token:
+
+```python
+from contextvars import ContextVar
+
+current_tenant: ContextVar[str | None] = ContextVar("current_tenant", default=None)
+
+
+class TenantBackend(BearerBackend):
+    def authenticate(self, request: HttpRequest) -> TokenInfo | None:
+        info = super().authenticate(request)
+        current_tenant.set((info.raw or {}).get("tenant") if info is not None else None)
+        return info
+```
+
+On the sync view under WSGI the variable stays set after the request: the worker thread
+serves the next one in the same context. A backend that sets it only when a token verifies leaves the
+last caller's tenant to a request whose token does not, and to whatever else that thread
+runs. A task's worker never calls `authenticate()`, so the variable is not set there.
+
+Data about the caller that a check, a filter set or a Validator reads belongs in
+[`call_context_base=`](concepts.md#call-context-base) instead. It is asked once per request
+and its answer ends with the request, so there is nothing to clear.
+
 ### A token that names two people { #a-token-that-names-two-people }
 
 `TokenInfo.user` may be one of the kernel's two principals that name several people:

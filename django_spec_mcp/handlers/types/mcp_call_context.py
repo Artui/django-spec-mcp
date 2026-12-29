@@ -148,6 +148,10 @@ class MCPCallContext:
     exception. Read only on a ``tools/call``, whose answer is a tool result. Empty for a
     context built without a server, which is what a server given none does."""
 
+    task_arguments: Mapping[str, Any] | None = None
+    """What the caller of a task sent, for a worker, whose ``params`` hold the arguments the
+    server's values were laid over. ``None`` on a request, where ``params`` are the caller's."""
+
     caller_hooks: CallerHooks = CallerHooks()
     """The owning server's per-caller hooks, none for a context built without a server."""
 

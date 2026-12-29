@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Any
 
 from django.http import HttpRequest
@@ -72,6 +73,7 @@ def call_kernel_tool(
         raise _unknown_tool(name)
     if not admits_tool(caller_hooks.tool_gate, binding, dict(context)):
         raise _unknown_tool(name)
+    sent = MappingProxyType(dict(arguments))
     arguments = apply_tool_server_arguments(binding, arguments, dispatch_context=context)
     dispatched, page = page_request(binding, arguments, config)
     try:
@@ -100,7 +102,7 @@ def call_kernel_tool(
     except Exception as exc:
         handler = exception_handler_for(exc, exception_map)
         if handler is not None:
-            return answer_mapped_exception(handler, exc, config=config)
+            return answer_mapped_exception(handler, exc, tool=name, arguments=sent, config=config)
         denied = denial_as_tool_error(exc, binding, config)
         if denied is not None:
             return denied
@@ -118,7 +120,9 @@ def call_kernel_tool(
         return answer
     if result.kind == "not_found":
         return not_found_result(binding)
-    bounded = bound_unpaginated_rows(binding, result, page, config, exception_map=exception_map)
+    bounded = bound_unpaginated_rows(
+        binding, result, page, config, sent=sent, exception_map=exception_map
+    )
     if isinstance(bounded, ToolResult):
         return bounded
     payload: Any = present_kernel_result(
@@ -127,6 +131,7 @@ def call_kernel_tool(
         page,
         projection=projection,
         arguments=arguments,
+        sent=sent,
         config=config,
         conventions=conventions,
         exception_map=exception_map,

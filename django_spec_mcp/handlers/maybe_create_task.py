@@ -35,16 +35,18 @@ def maybe_create_task(
     executor: Any = context.task_executor
 
     with span("mcp.tools.call", attributes=span_attrs(binding.name, context)):
-        answer, arguments = admit_task_call(
+        answer, arguments, carried = admit_task_call(
             binding, arguments, context, admitted=admitted, params=params
         )
         if answer is not None:
             return answer
+        sent = {**((params or {}).get("arguments") or {}), **carried}
         task: Task = create_task(
             store=store,
             executor=executor,
             tool_name=binding.name,
             arguments=arguments,
+            sent_arguments=sent if binding.server_arguments.names() else None,
             token=context.token,
             ttl_ms=context.config.task_ttl_ms,
             poll_interval_ms=context.config.task_poll_interval_ms,

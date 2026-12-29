@@ -117,6 +117,16 @@ class TaskRecord:
     names each question's key (``input_request_key``), which the spec forbids
     reusing over the task's lifetime."""
 
+    sent_arguments: dict[str, Any] | None = None
+    """What the caller sent, its accepted answers included, for a tool with
+    ``server_arguments``. ``arguments`` holds the server's values, which an
+    ``exception_map`` handler is never handed.
+
+    ``None`` for a tool that binds nothing, whose ``arguments`` are the caller's own, and
+    for a record written before the field existed. The worker then leaves out every name
+    the tool binds, so what a caller sent for one is not known
+    (``test_a_record_without_what_was_sent_holds_back_the_bound_names``)."""
+
     def __post_init__(self) -> None:
         # A ``str`` is a sequence too, so it is excluded first.
         if self.audience is not None and not isinstance(self.audience, str):

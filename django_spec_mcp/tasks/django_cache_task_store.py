@@ -117,6 +117,7 @@ def _serialize(record: TaskRecord) -> dict[str, Any]:
         "total": record.total,
         "canElicit": record.can_elicit,
         "inputRound": record.input_round,
+        "sentArguments": record.sent_arguments,
     }
 
 
@@ -150,6 +151,7 @@ def _deserialize(raw: dict[str, Any]) -> TaskRecord | None:
             total=raw.get("total"),
             can_elicit=bool(raw.get("canElicit")),
             input_round=int(raw.get("inputRound") or 0),
+            sent_arguments=raw.get("sentArguments"),
         )
     except (KeyError, ValueError, TypeError):
         return None

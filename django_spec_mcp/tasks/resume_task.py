@@ -31,6 +31,7 @@ def resume_task(
     working: TaskRecord = replace(
         current,
         arguments=record.arguments,
+        sent_arguments=record.sent_arguments,
         input_responses=record.input_responses,
         enqueued=True,
     ).with_task(

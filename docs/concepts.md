@@ -259,6 +259,22 @@ server = MCPServer(name="billing", exception_map={TenantGone: tenant_gone})
   protocol error: anything else returned, a `JsonRpcError` included, is a `TypeError`,
   and a handler that raises is raised, for the backstop to answer as it answers any
   other fault.
+- **A handler that names `tool` or `arguments` is handed it too**, by keyword: the name of
+  the tool that was called, and the arguments of the call as the caller sent them.
+
+    ```python
+    def tenant_gone(exc: Exception, *, tool: str, arguments: Mapping[str, Any]) -> ToolResult:
+        logger.warning("%s failed, asked for %s", tool, sorted(arguments))
+        return build_error_tool_result(str(exc), error_type="tenant_gone")
+    ```
+
+    `arguments` is what the caller sent and nothing else, by name, in a read-only mapping.
+    An answer the caller gave to a [question the tool asked](#asking-the-user-elicitation) is
+    in it. A value the server binds is never in it, and neither is a default or a seed. An
+    argument the call goes on to drop or refuse still is, so a name in `server_arguments`
+    holds the caller's own value when it sent one: never read who the caller is, or what it
+    may reach, from here. A handler that takes `**kwargs` and names neither is handed the
+    exception alone, and one behind `functools.wraps` is handed what the wrapper takes.
 - **The most specific type wins.** The lookup walks the exception's MRO, so a subclass
   and its base can both be mapped in any order, and a subclass with no entry is answered
   by its base.
@@ -2829,6 +2845,11 @@ server.register_tool(
     ui=UIToolMeta(resource_uri="ui://invoices/table.html"),
 )
 ```
+
+The listing carries the URI twice, as `_meta.ui.resourceUri` and under the flat
+`_meta["ui/resourceUri"]` key. The extension deprecates the flat key, but its
+reference SDK still writes both. A `"ui/resourceUri"` entry you pass in `meta=`
+replaces the one the link writes.
 
 The render payload is the `structuredContent` the tool **already emits** — no
 second serialisation path — and a `tools/call` the view makes comes back

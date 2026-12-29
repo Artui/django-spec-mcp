@@ -11,6 +11,34 @@ carries; releases up to 0.54.0 are in
 
 ## [Unreleased]
 
+## [0.26.0] — 2026-12-29
+
+### Added
+
+- **An `exception_map=` handler can read which tool failed and what it was sent.** A handler
+  that names `tool` is handed the tool's name, and one that names `arguments` the arguments as
+  the caller sent them, in a read-only mapping, on every route and in a task's worker. A value
+  the server binds is never in it, and neither is a default or a seed; an argument the call
+  goes on to drop or refuse still is. A handler that names neither is called with the exception
+  alone, as before. **One that already has a parameter called `tool` or `arguments`, with a
+  default or bound by `functools.partial`, is now handed the call's**: rename it. See
+  [`exception_map=`](https://artui.github.io/django-spec-mcp/concepts/#exception-map).
+- **`TaskRecord.sent_arguments`: what the caller of a task sent**, kept for a tool with
+  `server_arguments`. `DjangoCacheTaskStore` stores it. A `TaskStore` of your own that writes
+  the record field by field should add it: until it does, and for a task queued before the
+  upgrade, a handler's `arguments` leaves out every name the tool binds.
+- **A tool's view link is also listed under the flat `ui/resourceUri` key.** A tool registered
+  with `ui=` now carries the same URI as `_meta.ui.resourceUri` and as
+  `_meta["ui/resourceUri"]` on `tools/list`. The MCP Apps extension deprecates the flat key,
+  and its reference SDK still writes both. An entry of that name in `meta=` replaces the one
+  the link writes, and a tool with no `ui=` gets neither.
+
+### Documentation
+
+- **[Acting once the caller is known](https://artui.github.io/django-spec-mcp/auth/#acting-once-the-caller-is-known)**
+  says why a context variable set in `authenticate()` must be set on every call, and what
+  belongs in `call_context_base=` instead.
+
 ## [0.25.0] — 2026-12-22
 
 ### Added
@@ -1597,7 +1625,8 @@ carries; releases up to 0.54.0 are in
   running. The worker's run now enters below that decision. A client that did
   not declare the extension is still refused `-32021` by a `REQUIRED` tool.
 
-[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-mcp/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/Artui/django-spec-mcp/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/Artui/django-spec-mcp/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/Artui/django-spec-mcp/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/Artui/django-spec-mcp/compare/v0.22.1...v0.23.0

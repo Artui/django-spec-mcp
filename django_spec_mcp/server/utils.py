@@ -13,6 +13,10 @@ from django_spec_mcp.types.ui_meta_key import UI_META_KEY
 from django_spec_mcp.types.ui_resource_mime_type import UI_RESOURCE_MIME_TYPE
 from django_spec_mcp.types.unguarded_tool_warning import UnguardedToolWarning
 
+# Deprecated by ext-apps, whose own registerAppTool (2.2.0) still writes it beside `ui`.
+# Drop it when the reference SDK does.
+_FLAT_RESOURCE_URI_KEY = "ui/resourceUri"
+
 
 def check_tool_permissions_declared(
     name: str, *, guarded: bool, require: bool, kind: str = "tool"
@@ -141,7 +145,7 @@ def build_ui_tool_meta(
             + ", or drop the ui= link."
         )
 
-    return {UI_META_KEY: ui.to_dict()}
+    return {UI_META_KEY: ui.to_dict(), _FLAT_RESOURCE_URI_KEY: ui.resource_uri}
 
 
 def check_no_server_filled_names(label: str, names: Iterable[str]) -> None:

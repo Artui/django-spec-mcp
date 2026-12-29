@@ -52,6 +52,7 @@ def run_task(
         context = replace(context, progress=report_task_progress(store, task_id))
         if record.can_elicit:
             context = replace(context, client_capabilities={"elicitation": {}})
+        context = replace(context, task_arguments=_task_arguments(record, context))
         result = handle_tools_call(_replay(record, context), context)
     except KERNEL_DENIALS:
         result = forbidden([])
@@ -83,6 +84,15 @@ def run_task(
         _park(store, task_id, record.input_round + 1, result, broker)
         return
     transition_task(store, task_id, status=TaskStatus.COMPLETED, result=result, broker=broker)
+
+
+def _task_arguments(record: TaskRecord, context: MCPCallContext) -> dict[str, Any]:
+    """What the task's caller sent, less the names the tool binds where that was not kept."""
+    if record.sent_arguments is not None:
+        return record.sent_arguments
+    binding = context.tools.get(record.tool_name)
+    bound = binding.server_arguments.names() if binding is not None else frozenset()
+    return {name: value for name, value in record.arguments.items() if name not in bound}
 
 
 def _replay(record: TaskRecord, context: MCPCallContext) -> dict[str, Any]:

@@ -1,12 +1,19 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from typing import Any
 
 import pytest
 from django.core.exceptions import PermissionDenied
 from django.test import AsyncClient, override_settings
-from django_service_specs import PermissionCheck, ServiceSpec, Unrestricted
+from django_service_specs import (
+    DataclassValidator,
+    PermissionCheck,
+    ServerArguments,
+    ServiceSpec,
+    Unrestricted,
+)
 
 from django_spec_mcp import MCPServer
 from django_spec_mcp.auth.backends.allow_any_backend import AllowAnyBackend
@@ -60,7 +67,9 @@ def _check_server(**kwargs: Any) -> MCPServer:
     return _server(ServiceSpec(service=lambda: None, permissions=[_RaisingCheck()]), **kwargs)
 
 
-def _request(era: str, session_id: str | None, *, progress: bool = False) -> dict[str, Any]:
+def _request(
+    era: str, session_id: str | None, *, progress: bool = False, arguments: Any = None
+) -> dict[str, Any]:
     """The keyword arguments of a POST calling ``TOOL`` in ``era``."""
     meta: dict[str, Any] = {"progressToken": "p1"} if progress else {}
     headers: dict[str, str] = {"Mcp-Protocol-Version": era}
@@ -76,7 +85,7 @@ def _request(era: str, session_id: str | None, *, progress: bool = False) -> dic
     else:
         assert session_id is not None
         headers["Mcp-Session-Id"] = session_id
-    params = {"name": TOOL, "arguments": {}, "_meta": meta}
+    params = {"name": TOOL, "arguments": arguments or {}, "_meta": meta}
     return {
         "data": json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": params}),
         "content_type": "application/json",
@@ -142,7 +151,7 @@ async def test_a_catch_all_entry_leaves_django_s_denial_a_403(
     assert "WWW-Authenticate" not in response
 
 
-async def _streamed(server: MCPServer, era: str) -> Any:
+async def _streamed(server: MCPServer, era: str, arguments: Any = None) -> Any:
     """``TOOL`` called on the async view with a ``progressToken``."""
     client = AsyncClient(raise_request_exception=False)
     with override_settings(ROOT_URLCONF=urlconf_for(server, is_async=True)):
@@ -154,7 +163,9 @@ async def _streamed(server: MCPServer, era: str) -> Any:
                 content_type="application/json",
             )
             session_id = init["Mcp-Session-Id"]
-        return await client.post("/mcp/", **_request(era, session_id, progress=True))
+        return await client.post(
+            "/mcp/", **_request(era, session_id, progress=True, arguments=arguments)
+        )
 
 
 async def _last_frame(response: Any) -> dict[str, Any]:
@@ -185,3 +196,42 @@ async def test_a_mapped_exception_from_a_service_is_answered_on_the_stream(era: 
     response = await _streamed(_service_server(exception_map={TenantGone: _gone}), era)
     assert response.streaming
     assert tool_error((await _last_frame(response))["result"])["message"] == "from the service"
+
+
+@dataclass
+class _Order:
+    tenant: int = 0
+    draw: int = 5
+
+
+def _raises_on(*, data: _Order) -> None:
+    raise TenantGone("gone")
+
+
+@pytest.mark.parametrize("era", [LEGACY, MODERN])
+async def test_a_streamed_call_s_handler_is_handed_what_the_caller_sent(era: str) -> None:
+    """The call was admitted before the stream, on arguments holding the bound 7."""
+    told: list[tuple[str, dict[str, Any]]] = []
+
+    def gone(exc: Exception, *, tool: str, arguments: Any) -> ToolResult:
+        told.append((tool, dict(arguments)))
+        return _gone(exc)
+
+    server = MCPServer(
+        name="exception-map",
+        auth_backend=AllowAnyBackend(),
+        session_store=InMemorySessionStore(),
+        exception_map={TenantGone: gone},
+    )
+    server.register_tool(
+        ServiceSpec(
+            service=_raises_on, validator=DataclassValidator(_Order), permissions=[Unrestricted()]
+        ),
+        name=TOOL,
+        description="d",
+        server_arguments=ServerArguments(values={"tenant": 7}),
+    )
+    response = await _streamed(server, era, {"tenant": 99, "draw": 3})
+    assert response.streaming
+    assert tool_error((await _last_frame(response))["result"])["type"] == "tenant_gone"
+    assert told == [(TOOL, {"tenant": 99, "draw": 3})]

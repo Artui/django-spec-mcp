@@ -261,6 +261,9 @@ class MCPServer:
 
         server = MCPServer(exception_map={TenantGone: tenant_gone})
 
+    A handler that declares ``tool`` or ``arguments`` is handed the tool's name, or what the
+    caller sent, by that keyword. A value the server binds is never in ``arguments``.
+
     An exception no entry holds behaves as it would with no map. A denial and a
     configuration error are not mappable, and an entry naming one is refused here with
     ``ImproperlyConfigured``: they answer as they would with no map, however broad an
